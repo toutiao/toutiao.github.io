@@ -1,0 +1,133 @@
+---
+post:
+  id: lo-brcqm7
+  source: lobsters
+  title: Optimistic Update vs. Immediate Intent
+  url: https://romshark.github.io/ux-immediate-intent/
+  hn_url: https://lobste.rs/s/brcqm7
+  score: 15
+  author: henvic
+  posted_at: '2026-11-28T14:14:55Z'
+  fetched_at: '2026-11-28T23:27:09Z'
+  article_url: https://romshark.github.io/ux-immediate-intent/
+  article_fetch_status: success
+  article_fetched_at: '2026-11-28T23:27:10Z'
+  raw_comment_count: 3
+  tags:
+  - web
+comments:
+- id: lo-dx8uny
+  parent_id: '0'
+  author: djoldman
+  text: |-
+    Question for the UI/UX folks:
+    What is the correct way to indicate to a user that an action they took is not yet complete? For a program on a computer, most things seem to be instantaneous so I don't usually see "loaders" or timers, etc. that tell me that the computer is doing something and my button-click/scroll/whatever is not complete.
+    Do we assume that all actions may have a delay and implement an interim visual that triggers based on how long the program is taking to process a user action? If so, what is the standard for how long to wait (under which we would skip the intermediate "loading" indicator)?
+  score: 1
+  posted_at: '2026-11-28T15:47:43Z'
+- id: lo-zlilgo
+  parent_id: '0'
+  author: rodaine
+  text: |-
+    Depends on the interaction. If the action is all local (e.g., a tabbed view where all the data is already loaded, just hidden), no loading state is needed. If the action makes a network request or is otherwise async, you cannot predict the conditions that can lead to latency. A loading state of some kind should be used so the user isn’t either lied to or left wondering if they actually tapped a button.
+    A baseline I was taught is humans perceive delays on the order of 100-200ms, so around then you want to start communicating with your user. Regardless of that delay, disabling the interaction immediately so a user doesn’t attempt it again while in the loading state should happen regardless. That disabled state can be styled differently from enabled so it’s clear the action shouldn't/cannot be performed again. You could jump straight to a loading view but that sometimes causes jank on the quick happy path, so you typically animate from disabled to loading.
+    Anecdotally, some of the companies I worked at would intentionally condition the in-office WiFi network to be slower one day a week so that the mobile and web teams could experience their apps closer to what a real user would experience (i.e., a ride share app is rarely used on a 5Gb corporate network, and needs to really, really be reliable and user friendly on a spotty 3G connection).
+    Often loading state handling and UI can be considered part of a design system and usually included in component libraries. For custom stuff that strays from these, the calculus of when to handle loading comes down to time and resources next to how critical this interaction is to your application. A rarely used, low stakes action does not necessarily need the same amount of energy applied to it compared to the button that lets a user give you money.
+  score: 4
+  posted_at: '2026-11-28T16:24:51Z'
+- id: lo-ju2zns
+  parent_id: '0'
+  author: fanf
+  text: This link appeared in a discussion recently (23 comments)
+  score: 1
+  posted_at: '2026-11-28T21:45:45Z'
+article:
+  url: https://romshark.github.io/ux-immediate-intent/
+  title: Immediate Intent vs. Optimistic Update
+  fetch_status: success
+  content: "## Optimistic update Bad\n\nThe UI assumes the operation will succeed
+    and shows the result before it’s saved.\n\n## Immediate intent Good\n\nThe UI
+    never assumes; it always tells you what’s actually going on.\n\n## Immediate intent
+    can save lives!#\n\nPicture a cloud-based medication tracker. You take your morning
+    pill \U0001F48A, tap Track Pill and close the app. That evening, you open it again,
+    and... didn’t I install this app to help me remember?!\n\nUnlike optimistic updates,
+    immediate intent doesn’t give you a false sense of safety.\n\n- Orders that silently
+    went nowhere. The VA’s new health record system failed to deliver over 11,000
+    clinical orders and never told the clinicians who sent them. 149 patients were
+    harmed, including a veteran at risk of suicide whose psychiatric follow-up was
+    lost. VA OIG, 2022\n\n- A pump that forgot the last dose. After certain errors,
+    the MiniMed 670G insulin pump showed 0.0 units of active insulin right after a
+    large dose. A user who dosed again risked severe hypoglycemia. FDA recall, 2021\n\n-
+    Insulin skipped without a word. A bug in the Tandem Mobi Android app could drop
+    part of an insulin dose without a distinct alert. FDA recall, 2026\n\n## Optimistic
+    updates save waste time.#\n\nOnce an app has lied to you, you stop trusting it.
+    So you double-check everything yourself.\n\nOkay, okay... these numbers are not
+    empirically measured, yet I bet you will agree that software you can trust saves
+    you time.\n\n- One visible error is enough. People avoid an algorithm after seeing
+    it make a mistake, even when it outperforms humans. Dietvorst et al., 2015\n\n-
+    Seeing failures makes people verify. Operators who saw an automated aid fail checked
+    its advice more carefully afterwards. Bahner et al., 2008\n\n- Checking breeds
+    doubt. The more people re-checked, the less they trusted their own memory, even
+    though it stayed just as accurate. van den Hout & Kindt, 2003\n\n## Don’t pretend
+    to be fast. Be fast.#\n\nUnder about 100 ms, a response feels instant, so you
+    can even skip the pending state when the response arrives that fast. Get there
+    for real, with a faster backend and servers close to your users.\n\nOptimistic
+    updates hide latency. Fast infrastructure removes it. If you can’t be fast, at
+    least be honest.\n\n- Find where the time goes. The standard reference on profiling
+    and tuning servers. Brendan Gregg, Systems Performance\n\n- Speed up the database.
+    A slow backend is often waiting on slow queries. A free guide to indexing them.
+    Markus Winand, Use The Index, Luke!\n\n- Know your numbers. How long a memory
+    read, a disk seek or a round trip across the world takes. Latency numbers every
+    programmer should know\n\n- Fix the slowest responses. When a request touches
+    many servers, rare slow ones slow down most requests. Dean & Barroso, The Tail
+    at Scale\n\n- You can’t beat the speed of light. Why distance sets a floor on
+    latency, however fast your code is. Ilya Grigorik, High Performance Browser Networking\n\n-
+    See how far away your users are. Real round-trip times between cities around the
+    world. WonderNetwork global pings\n\n- Meet users at the edge. Servers near users
+    set up connections faster, even for requests that go on to yours. Ilya Grigorik,
+    Early Termination\n\n- Bring the data along. Replication and its trade-offs, for
+    when the database has to be close too. Martin Kleppmann, Designing Data-Intensive
+    Applications\n\n## We don’t have to block interaction.#\n\nThere’s no need to
+    freeze the board to remain honest: just show the intent on the card and keep the
+    position. If it fails, return the card to its last confirmed position and explain
+    what happened.\n\n- Cancel what’s outdated. Abort an in-flight request when the
+    user moves the card again. MDN, AbortController\n\n- Ignore late answers. Why
+    an old response can overwrite a newer one, and the simple flag that prevents it.
+    React docs, Fetching data\n\n- Make retries safe. Idempotency keys, from the API
+    that made them popular. Stripe, Designing APIs with idempotency\n\n- Send where,
+    not how. “Put it 2nd in In Progress” is safe to repeat; “move it one column right”
+    isn’t. MDN, Idempotent\n\n- Don’t overwrite newer changes. ETag and If-Match turn
+    a silent clash into a clear error. MDN, HTTP conditional requests\n\n- Animate
+    layout changes. The technique behind the sliding cards, fast even on slow devices.
+    Paul Lewis, FLIP Your Animations\n\n- Show what’s pending. React’s useTransition
+    gives you an isPending flag for exactly this. React docs, useTransition\n\n- Design
+    the drop. Drop indicators, drag handles and keyboard alternatives. Atlassian,
+    Pragmatic drag and drop\n\n- Respect reduced motion. Tone animations down for
+    people who ask their system for less motion. MDN, prefers-reduced-motion\n\n##
+    Queue it, but don’t be optimistic!#\n\nIt’s a common misconception that a queue
+    makes optimistic updates honest, as in: keep retrying, and the change syncs eventually.
+    But the queue doesn’t sync across devices. However, combining queues and immediate
+    intent is actually even better.\n\n- Retries stop with the app. On the web, syncing
+    after the page is closed needs the Background Sync API, which Safari and Firefox
+    don’t support. MDN, Background Synchronization API\n\n- The system decides. iOS
+    only promises not to run your background task too early, not when it will run.
+    Apple, earliestBeginDate\n\n- On the web, the queue can be evicted. Browsers may
+    delete a site’s stored data when space runs low, and Safari clears sites you haven’t
+    used lately. navigator.storage.persist() asks to keep it. MDN, Storage quotas
+    and eviction criteria\n\n- Show what’s not synced. Tell people what state their
+    data is in, so switching devices holds no surprises. web.dev, Offline UX design
+    guidelines\n\n- Make late syncs safe. A change that syncs hours later, or twice,
+    must not apply twice. Stripe, Designing APIs with idempotency\n\n## Agree? Spread
+    the word.\n\nShare this page with your team and give it a star on GitHub. Let’s
+    build reliable software people can trust.\n\nKnow a good, harmless use case for
+    optimistic updates?Let’s discuss it. I’m curious!\n\nReceiving side\n\n- Getting
+    fewer likes than peers causes distress, especially in teens who’ve been bullied.
+    Lee et al., 2020\n\n- Many people care more about who liked their post than how
+    many did. Scissors et al., 2016\n\n- When a Twitter bug dropped like counts, users
+    assumed their tweets were bad. TechCrunch, 2019\n\nSending side\n\n- People see
+    a like as social support, so a lost like is support your friend never got. Wohn
+    et al., 2016\n\n- A like says as much about the relationship as about the post,
+    so a missing one says something too. Hayes et al., 2016"
+  error:
+  fetched_at: '2026-11-28T23:27:10Z'
+archived_at: '2026-11-28T23:27:10Z'

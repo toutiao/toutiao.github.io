@@ -5,14 +5,14 @@ post:
   title: So, I rewrote my game in C3
   url: https://www.madrigalgames.com/blog/so-i-rewrote-my-game-in-c3/
   hn_url: https://lobste.rs/s/8djplv
-  score: 21
+  score: 33
   author: nemin
   posted_at: '2026-11-28T09:19:47Z'
-  fetched_at: '2026-11-28T15:12:06Z'
+  fetched_at: '2026-11-28T23:27:09Z'
   article_url: https://www.madrigalgames.com/blog/so-i-rewrote-my-game-in-c3/
   article_fetch_status: success
-  article_fetched_at: '2026-11-28T15:12:07Z'
-  raw_comment_count: 11
+  article_fetched_at: '2026-11-28T23:27:10Z'
+  raw_comment_count: 21
   tags:
   - games
   - zig
@@ -34,7 +34,7 @@ comments:
     Another criticism is that RAII encourages using global heap allocators, when arenas that are tied to some semantic scope of the program (like per-frame, per-request, per-file, etc.) would be faster.
     (Personally, I can definitely see how it could encourage the "default" to be a certain way. Although a common conclusion is "and that's why languages with RAII are unworkable" and I can't agree with that, I think it's still totally possible to write code like that in a language with RAII.)
     It reminds me of the famous "impedance mismatch" from OOP languages, where the efficient way used by databases is to store all data as dumb structs in flat arrays, but the OOP way wants you to have them grouped into smart objects that have behavior, and so some people invent ORMs to map between the two while other people say you should just give up on using OOP for that.
-  score: 17
+  score: 27
   posted_at: '2026-11-28T10:44:56Z'
 - id: lo-quasxn
   parent_id: '0'
@@ -54,7 +54,7 @@ comments:
     how does Zig code manage resources consistently without it?
 
     The go-to solution is including the resource management explicitly in your architecture. For games the popular approach is using object pools and/or arena allocators, while other software like TigerBeetle (a financial database), allocates all resources upfront for better predictability.
-  score: 1
+  score: 3
   posted_at: '2026-11-28T11:19:03Z'
 - id: lo-czwtlv
   parent_id: '0'
@@ -62,7 +62,7 @@ comments:
   text: |-
     RAII for game stuff and other soft real time stuff can be annoying because you end up allocating and deallocating a bunch when a lot of times you could “just” do nothing or reuse memory slots or whatever
     You can do arenas in rust of course but it’s a bunch of futzing about to get to similar levels of safety as zig so if you don’t want the ceremony and don’t care to prove correctness… zig will probably lead to terser code all around
-  score: 3
+  score: 5
   posted_at: '2026-11-28T11:43:45Z'
 - id: lo-9j3dqz
   parent_id: '0'
@@ -73,7 +73,7 @@ comments:
     They even added a form of incremental-compilation, but it doesn’t remove the long LLVM linking times.
 
     I keep being surpised at reports where the main bottleneck isn't the compiler but some LLVM interaction phase.
-  score: 5
+  score: 9
   posted_at: '2026-11-28T11:58:22Z'
 - id: lo-kaolcq
   parent_id: '0'
@@ -88,14 +88,14 @@ comments:
   author: gavinmorrow
   text: Rust just stabilized the Allocator API! I think that may make arenas easier?
     (I haven’t been following this super closely, so I may be wrong.)
-  score: 4
+  score: 7
   posted_at: '2026-11-28T12:20:03Z'
 - id: lo-pxaqhd
   parent_id: '0'
   author: trenchant
   text: Seems like it would be easier to fix the Zig experience on Windows than to
     rewrite the game but I guess C is remotely close enough to Zig.
-  score: 1
+  score: 2
   posted_at: '2026-11-28T14:27:27Z'
 - id: lo-cfsqlq
   parent_id: '0'
@@ -104,15 +104,124 @@ comments:
     too but the fact that I can take 95 to 99% of C code and just compile it with
     a C++ compiler is why for me. I can slowly adopt a minimal C++ style where the
     C code needs clarity.
-  score: 1
+  score: 2
   posted_at: '2026-11-28T14:32:32Z'
 - id: lo-pq6zx5
   parent_id: '0'
   author: hjvt
   text: There's defer and errdefer, but it is basically "you're a big smart Real Programmer™,
     you won't make a simple mistake like forgetting to free a resource".
-  score: 1
+  score: 2
   posted_at: '2026-11-28T14:42:21Z'
+- id: lo-9ipeum
+  parent_id: '0'
+  author: singpolyma
+  text: |-
+    In practise I doubt any of them are enough better than C to get any widespread adoption.
+    Is the module system from C3 nice? Yes. Is that enough to move any C dev I know away from C? No. And same goes for zig, hare, etc. They will have their communities of course and they're neat little languages, but widespread adoption the level of C seems unlikely.
+  score: 3
+  posted_at: '2026-11-28T15:40:40Z'
+- id: lo-qk7wal
+  parent_id: '0'
+  author: matklad
+  text: |-
+    Great summary! I would add that it's also useful to view memory management strategies as a continuum of control:
+
+    Garbage Collection
+    RAII
+    Batched allocation/arenas (allocation in waves)
+    Static allocation (in the "no dynamic memory allocation after startup" sense)
+    Static allocation (in the "comptime-sized arrays in the .data section" sense)
+
+    You often can do things across levels, like static allocation in a GC language, but that usually requires some amount of going across the grain of the language. For example, RAII in practice pushes you to the API style where containers retain a reference to the allocator, making the more versatile unmanaged API unidiomatic.
+  score: 5
+  posted_at: '2026-11-28T15:41:34Z'
+- id: lo-bce8hd
+  parent_id: '0'
+  author: ThinkChaos
+  text: |-
+    Also, I think a lot of C devs don't want to switch. We saw the drama in Linux, it took many Linus hard interventions to get some maintainers to cooperate.
+    I wonder if it's in part ego: using C correctly is very hard (I would claim impossible even), so seeing yourself as a good C programmer puts you above most programmers, and admitting you could use better safe guards requires humility, self-awareness, and character!
+    (Obviously this isn't the only reason, but maybe related to why those discussions are prone to flame wars - they're deeply personal)
+  score: 6
+  posted_at: '2026-11-28T16:26:08Z'
+- id: lo-kih4d5
+  parent_id: '0'
+  author: singpolyma
+  text: 'Well, none of the languages give better safe guards either. I think that''s
+    a big part of what reduces the appeal: "why take the work to move if all I get
+    is some better syntax" style arguments.'
+  score: 3
+  posted_at: '2026-11-28T16:37:55Z'
+- id: lo-evunpk
+  parent_id: '0'
+  author: krig
+  text: No, that’s wrong. The idea is to think in terms of lifetimes on a collection
+    level, not thinking about allocating or deallocating individual instances. For
+    example a web server which creates an arena per request and frees all memory allocated
+    during the processing of a request at once. And, by the way, this is how web servers
+    like Apache manage memory today. RAII and implicit memory management like rust
+    makes that kind of memory management strategy unidiomatic, but in a language like
+    Zig it is exactly the way memory is meant to be managed.
+  score: 3
+  posted_at: '2026-11-28T17:41:52Z'
+- id: lo-nhcbx7
+  parent_id: '0'
+  author: hjvt
+  text: |-
+    But collections don't have RAII either, so I really don't see how that makes any difference.
+    Not to mention that collections are like 70% of all things that allocate.
+  score: 1
+  posted_at: '2026-11-28T18:05:38Z'
+- id: lo-kmz79b
+  parent_id: '0'
+  author: nrposner
+  text: Interesting. The more I write lower-level Rust, the more I find myself reaching
+    for arenas, ZII behavior (never heard the term before this) and SoA rather than
+    regular RAII for core data structures. Now that the allocator api is stabilized,
+    hopefully it becomes more safe and idiomatic.
+  score: 2
+  posted_at: '2026-11-28T19:38:44Z'
+- id: lo-q4kwix
+  parent_id: '0'
+  author: nrposner
+  text: Yup! I think a bunch of the existing arena crates are expected to update to
+    use it internally. It’s now a lot easier to just define a custom allocator as
+    a one-off too, though you need to take care with deallocation logic, which remains
+    unsafe.
+  score: 2
+  posted_at: '2026-11-28T19:51:05Z'
+- id: lo-6wfqh3
+  parent_id: '0'
+  author: nrposner
+  text: That’s my experience. Implicit allocation is very convenient, especially when
+    writing ‘high-level’ rust, and it’s fine for the great majority of applications,
+    but for things like low-latency servers you have to go out of your way to control
+    allocations and avoid talking to the kernel when possible.
+  score: 1
+  posted_at: '2026-11-28T20:10:49Z'
+- id: lo-tyqong
+  parent_id: '0'
+  author: krig
+  text: The crucial difference is in how a developer is expected to think, and thus
+    structure their code. If you program in a language like Zig the way it is intended,
+    you simply do not have a lot of individual allocations to worry about. Most programs
+    actually don't have a lot of complex lifetimes to deal with. In games, most allocations
+    are frame-bound. In web servers, most allocations are request-bound. If you are
+    building a cache, you invalidate individual cache slots but the allocations managed
+    by the cache are typically large chunks of memory, not individual cache items.
+    ...and so on. An even more extreme example is one of the Zig flagship applications,
+    being tigerbeetle which does not allocate or deallocate at all during runtime.
+    In fact, most short-lived command-line tools and the like can just ignore dynamic
+    memory management and never free anything.
+  score: 1
+  posted_at: '2026-11-28T21:02:28Z'
+- id: lo-emrct4
+  parent_id: '0'
+  author: kwas
+  text: Comment removed by its author
+  score: 1
+  posted_at: '2026-11-28T22:18:42Z'
 article:
   url: https://www.madrigalgames.com/blog/so-i-rewrote-my-game-in-c3/
   title: Madrigal Games
@@ -215,4 +324,4 @@ article:
     though: The game data could not be touch"
   error:
   fetched_at: '2026-11-28T15:12:07Z'
-archived_at: '2026-11-28T15:12:07Z'
+archived_at: '2026-11-28T23:27:10Z'
