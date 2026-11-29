@@ -1,0 +1,335 @@
+---
+post:
+  id: '50497137'
+  title: 'Show HN: Fursoy – Out-of-order RV64IMAFDV core in SystemVerilog (Linux 6.6)'
+  url: https://github.com/FURSOY/fursoy-cpu
+  hn_url: https://news.ycombinator.com/item?id=50497137
+  score: 86
+  author: fursoy
+  posted_at: '2026-11-14T14:06:34Z'
+  fetched_at: '2026-11-29T17:28:36Z'
+  raw_comment_count: 35
+comments:
+- id: '50497140'
+  parent_id: '50497137'
+  author: fursoy
+  text: 'I built Fursoy Slice-1, a 64-bit out-of-order superscalar RISC-V core (RV64IMAFDV
+    + Zba&#x2F;Zbb&#x2F;Zicsr&#x2F;Zifencei) in SystemVerilog, along with a minimal
+    SoC (5-master crossbar, CLINT, PLIC, 16550 UART, and custom SBI v2.0 firmware).<p>At
+    a high level, the core is 2-wide fetch&#x2F;decode&#x2F;rename&#x2F;retire with
+    a 128-entry ROB, 160-entry integer PRF, 8 branch checkpoints for single-cycle
+    speculative RAT rollback, and separate Int&#x2F;Mem&#x2F;FP&#x2F;Vec issue queues.
+    On the memory side, it has a dual-port Sv39 DTLB (64-entry 4-way Tree-PLRU + 8-entry
+    2 MiB&#x2F;1 GiB superpage CAM), ITLB, and a 16 KiB 8-bank non-blocking L1D. Instead
+    of flushing dirty lines on every page-table walk, the hardware PTW snoops dirty
+    L1D sets non-destructively so Linux page-table updates are visible directly, paired
+    with store-queue drain on SFENCE.VMA.<p>In Verilator, it boots mainline Linux
+    6.6.50 and BusyBox userspace in ~89.8M cycles (~76.2M retired instructions, 2,255
+    page faults handled) while checking an 8-bucket single-owner CPI conservation
+    invariant every cycle with 0 cycle leakage. Synthesizing the 8 main core logic
+    blocks standalone with sv2v + Yosys + OpenSTA on Nangate 45nm (SRAMs&#x2F;PRFs
+    black-boxed, pre-P&amp;R) meets 500 MHz across all 8&#x2F;8 blocks at ~219 kGE,
+    after rebuilding the ALU and branch unit as Kogge-Stone prefix trees and balancing
+    high-fanout CSR&#x2F;TLB paths.<p>I used an AI-agent-assisted workflow for RTL
+    iteration and verification scaffolding while driving the microarchitecture, timing
+    closure, and debugging myself. The nastiest late bug was a Linux boot livelock
+    around ~90M cycles: per RISC-V Priv Spec §3.1.9, CSR read-modify-write instructions
+    on `mip` have to operate on the software-writable `mip_q[9]` bit rather than the
+    live `irq_seip_i` wire—our CSR block was feeding `mip_val` back into RMW, so whenever
+    SBI cleared `STIP` while a PLIC IRQ was high, it permanently latched `SEIP` and
+    trapped the kernel in `plic_handle_irq`.<p>For folks who have built Sv39 cores
+    or open-source ASIC flows: do you prefer letting the PTW snoop dirty L1D lines
+    directly like this, or forcing a clean&#x2F;drain path? Also curious what people
+    would tackle next on a single-core tree like this—an inclusive L2 cache or jumping
+    straight to dual-core coherency.'
+  score: 0
+  posted_at: '2026-11-14T14:06:53Z'
+- id: '50498482'
+  parent_id: '50497137'
+  author: Findecanor
+  text: Do post it on Reddit in <a href="https:&#x2F;&#x2F;www.reddit.com&#x2F;r&#x2F;RISCV&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;www.reddit.com&#x2F;r&#x2F;RISCV&#x2F;</a><p>I
+    have seen more excitement and community around these kinds of projects there than
+    here.
+  score: 0
+  posted_at: '2026-11-14T16:51:42Z'
+- id: '50498636'
+  parent_id: '50497137'
+  author: phendrenad2
+  text: Doing OOO in a one-person project is impressive.
+  score: 0
+  posted_at: '2026-11-14T17:08:28Z'
+- id: '50498814'
+  parent_id: '50498636'
+  author: IshKebab
+  text: Maybe 6 months ago. Today anyone vaguely familiar with CPU design can do it.
+  score: 0
+  posted_at: '2026-11-14T17:24:49Z'
+- id: '50499011'
+  parent_id: '50498814'
+  author: varispeed
+  text: and a bit of cloude:<p>&quot;Make me an OOO RISC-V core in SystemVerilog.
+    No mistakes.&quot;<p>I am somewhat of vaguely familiar with CPU design myself.
+  score: 0
+  posted_at: '2026-11-14T17:42:09Z'
+- id: '50499107'
+  parent_id: '50498814'
+  author: ltbarcly3
+  text: Lol it&#x27;s always cute to see the amount of confidence that people have
+    for AI when they can&#x27;t tell if the work it did is actually good.
+  score: 0
+  posted_at: '2026-11-14T17:50:22Z'
+- id: '50499485'
+  parent_id: '50499107'
+  author: IshKebab
+  text: I don&#x27;t think that&#x27;s quite fair - this guy is clearly quite familiar
+    with CPU design, it&#x27;s very easy to run coremark, dhrystone, etc. to get a
+    decent idea of performance, and for verification there&#x27;s a reference model
+    written in Sail you can compare against (though tbf it sounds like he didn&#x27;t).
+    AI is good at writing large test corpuses these days too.<p>So I would say it
+    is relatively easy to tell if a vibe coded RISC-V CPU is actually good today.
+    It&#x27;s not like non-vibe coded RISC-V CPUs were amazingly well verified before
+    anyway (except Ibex anyway). Even CVA6 has had some embarrassing bugs.<p>I expect
+    this is a decent RISC-V core, but I also expect I could make one just as easily.
+  score: 0
+  posted_at: '2026-11-14T18:32:20Z'
+- id: '50499512'
+  parent_id: '50499485'
+  author: ltbarcly3
+  text: I don&#x27;t think chip design comes down to knocking out a theoretically
+    correct design.  Then you fab it and it can&#x27;t run at more than 37mhz LOL.<p>I
+    think you don&#x27;t know what you don&#x27;t know here.
+  score: 0
+  posted_at: '2026-11-14T18:35:11Z'
+- id: '50499665'
+  parent_id: '50499512'
+  author: IshKebab
+  text: I do know about physical design too. Just because somebody doesn&#x27;t explain
+    every single thing in a comment doesn&#x27;t mean you win the argument by highlighting
+    something they didn&#x27;t mention.
+  score: 0
+  posted_at: '2026-11-14T18:50:58Z'
+- id: '50499717'
+  parent_id: '50499512'
+  author: beng-nl
+  text: I wish you’d use your knowledge to add to the discussion rather than discourage
+    others.
+  score: 0
+  posted_at: '2026-11-14T18:56:02Z'
+- id: '50500010'
+  parent_id: '50497140'
+  author: krupan
+  text: Very cool.  Any plans to have this fabbed? Or built into a bitstream for an
+    FPGA?
+  score: 0
+  posted_at: '2026-11-14T19:32:06Z'
+- id: '50500912'
+  parent_id: '50497137'
+  author: PowerElectronix
+  text: This is really cool. Any chance you&#x27;ll try to make a few with tiny tap
+    or some service like that?
+  score: 0
+  posted_at: '2026-11-14T21:17:25Z'
+- id: '50501058'
+  parent_id: '50499512'
+  author: remexre
+  text: you might even note that the author posted here that they closed timing at
+    500MHz on nangate45...
+  score: 0
+  posted_at: '2026-11-14T21:30:04Z'
+- id: '50501080'
+  parent_id: '50500912'
+  author: fursoy
+  text: Thanks! Slice-1 is a bit too big for Tiny Tapeout right now.
+  score: 0
+  posted_at: '2026-11-14T21:31:15Z'
+- id: '50501100'
+  parent_id: '50500010'
+  author: fursoy
+  text: Thanks! I&#x27;m planning to do an FPGA bring-up, though I don&#x27;t have
+    a suitable board on hand right now. Fabbing is much further down the road.
+  score: 0
+  posted_at: '2026-11-14T21:33:10Z'
+- id: '50502210'
+  parent_id: '50499665'
+  author: ltbarcly3
+  text: I&#x27;m sorry, I didn&#x27;t mean this to be personally critical of you.  I&#x27;m
+    talking generally about saying to an AI &quot;make a chip don&#x27;t make any
+    mistakes&quot; and then thinking there is any chance of getting something that
+    isn&#x27;t trash in return, and being confident of that even though one doesn&#x27;t
+    have the domain knowledge to know if it&#x27;s trash or not.<p>Specifically, for
+    an advanced superscalar chip design, it is <i>unlikely</i> this guy single handedly,
+    with claude or whatever, produced something highly valuable where hundreds of
+    professional chip designers have failed.
+  score: 0
+  posted_at: '2026-11-14T23:32:30Z'
+- id: '50502910'
+  parent_id: '50499485'
+  author: sanxiyn
+  text: "&gt; for verification there&#x27;s a reference model written in Sail you
+    can compare against (though tbf it sounds like he didn&#x27;t)<p>Can you elaborate
+    on &quot;it sounds like he didn&#x27;t&quot; because he clearly did? There is
+    a Sail testbench at verification&#x2F;s1_sail_cosim_tb.cpp."
+  score: 0
+  posted_at: '2026-11-15T01:08:01Z'
+- id: '50502963'
+  parent_id: '50497140'
+  author: peterfirefly
+  text: "&gt; the hardware PTW snoops dirty L1D sets non-destructively so Linux page-table
+    updates are visible directly<p>Neat!  Andy Glew has talked about wanting the TLB
+    hardware to snoop on page table updates for a long time.  I don&#x27;t think he
+    ever got to implement it in a shipping CPU, though.<p>Have you considered doing
+    TLB invalidation on other cores without needing IPIs?  Perhaps by extending an
+    MOESI-style cache protocol a bit?"
+  score: 0
+  posted_at: '2026-11-15T01:14:35Z'
+- id: '50503503'
+  parent_id: '50497140'
+  author: peterfirefly
+  text: |-
+    Do you know how balanced your design is or are those choices mostly based on napkin estimates and guesses?<p>The ROB and PRF are bigger than what the K8 had.  If I understand you correctly, Slice-1 can decode two instructions per cycle (and they don&#x27;t expand to multiple internal instructions) and it can retire two per cycle.  If I do, then that&#x27;s less than the K8 (and K7, K6, and P6).<p>You are not clear about the ALU&#x2F;AGU&#x2F;branch resources that the OOO engine has.  If it can execute two instructions per cycle then it&#x27;s less than the K8.  It doesn&#x27;t say what limitations there are -- can it handle more than 1 branch per cycle?  Can it handle more than 1 load&#x2F;store per cycle?<p>I&#x27;m asking because I&#x27;m really curious, both about your choices and about how practical it is to estimate these things as an amateur.  Do you have a performance model for your architecture or is the Verilog code everything, including the performance model?  Do you have the ability to execute instruction traces to compare different microarchitectural choices?<p>Do you know if conflict misses are much of a problem?  And if so, if a small victim cache would help enough to be worth it?<p>Do you know why the CSR block is so slow?  Too much fanout because it needs to handle access to many CSRs?  Would it make sense to make it a two-cycle block instead?  Or split it into a single-cycle block for common CSRs and a two-cycle block for the rest (if you are really ambitious)?<p>Do you know why the AGU block is so slow?  Isn&#x27;t it just at most two numbers that need to be added together?  Your ALU block can do it twice as fast.  Is it sign extension for offsets?  If so, can&#x27;t you sign extend them before that block (parallel with register reads, perhaps)?  Or because it doesn&#x27;t use the fancy adder?<p>Why are the TLBs so slow?  Is it partly because they are single-cycle?  I mean, they are only 4-way so I&#x27;m a bit surprised.<p>I should make clear that I am not complaining, I&#x27;m just surprised at the relative estimated speeds of the blocks you have synthesized.<p>A block diagram in the style of chips and cheese would help a lot, btw.  It doesn&#x27;t need to have the fancy pastel colours, black and white is fine.<p><pre><code>  ---
+    </code></pre>
+    There are some pages you forgot to have the AI translate from Turkish:<p><a href="https:&#x2F;&#x2F;github.com&#x2F;FURSOY&#x2F;fursoy-cpu&#x2F;blob&#x2F;main&#x2F;docs&#x2F;architecture&#x2F;core-s0.md" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;FURSOY&#x2F;fursoy-cpu&#x2F;blob&#x2F;main&#x2F;docs&#x2F;architec...</a><p><a href="https:&#x2F;&#x2F;github.com&#x2F;FURSOY&#x2F;fursoy-cpu&#x2F;blob&#x2F;main&#x2F;docs&#x2F;architecture&#x2F;baremetal-v1.md" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;FURSOY&#x2F;fursoy-cpu&#x2F;blob&#x2F;main&#x2F;docs&#x2F;architec...</a><p>(probably more)<p>This one has an error (at least when shown in github) in section 3.3:<p><a href="https:&#x2F;&#x2F;github.com&#x2F;FURSOY&#x2F;fursoy-cpu&#x2F;blob&#x2F;main&#x2F;docs&#x2F;architecture&#x2F;rv64a-v1.md" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;FURSOY&#x2F;fursoy-cpu&#x2F;blob&#x2F;main&#x2F;docs&#x2F;architec...</a><p><pre><code>    &quot;&#x27;_&#x27; allowed only in math mode&quot;
+    </code></pre>
+    And this one in section 2.2.3:<p><a href="https:&#x2F;&#x2F;github.com&#x2F;FURSOY&#x2F;fursoy-cpu&#x2F;blob&#x2F;main&#x2F;docs&#x2F;architecture&#x2F;slice1-core-v1.md" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;FURSOY&#x2F;fursoy-cpu&#x2F;blob&#x2F;main&#x2F;docs&#x2F;architec...</a>
+  score: 0
+  posted_at: '2026-11-15T02:47:37Z'
+- id: '50503628'
+  parent_id: '50503503'
+  author: peterfirefly
+  text: Turns out you document some it here:<p><a href="https:&#x2F;&#x2F;github.com&#x2F;FURSOY&#x2F;fursoy-cpu&#x2F;blob&#x2F;main&#x2F;docs&#x2F;architecture&#x2F;slice1-core-v1.md"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;FURSOY&#x2F;fursoy-cpu&#x2F;blob&#x2F;main&#x2F;docs&#x2F;architec...</a><p>This
+    is the place to look for anybody wanting to know more about the microarchitecture.  It&#x27;s
+    out of sync with the README but it has a lot more meat (details).
+  score: 0
+  posted_at: '2026-11-15T03:12:38Z'
+- id: '50503999'
+  parent_id: '50503503'
+  author: peterfirefly
+  text: |-
+    &gt; Do you know why the AGU block is so slow? Isn&#x27;t it just at most two numbers that need to be added together? Your ALU block can do it twice as fast. Is it sign extension for offsets? If so, can&#x27;t you sign extend them before that block (parallel with register reads, perhaps)? Or because it doesn&#x27;t use the fancy adder?<p>It doesn&#x27;t use the fancy adder.  I also noticed that there are two implementations of the fancy adder (they are different) and they are inlined into rtl&#x2F;core&#x2F;fursoy_s1_alu.sv and rtl&#x2F;core&#x2F;fursoy_s1_branch_unit.sv<p>That one was easy!<p>&gt; Do you have a performance model for your architecture or is the Verilog code everything, including the performance model?<p>The Verilog code is indeed everything, including the performance model.  There&#x27;s a module that handles performance counters: rtl&#x2F;core&#x2F;fursoy_s1_hpm.sv<p>The Verilator test bench(es) dump(s) the performance counters at the end of a run.<p>&gt; Do you have the ability to execute instruction traces to compare different microarchitectural choices?<p>Seemingly not.  There&#x27;s only real execution using real memory&#x2F;IO access and real interrupts from real devices.<p><pre><code>  ---
+    </code></pre>
+    If anybody else is following along at home:  there are apparently two RISC-V implementations: Slice-0 and Slice-1.  Slice-0 is a dead simple single-scalar in-order CPU with two stages (fetch and execute).  It does have TLB(s?) and caches so it&#x27;s not entirely simple.  Slice-1 is the OOO CPU (fetch&#x2F;decode&#x2F;execute&#x2F;retire widths: 2&#x2F;2&#x2F;3&#x2F;2, 10 stages).  They are sometimes abbreviated as s0 and s1.
+    There are Verilator test benches but there&#x27;s no model checking.<p>It looks like Slice-1 is still quite early in its development.  I bet the code will be cleaned up (with the two Kogge-Stone adders merged into one and moved to a separate module, for example, or the ITLB being in a module of its own but the DTLB dumped inside the load-store unit module) and optimized further.  Also tested further, of course.  It doesn&#x27;t seem like floating-point and vectors have received much testing love yet, for example.<p>The code seems very straightforward and readable (as much as Verilog can be readable -- I have seen far worse code do far less) but not well-commented.  The doc files for each module are a bit too short and assume too much knowledge about the microarchitecture to be known already.  Perfectly fine for a solo project, too cryptic for others to read.
+  score: 0
+  posted_at: '2026-11-15T04:23:02Z'
+- id: '50504987'
+  parent_id: '50503999'
+  author: fursoy
+  text: |-
+    Thanks for digging into the RTL and flagging the leftover Turkish snippets, the GitHub LaTeX underscore issue, and slice1-core-v1.md drifting from the README. I cleaned those up in the repo and added an ASCII pipeline diagram along with an explicit execution-port breakdown in the README. (And yes, fursoy_s1_dtlb sitting inside fursoy_s1_lsu.sv and the duplicated Kogge-Stone adders in alu.sv &#x2F; branch_unit.sv are genuine rough edges I haven&#x27;t factored out yet.)<p>On microarchitecture balance and performance modeling: there is no standalone cycle-accurate C++ simulator, mainly because once the Verilator RTL was running fast enough to boot Linux in minutes, maintaining a separate C++ timing model for a solo project would have just created model-vs-RTL drift. Early sizing came from static BusyBox disassembly register-pressure checks and an offline trace-driven sweep (tools&#x2F;analysis&#x2F;slice1_arch_model.py, starting from a 48-entry ROB &#x2F; 80 Int PRFs), and once the pipeline was up, Stage 2&#x2F;3 parameters were tuned directly in RTL using fursoy_s1_hpm.sv (mcycle, minstret, and 8 mutually exclusive CPI buckets). Expanding to 160 Int PRFs (32 architectural + 128 speculative) and a 128-entry ROB was mainly to preserve the invariant that the free list can never exhaust before the ROB fills. It is admittedly ROB&#x2F;PRF-heavy for a 2-wide fetch&#x2F;decode&#x2F;retire core compared to something like K8, and on the 89.86M-cycle Linux 6.6.50 boot, branch&#x2F;flush recovery (C_br_recover at 16.72%) matters much more than rename capacity (C_be_rename at 6.35%).<p>For execution resources: the 2-wide frontend feeds five scalar issue ports across three OoO queues (IntIQ -&gt; Port 0 ALU0&#x2F;BRU&#x2F;CSR&#x2F;I2F + Port 1 ALU1&#x2F;MUL&#x2F;DIV; MemIQ -&gt; Port 2 AGU0 for loads&#x2F;stores&#x2F;AMOs&#x2F;fences + Port 3 AGU1 for loads only; FPIQ -&gt; Port 4 FMA&#x2F;FDIV&#x2F;FSQRT&#x2F;FCONV), plus vecq_q[8] executing fetched RVV instructions sequentially over the VRF via a core FSM. That limits it to max 1 branch&#x2F;cycle (Port 0 only) and up to 2 loads&#x2F;cycle or 1 load + 1 store AGU&#x2F;cycle across an 8-bank (PA[5:3]) L1D. Linux boot also barely exercises RVV&#x2F;FP compared to the integer and Sv39 paths, though those instructions are now checked against sail-riscv differential cosim.<p>On conflict misses: fursoy_s1_hpm doesn&#x27;t split conflict misses out from capacity misses yet, so I don&#x27;t have an exact conflict fraction. What we measure on the Linux + BusyBox boot is total memory stalls (C_mem_stall, combining L1D misses, bank conflicts, and DTLB&#x2F;PTW) at 6.18% of cycles and frontend starvation (C_fe_starve) at 0.56%. Since L1I and L1D are already 16 KiB 4-way VIPT with 4 MSHRs and 2 writeback buffers, a victim cache didn&#x27;t seem worth the extra tag&#x2F;bypass complexity for that slice of stalls.<p>On the standalone STA numbers:<p>- fursoy_s1_agu.sv (1.901 ns): as you noticed in your follow-up, it just writes base_i + imm_i, which Yosys maps to a plain 64-bit ripple-carry chain (~30 AOI&#x2F;OAI logic levels) instead of the Kogge-Stone adders in alu.sv (1.133 ns) and branch_unit.sv (0.629 ns). Once it cleared 500 MHz (+0.099 ns slack) I left it alone, though sharing one Kogge-Stone adder across all three is an obvious cleanup.
+    - fursoy_s1_csr.sv (1.663 ns): the critical path is mstatus_i feeding a ~25-level combinational trap&#x2F;privilege&#x2F;delegation cone (1,790 DFFs, 26.75 kGE). Splitting fast vs. slow CSRs or going 2-cycle would easily buy headroom if pushing frequency higher; at 500 MHz (+0.298 ns slack), single-cycle kept trap&#x2F;CSR serialization straightforward.
+    - fursoy_s1_itlb &#x2F; fursoy_s1_dtlb (1.198 ns &#x2F; 1.249 ns): because Nangate45 open synthesis here uses standard-cell flip-flops instead of compiled SRAM macros (6,304 &#x2F; 6,515 DFFs, 77 &#x2F; 100 kGE), STA sees a wide VA buffer tree feeding a 4-level MUX2 set-read plus 4-way tag compare, 8-entry 2M&#x2F;1G superpage CAM, and hit-way mux—on top of a 0.40 ns (0.20 ns input + 0.20 ns output) standalone port budget.<p>If you want a visual block diagram, there is also an interactive version on the project page at <a href="https:&#x2F;&#x2F;cpu.fursoy.com" rel="nofollow">https:&#x2F;&#x2F;cpu.fursoy.com</a> — though the README diagram and tables remain the primary reference in the repo.
+  score: 0
+  posted_at: '2026-11-15T08:00:32Z'
+- id: '50507635'
+  parent_id: '50504987'
+  author: peterfirefly
+  text: Thank you!<p>The README is much better now.  I see now that I misunderstood
+    both the pipeline length (fetch takes more stages than I thought) and the width
+    of the OOO part.<p>I did see some mentions of SRAM and that it wasn&#x27;t done
+    yet but I hadn&#x27;t caught on to it affecting the way the TLBs were handled.  Of
+    course they are slow at the moment!  That also explains why you haven&#x27;t bothered
+    to show the synthesis of the caches (and I guess the load&#x2F;store queues --
+    well, all queues, really).<p>cpu.fursoy.com looks pretty (and very AI generated)
+    and there is indeed a link to it on the github page, but I had no idea there would
+    be anything useful there.  It should probably also be mentioned in the README.<p>I&#x27;m
+    going to play around a bit with cpu.fursoy.com and maybe report back later.<p>Good
+    luck with the project!<p>(Your post was flagged and dead for some reason, btw.)
+  score: 0
+  posted_at: '2026-11-15T15:28:09Z'
+- id: '50508108'
+  parent_id: '50499717'
+  author: pocksuppet
+  text: It&#x27;s a valid point. Anyone can write the logic - writing the logic so
+    it runs fast is a completely different matter.
+  score: 0
+  posted_at: '2026-11-15T16:19:50Z'
+- id: '50508119'
+  parent_id: '50507635'
+  author: pocksuppet
+  text: It was flagged and dead because it&#x27;s pure AI output
+  score: 0
+  posted_at: '2026-11-15T16:21:06Z'
+- id: '50508225'
+  parent_id: '50504987'
+  author: peterfirefly
+  text: |-
+    &gt; the GitHub LaTeX underscore issue,<p>There are still some LaTeX issues, for example section 2.2.3 in slice1-core-v1.md.
+    At least it doesn&#x27;t error out, it&#x27;s just a rendering thing.  I don&#x27;t know why the rendering is wrong, it looks to me like you did it correctly in the markdown file.<p>&gt; and slice1-core-v1.md drifting from the README. I cleaned those up in the repo and added an ASCII pipeline diagram along with an explicit execution-port breakdown in the README<p>There&#x27;s a bit more to sync up in slice1-core-v1.md.  It only mentions F1 and F2, for example, and it also says &quot;10-stage&quot;.  Of course, you can always claim that the word &quot;conceptual&quot; covers you there.
+  score: 0
+  posted_at: '2026-11-15T16:32:28Z'
+- id: '50508228'
+  parent_id: '50508119'
+  author: peterfirefly
+  text: It clearly isn&#x27;t.
+  score: 0
+  posted_at: '2026-11-15T16:32:58Z'
+- id: '50508244'
+  parent_id: '50504987'
+  author: peterfirefly
+  text: Will slice-2 have idiom recognition to break dependency chains?
+  score: 0
+  posted_at: '2026-11-15T16:34:14Z'
+- id: '50509219'
+  parent_id: '50508108'
+  author: IshKebab
+  text: It&#x27;s not <i>that</i> hard. In fact a lot of the work is tedious timing
+    runs and doing pipelining or registering micro-optimisations which is the sort
+    of thing AI is really good at.<p>What you&#x27;re saying is applicable to the
+    software world too - anyone can write Python pseudocode that is correct, writing
+    Rust that runs fast is a completely different matter.<p>Except... AI is really
+    good at that too.
+  score: 0
+  posted_at: '2026-11-15T18:12:46Z'
+- id: '50509431'
+  parent_id: '50509219'
+  author: ltbarcly3
+  text: So make a chip company and sell a RiscV superscalar chip.  It&#x27;s &quot;not
+    that hard&quot; lol.  There&#x27;s a huge market for it.  Do you hate money, or
+    are you just so rich you can&#x27;t be bothered, or are you talking crap?
+  score: 0
+  posted_at: '2026-11-15T18:38:20Z'
+- id: '50510954'
+  parent_id: '50509431'
+  author: IshKebab
+  text: There&#x27;s so many things wrong with this comment...<p>1. Only ancient PDKs
+    are open. If you want to actually make a competitive chip you need millions of
+    dollars for commercial software (synthesizers etc.), access to TSMC, masks, etc.<p>2.
+    The market for RISC-V IP is quite small and massively oversaturated. I used to
+    work for a RISC-V IP vendor. They are doing very badly.<p>3. AI only got really
+    good in the last 3-6 months. It would be foolish to expect an instant change.
+    The world didn&#x27;t suddenly all own smart phones when the iPhone came out,
+    even though it was obviously that it would eventually happen.
+  score: 0
+  posted_at: '2026-11-15T21:26:03Z'
+- id: '50512417'
+  parent_id: '50508228'
+  author: pocksuppet
+  text: It clearly is. Why do you think it isn&#x27;t?
+  score: 0
+  posted_at: '2026-11-16T00:18:56Z'
+- id: '50512419'
+  parent_id: '50510954'
+  author: pocksuppet
+  text: Should be easy to make your own fab with AI
+  score: 0
+  posted_at: '2026-11-16T00:19:19Z'
+- id: '50525929'
+  parent_id: '50508108'
+  author: genxy
+  text: It isn&#x27;t. You can run tools to tell you the frequency the design can
+    run at. This gives you a feedback signal for the LLM to optimize against. It isn&#x27;t
+    hard.<p>It is identical to running a profiler during llm codegen.
+  score: 0
+  posted_at: '2026-11-17T00:53:11Z'
+- id: '50642070'
+  parent_id: '50497140'
+  author: juliety11
+  text: a controlled drain or clear coherence protocol would simplify verification.
+    start with an inclusive L2, add stress tests, and use github to track RTL changes
+    and reviews.
+  score: 0
+  posted_at: '2026-11-25T13:31:49Z'
+article:
+archived_at: '2026-11-29T17:29:06Z'

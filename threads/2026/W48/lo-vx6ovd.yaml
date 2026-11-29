@@ -1,0 +1,169 @@
+---
+post:
+  id: lo-vx6ovd
+  source: lobsters
+  title: 'Native regions: a borrow-checked sublanguage inside Clojure'
+  url: https://yogthos.net/posts/2026-11-28-native-regions.html
+  hn_url: https://lobste.rs/s/vx6ovd
+  score: 12
+  author: Yogthos
+  posted_at: '2026-11-28T20:50:35Z'
+  fetched_at: '2026-11-29T17:28:30Z'
+  article_url: https://yogthos.net/posts/2026-11-28-native-regions.html
+  article_fetch_status: success
+  article_fetched_at: '2026-11-29T17:28:32Z'
+  raw_comment_count: 4
+  tags:
+  - clojure
+  - programming
+comments:
+- id: lo-au4vst
+  parent_id: '0'
+  author: veqq
+  text: I like the API of calling the types in native. What others did you think of
+    and reject? I've been wracking my brains with different approaches for this for
+    months with declarative-dsls. Of course, it's different, the C side and not sensible
+    for small data. Currently I have compress optionally take specific columns to
+    narrow as tightly as possible, without the user knowing about them, or (va/from
+    :uint8 [1 2 3 4]) to do specific casts. Wrapping it as a macro instead seems quite
+    nice! (I have a select-fast macro which does some of this work but...)
+  score: 2
+  posted_at: '2026-11-28T21:19:52Z'
+- id: lo-pargu8
+  parent_id: '0'
+  author: Yogthos
+  text: |-
+    A couple of other ideas for a name that I had were kernel or compile-region, but native felt like it captured the gist of it the best. And I figured since type hints are already a thing, why not use them to declare the types for the region.
+    Incidentally, I also had a very similar idea to the declarative-dsls with relatum. Using a relational store as the in-memory representation can work really well as a data model for a lot of apps.
+  score: 3
+  posted_at: '2026-11-28T22:34:42Z'
+- id: lo-4mszjm
+  parent_id: '0'
+  author: veqq
+  text: |-
+    relatum
+
+    Oh! Your surface and use-case is quite different, so maybe not, but I am single minded: If you took declarative-dsls' design into account, what aspects did you like or dislike (especially re: the "SQL-ish DDL")?
+    My thoughts on yours: I'm only passingly familiar with relic (and maybe half of this is just copying that but), (allowing db types like varchar is interesting), and I'm surprised you opted for putting every part (:from, :where etc.) in arrays. I thought jolt docs/verify.clj would read source code and execute examples directly, which is inspiring if sadly not the actual case. What workflows do you have with this? Persisting typed data in csv, reading it back etc. and not bothering with an actual db?
+    The graph part looks very cool! The constraints part looks very interesting too - I'd explored similar, though I forget why I decided against it. (I do implicitly require/assume shared types lest performance collapses.) (A different library on top of declarative-dsls sort of does it, but I'm slowly porting it to deft's type system.)
+  score: 1
+  posted_at: '2026-11-29T00:09:01Z'
+- id: lo-nrdaab
+  parent_id: '0'
+  author: Yogthos
+  text: So, relatum is unrelated to the native regions feature in jolt. All the regions
+    do is just memory map arrays to C, and then ensure anything allocated within a
+    region gets collected. I use relatum as a schema for the app as seen here, so
+    then you get constraints around how data can be updated at runtime which helps
+    catch stupid errors. And deft looks neat, a bit of a different take from typedclojure.
+    :)
+  score: 2
+  posted_at: '2026-11-29T03:04:58Z'
+article:
+  url: https://yogthos.net/posts/2026-11-28-native-regions.html
+  title: "(iterate think thoughts): Native regions: a borrow-checked sublanguage inside
+    Clojure"
+  fetch_status: success
+  content: "**November 28, 2026**\n\n# [Native regions: a borrow-checked sublanguage
+    inside Clojure](/posts/2026-11-28-native-regions.html)\n\nOne aspect of Clojure
+    that I've always liked is that it is, first and foremost, a pragmatic language.
+    It will steer you towards using functional style by default, but it also offers
+    imperative escape hatches for performance. For example, transients are used for
+    cases when you need to build up a big vector in a tight loop. We can mutate a
+    transient freely, then hand back an immutable value at the end by calling `persistent!`.
+    What makes transients safe is that the mutation is explicitly scoped since any
+    further attempt to mutate the data after `persistent!` was called throws. So,
+    we can have the performance benefit of working with mutable data in a local scope,
+    and the semantics of transients ensure that it can't leak to the outer context.\n\nI
+    decided to see if I could apply a similar pattern at an even lower level in Jolt,
+    which resulted in the idea of having native regions. A region drops out of the
+    managed runtime entirely to run as plain C, then returns a Jolt array at the end:\n\n
+    \   (require '[jolt.native :refer [native]])\n    \n    (defn norm [^doubles xs]\n
+    \     (native [^doubles xs]\n        (loop [i 0 s 0.0]\n          (if (< i (alength
+    xs))\n            (recur (inc i) (+ s (* (aget xs i) (aget xs i))))\n            (Math/sqrt
+    s)))))\n\nThe body of a `native` macro is a numeric subset of Clojure that can
+    be safely compiled to C. When `jolt build` produces a binary, the region's C is
+    compiled and linked in, while in the REPL or under `jolt run`, the code gets compiled
+    by a JIT the first time the call site loads.\n\n## Why not just call C?\n\nYou
+    might ask why even bother with such a mechanism since Jolt already supports FFI.
+    Naturally, before diving into writing any code, I did a bit of testing with heavy
+    numerical computation linked as a static native library. As expected, the C ran
+    6.3x faster than hinted Jolt, but the cost of getting data across the boundary
+    overshadowed the benefits for small amounts of data. Opening an FFI arena, allocating
+    into it, then copying doubles back out using `write-array` takes hundreds of ns.
+    So, FFI is only useful when there is a significant amount of work being done to
+    justify the overhead.\n\nOn the other hand, regions don't need to marshal anything
+    because Jolt's `double-array` is a Chez Scheme flvector, and emitted C can be
+    written directly against its layout. When a region borrows a `^doubles` or a `^longs`
+    argument, C gets a pointer to the array's own storage where it can read and write
+    the elements in place. And that's how regions skip having to copy the data along
+    with all the ceremony involved in the FFI layer. Since the region works directly
+    on memory Jolt already owns, the overhead for each call is just a few nanoseconds.\n\n##
+    Memory safety without a garbage collector\n\nOne tricky aspect of regions is that
+    they bypass the GC. Since arrays get created using `calloc`, they have to be freed
+    exactly once on every path, including cases when something throws inside a loop.
+    Here, Jolt borrows ideas from [Carp](https://github.com/carp-lang/Carp) to track
+    ownership with a pass modelled on Carp's `Memory.hs` approach.\n\nEvery array
+    a region allocates must have a single owner, and its ownership has to move when
+    it's passed from one owner to another. Reading an array constitutes a borrow,
+    allowing the checker to confirm that it's still live at the point of use. When
+    a `let` scope ends, it frees the values that haven't been given away, while an
+    error exit will free whatever is left live at the point of failure. The only way
+    an array can leave a region is as a fresh Jolt array.\n\nA region can also call
+    helper functions, which are defined using `defnative`. They are handy for things
+    like a dot product or a vector normalization that several regions share. Helpers
+    compile to a plain C functions inside a region while acting as ordinary Clojure
+    functions outside them.\n\nHelpers don't need ownership annotations because the
+    compiler reads their body to decide what happens to an array when a region passes
+    it to a helper. If some path in the body gives the array away by returning it
+    or recurring with it, then the helper takes ownership of it. Otherwise the helper
+    only borrows the array and the original caller still owns it. If you try to use
+    an array after a helper has taken ownership of it, the compiler gives a descriptive
+    error indicating which helper took it and why:\n\n    native region: borrows a
+    after it was given away (moved);\n    native-test/keep-it took ownership of its
+    1st argument (it returns it);\n    use (aclone x) to keep a copy\n\n## Typed using
+    existing hints\n\nThe only type annotations a region needs are the hints on its
+    initial parameters: `^long`, `^double`, `^boolean`, `^doubles`, `^longs` and `^bytes`.
+    Everything else can be inferred by the compiler, meaning that helpers used in
+    a region don't need hints of their own. Each `defnative` also gets compiled once
+    per distinct set of argument types at its call sites, which is inspired by the
+    way Carp concretizes its generic functions.\n\n## Threads and the collector trade
+    offs\n\nSince Chez uses a stop-the-world collector which waits for every active
+    thread to reach a safe point, a plain foreign call has to keep its thread active
+    resulting in a long-running region stalling garbage collection for the whole process.
+    This is the famous Python GIL problem we're all familiar with.\n\nJolt follows
+    G1's region pinning and GHC's safe foreign calls instead. Each array is first
+    pinned within the region that borrows it so the collector won't move it, then
+    the call goes through Chez's `__collect_safe` convention when the thread steps
+    out of the runtime. This way, other threads can keep running and collecting while
+    the pinned arrays stay put. To ensure that nothing can unwind in the interim,
+    interrupts are disabled between locking and unlocking, nor is region code allowed
+    to throw an exception into Scheme or call back into it.\n\nSince pinning regions
+    this way costs about 45ns a call, the overhead ends up dominating for a region
+    that finishes quickly. To address that, there is a `^:hold-gc` hint to opt into
+    a plain call instead:\n\n    (native ^:hold-gc [^double x] (* x x))\n\nWith `^:hold-gc`
+    a call finishes in about 2.5ns while holding every other thread's collection until
+    the region returns. You can think of it as a global lock that can be used when
+    the critical section is short.\n\nA few further optimizations are possible in
+    the generated C code itself. These optimizations include a range analysis that
+    computes intervals for loop variables, which removes the need for overflow and
+    bounds checks when those checks can be proven not to fire. It also tracks symbolic
+    bounds, so an index under a `^long` parameter or another array's length is guarded
+    once on entry rather than on every iteration. Meanwhile, small constant-size arrays
+    can go on the C stack instead of the heap, and arrays that are only touched at
+    constant indexes are packed into a C local per element, allowing a vec3 to stay
+    in registers.\n\n## Generating C at runtime\n\nJolt now bundles [MIR](https://github.com/vnmakarov/mir)
+    which is a small JIT that's just over half a megabyte in size. Having a C compiler
+    inside the process means that regions can be compiled at runtime as well as during
+    the build step. For example, listing parameters under `:specialize` makes the
+    JIT compile a variant of the region for each distinct value of those parameters
+    that the call site sees:\n\n    (defn msum [^long n ^doubles m]\n      (native
+    ^{:specialize [n]} [^long n ^doubles m]\n        (loop [i 0 s 0.0]\n          (if
+    (< i n)\n            (recur (inc i) (loop [j 0 s s] (if (< j n) (recur (inc j)
+    (+ s (aget m (+ (* i n) j)))) s)))\n            s))))\n\nWith `n = 4`, the range
+    analysis knows that `(+ (* i n) j)` stays within `[0, 15]`, so the variant checks
+    the length of the array once up front and drops the overflow and bounds checks
+    inside the loop. A "
+  error:
+  fetched_at: '2026-11-29T17:28:32Z'
+archived_at: '2026-11-29T17:28:33Z'

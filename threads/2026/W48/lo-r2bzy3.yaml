@@ -1,0 +1,179 @@
+---
+post:
+  id: lo-r2bzy3
+  source: lobsters
+  title: Memory Tagging Extension (MTE) exploit mitigation for Mastodon
+  url: https://yawn.net/blog/mte-for-mastodon/
+  hn_url: https://lobste.rs/s/r2bzy3
+  score: 19
+  author: lattera
+  posted_at: '2026-11-28T19:57:07Z'
+  fetched_at: '2026-11-29T17:28:30Z'
+  article_url: https://yawn.net/blog/mte-for-mastodon/
+  article_fetch_status: success
+  article_fetched_at: '2026-11-29T17:28:33Z'
+  raw_comment_count: 2
+  tags:
+  - security
+comments:
+- id: lo-cpotr7
+  parent_id: '0'
+  author: 7tehdt3cnw6kir6o
+  text: Good article, it reminds me that I need to implement more comprehensive hardening
+    in my own homelab. Though I sadly don't have any new ARM hardware, so I'm limited
+    to more basic things like https://blog.quarkslab.com/clang-hardening-cheat-sheet-ten-years-later.html
+  score: 3
+  posted_at: '2026-11-28T20:40:52Z'
+- id: lo-65dwbu
+  parent_id: '0'
+  author: essen
+  text: |-
+    This write-up does a great job as explaining what "increasing security" means for MTE and reminds us how MTE tags are only 4 bits.
+    MTE is not in itself a security feature since the rate of false positives is quite high so memory access violating the MTE tag check might still go through, but it overall provides a very powerful address sanitizer at lowish overhead (terms and conditions apply).
+  score: 1
+  posted_at: '2026-11-29T16:56:26Z'
+article:
+  url: https://yawn.net/blog/mte-for-mastodon/
+  title: Memory Tagging Extension (MTE) exploit mitigation for Mastodon
+  fetch_status: success
+  content: |-
+    # Table of Contents
+
+    - Introduction
+
+    - The old Disobey Discotheque Mastodon architecture
+
+    - The new Disobey Discotheque Mastodon architecture
+
+    - Why MTE is an actual "game changer" Memory bugsWhat changes with hardware-backed MTE
+
+    - Memory bugs
+
+    - What changes with hardware-backed MTE
+
+    - How Arm v9.2 MTE works Lock and keyWhere the colors liveWhat happens on a mismatchMTE limitations
+
+    - Lock and key
+
+    - Where the colors live
+
+    - What happens on a mismatch
+
+    - MTE limitations
+
+    - How Linux kernel MTE works on Arm v9.2 Normal applicationsThe kernel's own memoryWhat the Raxda Orion O6 kernel does not have yet
+
+    - Normal applications
+
+    - The kernel's own memory
+
+    - What the Raxda Orion O6 kernel does not have yet
+
+    - Why the Mastodon stack, and what parts of Mastodon What is covered, how, and whyWhy Redis and Ruby use glibc malloc on the Orion O6An MTE-hardened service unitCompiled code: BTI and PACChecking that tagging is really onThe cost on this board
+
+    - What is covered, how, and why
+
+    - Why Redis and Ruby use glibc malloc on the Orion O6
+
+    - An MTE-hardened service unit
+
+    - Compiled code: BTI and PAC
+
+    - Checking that tagging is really on
+
+    - The cost on this board
+
+    - Where MTE stops: CFI, HardenedBSD, shadow stacks and CHERI Two different jobsHardware CFI on Arm: BTI and PACSoftware CFIHardenedBSDUsing hardware and software CFI togetherShadow stacks: Intel CET and Arm GCSCHERI and Morello
+
+    - Two different jobs
+
+    - Hardware CFI on Arm: BTI and PAC
+
+    - Software CFI
+
+    - HardenedBSD
+
+    - Using hardware and software CFI together
+
+    - Shadow stacks: Intel CET and Arm GCS
+
+    - CHERI and Morello
+
+    - Apple's "EMTE" and Google's MTE Apple's MTE implementationGoogle's MTE implementationWhere the Radxa Orion O6 fits
+
+    - Apple's MTE implementation
+
+    - Google's MTE implementation
+
+    - Where the Radxa Orion O6 fits
+
+    - Checked Pointer Arithmetic (CPA)
+
+    - Sources
+
+    ## Introduction
+
+    Being a passionate security engineer, I care deeply about memory safety and exploit mitigation. This new setup is a proof of concept for the Mastodon app stack that I also care deeply about because it further protects the communities I host as part of Disobey Discotheque, gay.amsterdam and disobey.net. Disobey Discotheque already hosts an open source Web Application Firewall (WAF) called Coraza in front of Mastodon to defend against the OWASP top 10.
+
+    ## The old Disobey Discotheque Mastodon architecture
+
+    Before adding the Radxa Orion O6 [1] system board into Disobey Discotheque's self-hosted compute stack, gay.amsterdam and disobey.net each ran in their own Proxmox VM. gay.amsterdam had a Debian VM, and disobey.net had an Ubuntu VM. Each VM ran everything for its isolated Mastodon instance; the Mastodon apps, the database, search and media storage.
+
+    ## The new Disobey Discotheque Mastodon architecture
+
+    The Mastodon apps for both instances have moved onto a Radxa Orion O6. Radxa describes the board as built on "Armv9.2 Architecture" [1] and is known to support Arm's Memory Tagging Extension in its BIOS as an opt-in feature [2]. Migrating disobey.net to this board let Disobey Discotheque retire the Ubuntu VM that hosted disobey.net, and we added cyber.cafe as a development and testing Mastodon instance. The user data for all three instances now lives in one Proxmox VM configured carefully with its own software isolation and hardening. New, automatic patching always applies to cyber.cafe first; new Mastodon releases, Ruby patch releases, and Tor updates for the WebTunnel bridges. Each change is applied to cyber.cafe, checked, and only then applied to gay.amsterdam and then disobey.net. The Radxa Orion O6 reaches the Proxmox VM via 10G LAN over an encrypted WireGuard tunnel.
+
+    ## Why MTE is an actual "game changer"
+
+    MTE is literally a game changer for general purpose computing safety, via exploit mitigation. It matters most for software written in C and C++, which can't protect its own memory. Memory safe languages such as Rust, Go, and Swift protect most of their own memory, but they still run on top of C and C++ code, like the Linux kernel, and MTE protects that too.
+
+    ### Memory bugs
+
+    When an application runs, it keeps its data in memory. Think of memory as a long row of gym lockers. When an application needs space in memory, it asks the memory allocator for some gym lockers and gets back a note with the locker numbers that the application can use. The allocator gets big blocks of lockers from the Linux kernel ahead of time, and hands them out in smaller pieces. That note from the allocator is called a pointer. Applications written in C and C++ blindly trust that note completely. Nothing stops an application from opening a gym locker that isn't on its note. This fundamental insecurity leads to two very common bugs:
+
+    - Buffer overflow: the application was given lockers 10 to 19, but it also opens locker 20, which belongs to something else.
+
+    - Use-after-free: the application gave locker 10 back, but kept the old note, and later opens locker 10 again. By then, the locker belongs to something else.
+
+    Attackers use these two types of bugs to change data they shouldn't be able to touch. From there, attackers can often take over the whole application, read and write data belonging to that application, or even gain broader permissions that the compromised application has. This is not rare or trivial, the Chromium project has said "around 70% of our serious security bugs are memory safety problems." [3]
+
+    ### What changes with hardware-backed MTE
+
+    Before MTE, most defenses made memory bugs harder to use. Apart from rare exceptions like Oracle's SPARC M7, the physical CPU itself never knew which gym lockers belonged to whom.
+
+    With MTE, the CPU checks every access to colored memory. The Linux kernel's own configuration help describes MTE as "run-time, always-on detection of various classes of memory error." [4] If an application reaches for memory that isn't its own, the check fails and the application stops (crashes). A crashed application is safer than an exploited application.
+
+    ## How Arm v9.2 MTE works
+
+    MTE first appeared in the Armv8.5 version of the Arm architecture and continues in Armv9 [5]. The Radxa Orion O6 uses Armv9.2 cores (Cortex-A720 and Cortex-A520) [1].
+
+    ### Lock and key
+
+    Arm says "The MTE working principle is based on a Lock and Key model." [6]
+
+    - The lock: memory is split into small pieces of 16 bytes. Each piece gets a small label called a tag.
+
+    - The key: the pointer, the note with the gym locker numbers, carries a tag too.
+
+    - The check: every time the program reads or writes memory, the processor compares the key with the lock.
+
+    And yes, this comes with a CPU performance hit, which I'll talk about later when juxtaposing Apple's MTE implementation in thier A19, A20 Pro, M5, M6 and S11 SoCs.
+
+    The Linux kernel documentation says MTE "allows software to access a 4-bit allocation tag for each 16-byte granule." [5] A 4-bit tag can hold 16 different values, from 0 to 15. Think of them as 16 colors. When a program is handed memory, the memory and the pointer get the same color. When the memory is given back, it gets a new color. So then:
+
+    - A buffer overflow reaches into memory that usually has a different color. The colors don't match. Crash.
+
+    - A use-after-free uses an old pointer with the old color. The memory usually has a new color now. Crash.
+
+    ### Where the colors live
+
+    The pointer's color sits inside the pointer itself, in spare bits at the top of every 64-bit Arm address. The memory's color sits in a separate, hidden part of RAM. Normal reads and writes can't see or change these colors. Only special CPU instructions can do that. The memory allocator, the software that hands out memory, uses those instructions to color each piece of memory before giving it to the program.
+
+    ### What happens on a mismatch
+
+    The Linux kernel supports four ways to react when the colors don't match. From the kernel documentation [5]:
+
+    Google's Android documentation describes sync mode as "optimized for correctness of bug detection
+  error:
+  fetched_at: '2026-11-29T17:28:33Z'
+archived_at: '2026-11-29T17:28:33Z'

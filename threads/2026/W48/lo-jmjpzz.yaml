@@ -1,0 +1,235 @@
+---
+post:
+  id: lo-jmjpzz
+  source: lobsters
+  title: 'Verified Garbage: An experimental formally verified cryptography library'
+  url: https://verified-garbage.dev/posts/announcing-verified-garbage/
+  hn_url: https://lobste.rs/s/jmjpzz
+  score: 15
+  author: nelhage
+  posted_at: '2026-11-29T00:41:34Z'
+  fetched_at: '2026-11-29T17:28:30Z'
+  article_url: https://verified-garbage.dev/posts/announcing-verified-garbage/
+  article_fetch_status: success
+  article_fetched_at: '2026-11-29T17:28:31Z'
+  raw_comment_count: 11
+  tags:
+  - assembly
+  - cryptography
+  - formalmethods
+comments:
+- id: lo-ciaici
+  parent_id: '0'
+  author: tomsmeding
+  text: |-
+    I think this is pretty neat. LLMs are great at producing stuff that is mostly right but not always, in large quantities. For most purposes this is problematic since it means you need to code-review slop and get depressed etc. Once you have a specification of what you want, and you can formally, and automatically, check generated code against that spec, you can use LLMs for what they're good at without having to deal much with the things they're not. (Pending, I guess, increased trust in their trusted computing base.)
+    If we're going to have LLMs, let's use them in this kind of way.
+  score: 3
+  posted_at: '2026-11-29T10:39:29Z'
+- id: lo-tfmkfr
+  parent_id: '0'
+  author: david_chisnall
+  text: That’s what makes me nervous about this kind of thing. I didn’t read the whole
+    article but the difficulty in doing this typically is that you need to have a
+    formal model of the ISA and the microarchitectural guarantees to reason about.
+    LLMs cannot wish that model into existence.
+  score: 5
+  posted_at: '2026-11-29T10:48:33Z'
+- id: lo-ff2kbp
+  parent_id: '0'
+  author: kraxen72
+  text: |-
+    just self-aware enough for me to not dismiss it as slop. i will not use it, but good luck!
+    the issue is, i do not believe/understand formal verification enough:
+    to me, lean is (just) a kind of programming language and it's implementation(s) or the lean code being verified may have bugs, like any other program, even if it compiles or is tested. even if itself is "bug free", it may be built on fundamentally incorrect assumptions such as how some particular cpu microcode or ISA works and interacts (in this case) - to perfectly model it would require something close to re-implementaiton, no?
+    feel free to correct me and explain it better, please!
+  score: 5
+  posted_at: '2026-11-29T11:03:58Z'
+- id: lo-rknomp
+  parent_id: '0'
+  author: rs86
+  text: The writing though is inscrutable. LLM generated text is sterile. It would
+    me interesting it the text added anything beyond asking an LLM to tell me what
+    the code is about. The post could be a link to the source code and instructions
+    to generate the post.
+  score: 0
+  posted_at: '2026-11-29T11:30:47Z'
+- id: lo-p58iod
+  parent_id: '0'
+  author: k749gtnc9l3w
+  text: Indeed, they need to encode which promises of instruction constant-timeness
+    are credible going forward, which is sometimes more of a political act of «will
+    they dare to make this non-constant-time in next generation» than even a technical
+    act of interpreting published documentation.
+  score: 1
+  posted_at: '2026-11-29T11:35:50Z'
+- id: lo-nj6owr
+  parent_id: '0'
+  author: tomsmeding
+  text: |-
+    The article states that they have in fact written a formal model of the ISA, including both semantics and whether instructions have data-dependent timing. They've generated this model (in Lean) with an LLM (of course), and then checked it by hand. Their stated intention is to eventually migrate this ISA spec to something community-maintained and (optionally) human-written.
+    It's not perfect, but this stance is better than I've seen in many other places. :P
+  score: 2
+  posted_at: '2026-11-29T11:54:08Z'
+- id: lo-v6jh0b
+  parent_id: '0'
+  author: tomsmeding
+  text: |-
+    lean is (just) a kind of programming language and it's implementation(s) or the lean code being verified may have bugs, like any other program, even if it compiles or is tested
+
+    Of course! Every program may have bugs, including the implementation of Lean. The Lean community has partially mitigated this problem by reducing the "trusted base" to a (relatively) small checker "kernel" (preceded by parser/preprocessor/macro-expander); subsequently, they've written multiple, supposedly independent implementations of this kernel. They've also made it relatively easy to pass arbitrary Lean code through a bunch of those implementations.
+    I believe even with those multiple checker kernels, you still depend at least on a large swath of the main Lean codebase in order to compile the theorem statement to the core language. But at least the proof, afterwards, is rather tight (since whatever happens before the lowering of the proof into the core language, it's checked afterwards by a battery of tested kernels).
+    EDIT: More generally, though, formal verification rests on the assumption that while the prover may of course have bugs, it's hopefully used in more than one project, so the more it's used the lower the probability of bugs in the prover as compared to the probability of bugs in the thing you're trying to verify. Furthermore, bugs in provers tend to be (but are not always) of a kind that intentionally written proof code tends not to hit; you typically need to write contrived proof code to exploit such a bug. Of course, 1. this is not a guarantee, and 2. if you LLM-generate your proof, who knows what "intentionally" even means.
+  score: 5
+  posted_at: '2026-11-29T11:58:39Z'
+- id: lo-hies90
+  parent_id: '0'
+  author: alex_gaynor
+  text: I'm sorry to be the bearer of bad news, but if you don't like the writing,
+    that's human writing you don't like.
+  score: 7
+  posted_at: '2026-11-29T13:11:44Z'
+- id: lo-wgdpj1
+  parent_id: '0'
+  author: kenballus
+  text: |-
+    These have existed for a long time, though.
+    Sem86 and LibLISA: https://liblisa.nl/
+    Picinae: https://personal.utdallas.edu/~hamlen/hamlen19feast.pdf https://github.com/CharlesAverill/Picinae
+    Even Ghidra's SLEIGH could be considered a step in this direction: https://ghidra.re/ghidra_docs/languages/html/sleigh.html
+    There are almost certainly bugs in all of these (esp. in weirder architectures), but they'll only come out with increased use.
+    As for timing properties, that's way way way harder. Even within an ISA, different CPUs (or microcode revisions) will have different timing properties. You need exact timing info to make exact timing proofs work. Afaik this is basically only available for softcores.
+  score: 3
+  posted_at: '2026-11-29T15:19:05Z'
+- id: lo-moydpa
+  parent_id: '0'
+  author: gignico
+  text: Would it be possible in principle to prove properties based on assumptions
+    about the precise timings, and then fill out which assumptions hold based on the
+    specific CPU at hand? Or proofs that hold regardless of precise timings, similar
+    to how cache-oblivious algorithms work independently on the cache size.
+  score: 1
+  posted_at: '2026-11-29T15:53:00Z'
+- id: lo-ocan0d
+  parent_id: '0'
+  author: kenballus
+  text: |-
+    Would it be possible in principle to prove properties based on assumptions about the precise timings, and then fill out which assumptions hold based on the specific CPU at hand?
+
+    The difficulty is in getting the data with which to fill out the assumptions. You need precise descriptions of branch prediction, the pipeline, the cache, timing-data dependencies within instructions (e.g., xor rax, rax is faster than xor rax, rbx), etc.
+
+    Or proofs that hold regardless of precise timings, similar to how cache-oblivious algorithms work independently on the cache size.
+
+    I'm not sure! My intuition is that as soon as you have a branch, you need to prove that the two sides have the same running time, which requires an exact timing specification.
+  score: 1
+  posted_at: '2026-11-29T17:09:55Z'
+article:
+  url: https://verified-garbage.dev/posts/announcing-verified-garbage/
+  title: 'Announcing Verified Garbage: An experimental formally verified cryptography
+    library – Verified Garbage'
+  fetch_status: success
+  content: |-
+    Implementors of cryptographic libraries face complicated trade-offs. Some of the most challenging trade-offs are between performance, security and verifiability, complexity, and cross-platform support. For example, writing in assembly is great for performance, but makes code hard to review and ensure correctness. Similarly, writing in a high level language makes it easier to avoid buffer overflows or undefined behavior, but makes it harder to ensure code is constant-time. These trade-offs, and the consequences of making poor choices around security and verifiability, are why development of cryptography libraries is so heavily discouraged. Verified Garbage is a new cryptography library we’ve developed which attempts to address these trade-offs – building on great ideas we’ve seen in other cryptography libraries.
+
+    The core of the Verified Garbage approach is to write everything in assembly, and then formally verify that the assembly has the properties we want (correctness, well-definedness, constant-timeness). This approach is inspired by AWS’s s2n-bignum library. Doing this at the scale of “every single algorithm, for every single ISA” is made possible through the use of LLMs, described in more detail below.
+
+    Verified Garbage starts with writing Lean specifications for cryptographic algorithms (such as AES-GCM or X25519). We also write specifications for CPU instruction sets, modeling their instructions and behaviors. Finally, we write assembly to implement each algorithm for each architecture, and formally prove that under that ISA the assembly is equivalent to the specified algorithm and also constant time. This means that we can make the assembly arbitrarily sophisticated in pursuit of performance, because the formal verification ensures that it’s safe.
+
+    The things that make Verified Garbage distinctive are:
+
+    1. The breadth of algorithms we support – we include support for every single cryptographic algorithm used by pyca/cryptography, all of them formally verified.
+    2. The breadth of instruction sets we support – Verified Garbage runs on x86, x86-64, ARMv7, ARM64, PPC64le, and RISCV64.
+    3. The extent to which we have been able to use this platform to ruthlessly optimize algorithms and achieve exceptional performance.
+
+    ## Benchmarks
+
+    In order to assess performance, we have a benchmark suite that measures the performance of every algorithm in Verified Garbage, and we use this both to detect regressions and to compare ourselves with other libraries. We have also built a crypto provider for rustls – a Rust TLS library – and use the rustls benchmarks to measure end-to-end performance for real applications. What follows are a set of benchmark results for a set of representative benchmarks.
+
+    Benchmarks were performed on an AMD Ryzen 9 9950X running Ubuntu 26.04 pinned to one core, as well as an Apple M1 Max, running macOS 27. The OpenSSL we’re comparing with is 4.1.0, built from source. The AWS-LC we’re comparing with is 5.12.0 as bundled in aws-lc-rs 1.19.0.
+
+    All numbers are throughput relative to a 1.0 baseline for OpenSSL. Please note that the relative performance of different cryptographic libraries can vary depending on the instruction set and which extensions a given CPU supports. While we have done our best to ensure consistently good performance in Verified Garbage, the data presented here (x86-64 and ARM64, with modern extensions) does represent a target for which we have spent the most time and energy optimizing.
+
+    ### ML-KEM
+
+    ![ML-KEM throughput on AMD Ryzen 9 9950X](/assets/announcing-verified-garbage/ml-kem-ryzen-9950x.png)
+
+    ![ML-KEM throughput on Apple M1 Max](/assets/announcing-verified-garbage/ml-kem-m1-max.png)
+
+    ### ML-DSA
+
+    ![ML-DSA throughput on AMD Ryzen 9 9950X](/assets/announcing-verified-garbage/ml-dsa-ryzen-9950x.png)
+
+    ![ML-DSA throughput on Apple M1 Max](/assets/announcing-verified-garbage/ml-dsa-m1-max.png)
+
+    ### ECDH
+
+    ![X25519 and ECDH throughput on AMD Ryzen 9 9950X](/assets/announcing-verified-garbage/ecdh-ryzen-9950x.png)
+
+    ![X25519 and ECDH throughput on Apple M1 Max](/assets/announcing-verified-garbage/ecdh-m1-max.png)
+
+    ### ECDSA
+
+    ![ECDSA throughput on AMD Ryzen 9 9950X](/assets/announcing-verified-garbage/ecdsa-ryzen-9950x.png)
+
+    ![ECDSA throughput on Apple M1 Max](/assets/announcing-verified-garbage/ecdsa-m1-max.png)
+
+    ### RSA PKCS#1
+
+    ![RSA PKCS#1 throughput on AMD Ryzen 9 9950X](/assets/announcing-verified-garbage/rsa-pkcs1-ryzen-9950x.png)
+
+    ![RSA PKCS#1 throughput on Apple M1 Max](/assets/announcing-verified-garbage/rsa-pkcs1-m1-max.png)
+
+    ### RSA PSS
+
+    ![RSA PSS throughput on AMD Ryzen 9 9950X](/assets/announcing-verified-garbage/rsa-pss-ryzen-9950x.png)
+
+    ![RSA PSS throughput on Apple M1 Max](/assets/announcing-verified-garbage/rsa-pss-m1-max.png)
+
+    ### AES-128-GCM
+
+    ![AES-128-GCM throughput on AMD Ryzen 9 9950X](/assets/announcing-verified-garbage/aes-128-gcm-ryzen-9950x.png)
+
+    ![AES-128-GCM throughput on Apple M1 Max](/assets/announcing-verified-garbage/aes-128-gcm-m1-max.png)
+
+    ### ChaCha20Poly1305
+
+    ![ChaCha20-Poly1305 throughput on AMD Ryzen 9 9950X](/assets/announcing-verified-garbage/chacha20-poly1305-ryzen-9950x.png)
+
+    ![ChaCha20-Poly1305 throughput on Apple M1 Max](/assets/announcing-verified-garbage/chacha20-poly1305-m1-max.png)
+
+    ### SHA256
+
+    ![SHA-256 throughput on AMD Ryzen 9 9950X](/assets/announcing-verified-garbage/sha256-ryzen-9950x.png)
+
+    ![SHA-256 throughput on Apple M1 Max](/assets/announcing-verified-garbage/sha256-m1-max.png)
+
+    ### HMAC-SHA256
+
+    ![HMAC-SHA-256 throughput on AMD Ryzen 9 9950X](/assets/announcing-verified-garbage/hmac-sha256-ryzen-9950x.png)
+
+    ![HMAC-SHA-256 throughput on Apple M1 Max](/assets/announcing-verified-garbage/hmac-sha256-m1-max.png)
+
+    ### Rustls TLS 1.3 handshakes (baseline is AWS-LC, not OpenSSL)
+
+    ![rustls TLS 1.3 handshake throughput on AMD Ryzen 9 9950X](/assets/announcing-verified-garbage/rustls-handshake-ryzen-9950x.png)
+
+    ![rustls TLS 1.3 handshake throughput on Apple M1 Max](/assets/announcing-verified-garbage/rustls-handshake-m1-max.png)
+
+    ### Rustls TLS 1.3 bulk data (baseline is AWS-LC, not OpenSSL)
+
+    ![rustls TLS 1.3 bulk data throughput on AMD Ryzen 9 9950X](/assets/announcing-verified-garbage/rustls-bulk-ryzen-9950x.png)
+
+    ![rustls TLS 1.3 bulk data throughput on Apple M1 Max](/assets/announcing-verified-garbage/rustls-bulk-m1-max.png)
+
+    ## Conclusion
+
+    We accomplish all of this through the use of LLMs. Given our formal verification scaffolding, we can let LLMs run wild, implementing sophisticated optimizations, with complete confidence in the correctness of the assembly.
+
+    That said, the correctness of the library depends on the correctness of the specifications we have for cryptographic algorithms and ISAs. Unlike the assembly and proofs, which are formally verified and thus do not require review, these specifications form our trusted computing base and must be hand-reviewed to establish correctness. Our specifications were also written by LLMs, and then reviewed by humans. This project represents two independent observations: 1) that _given_ a TCB, LLMs are incredibly effective at hill-climbing improving performance and then formally verifying the validity of those optimizations, 2) that we’re able to build that TCB and then turn it into a useful library.
+
+    We know that many are likely to be skeptical of a new cryptography library – perhaps particularly one whose development involved heavy use of LLMs. As long-time maintainers of widely-used cryptographic libraries, this library reflects our best ideas for how to build a trustworthy cryptography library. That said, this is a new library, and it is ultimately an experiment in whether this approach is an effective one, and it will benefit from time and feedback.
+
+    If you find Verified Garbage interesting, we have packaged it as a Rust library, which you can find on [https://crates.io/crates/verified-garbage](https://crates.io/crates/verified-garbage) (`cargo add verified-garbage`). We’ve also built a rustls provider ([https://crates.io
+  error:
+  fetched_at: '2026-11-29T17:28:31Z'
+archived_at: '2026-11-29T17:28:32Z'
