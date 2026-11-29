@@ -1,0 +1,319 @@
+---
+post:
+  id: '50658063'
+  title: What Changes When You Upgrade from PostgreSQL 18 to 19
+  url: https://rishigoomar.com/postgresql-19-what-changes-when-you-upgrade-from-18
+  hn_url: https://news.ycombinator.com/item?id=50658063
+  score: 83
+  author: ''
+  posted_at: '2026-11-26T18:25:21Z'
+  fetched_at: '2026-11-29T06:05:30Z'
+  article_url: https://rishigoomar.com/postgresql-19-what-changes-when-you-upgrade-from-18
+  article_fetch_status: success
+  article_fetched_at: '2026-11-29T06:05:30Z'
+  raw_comment_count: 23
+comments:
+- id: '50663562'
+  parent_id: '50658063'
+  author: yuuch
+  text: From an app dev perspective, 19 feels pretty quiet—especially since SQL&#x2F;PGQ
+    and GROUP BY ALL got pushed out to 20.<p>For ops, though, it&#x27;s a huge quality-of-life
+    release. Built-in REPACK (CONCURRENTLY), turning on logical replication without
+    a restart, and turning JIT off by default finally fix some of the biggest day-to-day
+    operational headaches without needing external extensions or workarounds.
+  score: 0
+  posted_at: '2026-11-27T06:38:08Z'
+- id: '50682883'
+  parent_id: '50663562'
+  author: fabian2k
+  text: The JIT default was terrible, I&#x27;m very surprised it survived that long.
+    I really like Postgres, but that was the one rare misstep I&#x27;ve noticed.<p>The
+    JIT just hits so hard when it misfires, suddenly queries that took 100-200ms take
+    2 seconds because they hit the JIT threshold. And I&#x27;ve seen worse than that
+    for more complex, but still usually fast queries.
+  score: 0
+  posted_at: '2026-11-28T22:38:18Z'
+- id: '50683284'
+  parent_id: '50658063'
+  author: gwking
+  text: I am surprised that &quot;an already-open transaction that reads events for
+    the first time after the swap can see an empty table&quot; is considered acceptable.<p>I
+    am not a Postgres user, and I appreciate that production databases are complicated
+    beasts. Do people who use Postgres for production think this sounds fine?
+  score: 0
+  posted_at: '2026-11-28T23:28:02Z'
+- id: '50684125'
+  parent_id: '50683284'
+  author: paulryanrogers
+  text: IIRC it depends upon transaction isolation level, and every mode has its trade-offs
+  score: 0
+  posted_at: '2026-11-29T01:37:58Z'
+- id: '50684369'
+  parent_id: '50683284'
+  author: piskov
+  text: Try storing datetimeoffset (ie datetime with time zone) in Postgres. It can’t.<p>Also
+    suppose you have a lastname and want to have case-insensitive search over it (prefix
+    and equal).<p>In MS SQL you just add an index. By the way, there is only one type
+    to choose from (ignoring clustered or multicolumn) — it just works.<p>In Postgres
+    you needed to jump through effing hoops just for that until like 1-2 years ago
+    when they finally added case-insensitive collation with prefix search support.<p>—<p>How
+    people ignored such basic stuff for any CRUD app for years is beyond me.
+  score: 0
+  posted_at: '2026-11-29T02:20:50Z'
+- id: '50684583'
+  parent_id: '50684369'
+  author: jiggawatts
+  text: Conversely, MS SQL doesn’t allow BRIN indexes for clustered row-store tables
+    <i>despite</i> already having the code in the database engine for it!<p>Every
+    database engine has bizarre limitations that make no sense to me.<p>I’ve noticed
+    that a few other disgruntled DBAs have started fixing these issues up by throwing
+    tokens at Postgres.
+  score: 0
+  posted_at: '2026-11-29T02:59:36Z'
+- id: '50684645'
+  parent_id: '50684369'
+  author: skew-aberration
+  text: timestamptz (with time zone) stores the times without time zone (in UTC),
+    on the rationale that &#x27;with time zone&#x27; means each read&#x2F;write of
+    that column will have a user supplied time zone..
+  score: 0
+  posted_at: '2026-11-29T03:08:16Z'
+- id: '50684691'
+  parent_id: '50684645'
+  author: piskov
+  text: 'Timestampz discards the timezone and converts to utc, meaning it is a destructible
+    operation — you cannot bring back the original.<p>This may be important in many
+    cases: for example antifraud where you want to store also what was literally on
+    the user’s clock (including timezone) and show it later in reports and what have
+    you'
+  score: 0
+  posted_at: '2026-11-29T03:18:34Z'
+- id: '50684816'
+  parent_id: '50658063'
+  author: Scaled
+  text: I can always tell when a new postgres comes out because one of my docker powered
+    apps just breaks (just a selfhosted one, nothing actually important).  The official
+    docker for postgres attempts to do no auto update between versions and you&#x27;re
+    basically left to go figure it out yourself when `latest` breaks itself.  This
+    is by design, apparently.<p>I know there&#x27;s an argument for version pinning,
+    but I don&#x27;t want to have to handhold random docker containers.  It should
+    be automated IMO.  It&#x27;s become a deterrent for me wanting to deploy anything
+    that depends on postgres.
+  score: 0
+  posted_at: '2026-11-29T03:46:36Z'
+- id: '50684855'
+  parent_id: '50684816'
+  author: TkTech
+  text: There is no universe where a database auto- updating across major versions
+    is a sane default. If you want a &quot;postgres-yolo&quot; container, you could
+    build it on top of the upstream image and use cron&#x2F;github action&#x2F;etc
+    to automate rebuilds.
+  score: 0
+  posted_at: '2026-11-29T03:55:35Z'
+- id: '50684974'
+  parent_id: '50684816'
+  author: drewfax
+  text: I&#x27;m in same boat. I love Postgres but honestly it&#x27;s backward incompatability
+    is a non starter for self-hosting.
+  score: 0
+  posted_at: '2026-11-29T04:21:36Z'
+- id: '50685065'
+  parent_id: '50684974'
+  author: drdexebtjl
+  text: You don’t have to upgrade to a new major version when it comes out, you know?<p>Postgres
+    18 will still get bug fixes and security updates for 4 more years.
+  score: 0
+  posted_at: '2026-11-29T04:45:11Z'
+- id: '50685099'
+  parent_id: '50684855'
+  author: rectang
+  text: Supporting people who think &quot;postgres-yolo&quot; <i>should</i> be a thing
+    would be a masochistic self-own.  Perpetual backwards compatibility is not a reasonable
+    addition to all the other constraints that database development must satisfy.
+  score: 0
+  posted_at: '2026-11-29T04:51:21Z'
+- id: '50685156'
+  parent_id: '50684855'
+  author: dapperdrake
+  text: Let’s call it fake SMR as a service.
+  score: 0
+  posted_at: '2026-11-29T05:04:05Z'
+- id: '50685159'
+  parent_id: '50682883'
+  author: dapperdrake
+  text: That sounds rough.
+  score: 0
+  posted_at: '2026-11-29T05:05:13Z'
+- id: '50685166'
+  parent_id: '50684816'
+  author: dapperdrake
+  text: Semver in practice is &quot;a land of contrasts&quot;, but when exactly is
+    &#x27;latest&#x27; the best possible idea for production postgres?<p>At that point
+    also go with &quot;ext4&quot; &#x27;latest&#x27;.  Bonus points for it silently
+    going to ext5 in future.
+  score: 0
+  posted_at: '2026-11-29T05:08:03Z'
+- id: '50685196'
+  parent_id: '50684691'
+  author: bruce511
+  text: I agree that the MSSQL timezoneoffset approach is the best.<p>However the
+    Postgres (and others) work-around is simply to add a LocalTimeZone field where
+    necessary.<p>Yeah, it&#x27;s not as convenient, but it&#x27;s a simple, effective,
+    work-around.<p>For me, this isn&#x27;t the killer-app distinction that suggests
+    choosing MSSQL over Postgres.
+  score: 0
+  posted_at: '2026-11-29T05:11:59Z'
+- id: '50685215'
+  parent_id: '50685159'
+  author: dapperdrake
+  text: Ahh, in chapter 30 of the Postgres docs they explain.  The are using LLVM.  If
+    I recall correctly, then Chrome V8 and JVM explicitly use very different compiler
+    designs, because GCC and LLVM make many trade-offs the other way than what you
+    would want for JIT.<p>Why didn’t postgres try plv8 for jit, instead?  Only half-joking.  It
+    is designed for JIT way more than raw LLVM is.<p><a href="https:&#x2F;&#x2F;www.postgresql.org&#x2F;docs&#x2F;current&#x2F;jit-reason.html"
+    rel="nofollow">https:&#x2F;&#x2F;www.postgresql.org&#x2F;docs&#x2F;current&#x2F;jit-reason.html</a>
+  score: 0
+  posted_at: '2026-11-29T05:17:34Z'
+- id: '50685223'
+  parent_id: '50684816'
+  author: Defman
+  text: 'If you want to YOLO the latest version with automatic upgrade, consider using
+    [1] instead of the default postgres:latest image<p>[1]: <a href="https:&#x2F;&#x2F;hub.docker.com&#x2F;r&#x2F;pgautoupgrade&#x2F;pgautoupgrade"
+    rel="nofollow">https:&#x2F;&#x2F;hub.docker.com&#x2F;r&#x2F;pgautoupgrade&#x2F;pgautoupgrade</a>'
+  score: 0
+  posted_at: '2026-11-29T05:19:11Z'
+- id: '50685235'
+  parent_id: '50684125'
+  author: cwillu
+  text: No, this specific deficiency applies in all isolation modes, and is therefore
+    probably the main reason why that behaviour is not the default.
+  score: 0
+  posted_at: '2026-11-29T05:21:48Z'
+- id: '50685241'
+  parent_id: '50685215'
+  author: dapperdrake
+  text: Always thought the stuff that makes people good at data geometry and query
+    planning also makes people good at compilers.<p>Postgres is a surprising counter-example.  Especially,
+    because its overall quality seems rather high.  Food for thought.<p>On the other
+    hand, fsync-gate showed that well-meaning people can end up talking past each
+    other.<p>Developing Postgres seems harder and harder by the day.
+  score: 0
+  posted_at: '2026-11-29T05:22:30Z'
+- id: '50685274'
+  parent_id: '50684691'
+  author: dapperdrake
+  text: This kind of audit trail sounds like a &quot;store a string&quot; nail or
+    hammer.
+  score: 0
+  posted_at: '2026-11-29T05:29:00Z'
+- id: '50685288'
+  parent_id: '50685223'
+  author: dapperdrake
+  text: Needs an option that pre-compresses to zero Bytes on rainy Tuesday&#x27;s
+    in timezones with a something-and-a-half hours offset from UTC during DST and
+    a race condition in a chron job.
+  score: 0
+  posted_at: '2026-11-29T05:32:03Z'
+article:
+  url: https://rishigoomar.com/postgresql-19-what-changes-when-you-upgrade-from-18
+  title: What Changes When You Upgrade from PostgreSQL 18 to 19 | Rishi Goomar
+  fetch_status: success
+  content: "PostgreSQL 19 came out on November 19. If you’re already running 18, the
+    real question isn’t what’s in the [release announcement](https://www.postgresql.org/about/news/postgresql-19-released-3449/),
+    it’s which changes you’ll actually feel in day-to-day work.\n\nI spun up PostgreSQL
+    18.6 and 19.0 side by side to try out the upgrades I’d care about most on a real
+    app. I wanted to see whether batch inserts into tables with foreign keys get noticeably
+    faster without changing any SQL, how much of a `pg_repack` maintenance job 19’s
+    new native command can replace, and how well a few quality-of-life additions hold
+    up in practice.\n\n## Where PostgreSQL 19 saved time\n\nI started by timing two
+    common patterns against the exact same data on PostgreSQL 18.6 and 19.0. One inserts
+    100,000 rows into a table with a foreign key, and the other finds missing IDs
+    using `NOT IN`. Here are the median execution times across seven runs (full environment
+    details are at the bottom of the post):\n\n- **Insert 100,000 rows, no foreign
+    key** went from 47.3 ms on 18.6 to 45.4 ms on 19.0 ( **−3.9%** ).\n- **Insert
+    the same 100,000 rows with a foreign key** dropped from 202.0 ms to 119.0 ms (
+    **−41.1%** ).\n- **Count 250,000 missing IDs with `NOT IN`** dropped from 51.1
+    ms to 38.6 ms ( **−24.5%** ).\n\n### Faster foreign-key inserts\n\nIf you’ve ever
+    run a bulk import into a table with foreign keys, you’ve probably noticed how
+    much slower it is than writing to a plain table. To isolate that difference, I
+    inserted 100,000 child rows in one statement, where each row pointed to a different
+    parent by primary key, and compared it against an identical table without the
+    foreign key.\n\n    EXPLAIN (ANALYZE, TIMING OFF)\n    INSERT INTO benchmark.child_fk
+    (id, parent_id)\n    SELECT n, n FROM generate_series(1, 100000) AS s(n);\n\nTotal
+    insert time dropped from 202.0 ms on 18.6 down to 119.0 ms on 19.0. If you subtract
+    the no-foreign-key baseline (about 47 ms on 18.6 and 45 ms on 19.0), the extra
+    overhead of the foreign-key check itself fell roughly in half, from around 155
+    ms to 74 ms. That’s an estimate of the added constraint cost rather than a direct
+    timer inside the check, and in my test the parent keys were already warm in memory
+    and inserted in order. I didn’t test what happens when PostgreSQL has to read
+    those parent keys off disk.\n\nUnder the hood, PostgreSQL 19 can [check the parent’s
+    unique index directly](https://github.com/postgres/postgres/commit/2da86c1ef)
+    for this kind of insert. That shortcut doesn’t apply to partitioned parents or
+    range-based temporal foreign keys. Deleting a parent row is also a different story,
+    since PostgreSQL still has to find any matching children, which is why it still
+    pays to [index the child’s foreign key](https://rishigoomar.com/why-you-should-add-indexes-to-foreign-key-refs-in-postgresql).\n\n###
+    Faster `NOT IN` queries\n\nWhen you want to find rows in one table that don’t
+    exist in another, `NOT IN` is usually the first query that comes to mind. For
+    years, PostgreSQL folks have had to rewrite those queries as `NOT EXISTS` to avoid
+    a slower plan. I tested the original `NOT IN` form by counting IDs from a 500,000-row
+    table that were missing from a 250,000-row table.\n\n    EXPLAIN (ANALYZE, BUFFERS,
+    TIMING OFF)\n    SELECT count(*)\n    FROM benchmark.anti_lhs AS lhs\n    WHERE
+    lhs.id NOT IN (SELECT rhs.id FROM benchmark.anti_rhs AS rhs);\n\nBoth versions
+    returned the same 250,000 missing IDs, but they got there differently. PostgreSQL
+    18 ran a sequential scan and checked each row against a hashed subplan filter.
+    PostgreSQL 19 turned the query into a `Hash Anti Join`, which is the same faster
+    join strategy 18 already chose when you wrote `NOT EXISTS` instead.\n\n> **Watch
+    out for `NULL` values.** Both ID columns in this test were `NOT NULL` primary
+    keys, so PostgreSQL 19 could safely swap in the anti join. If either side can
+    contain `NULL`, `NOT IN` behaves differently than `NOT EXISTS` because an expression
+    like `3 NOT IN (1, NULL)` evaluates to unknown and drops the row. In those nullable
+    cases, you won’t get the rewrite.\n\n## Reclaim disk space without a separate
+    tool\n\nSay you run a cleanup job and delete six months of old events. Ordinary
+    `VACUUM` marks that space as reusable for future rows, and a lot of the time that’s
+    all you need. If you actually want the disk space back, `VACUUM FULL` rewrites
+    the table, but it blocks readers and writers until it finishes. On 18, getting
+    an online rewrite meant setting up [pg\\_repack](https://reorg.github.io/pg_repack/),
+    which required installing both the server extension and a matching client binary.\n\nOn
+    19, you can run [`REPACK (CONCURRENTLY) events;`](https://www.postgresql.org/docs/19/sql-repack.html)
+    directly in SQL while reads and writes keep flowing. It works on any normal (logged)
+    table that has a primary key or another index configured as its replica identity.
+    If `events` is partitioned, point it at an eligible leaf partition rather than
+    the parent table. You also need to run it outside a transaction block and leave
+    enough free disk space for at least one extra copy of the table and its indexes.\n\n>
+    **Plan around long-running queries.** Even with `CONCURRENTLY`, the final file
+    swap still needs a brief exclusive lock. A long-running report that already read
+    `events` can hold up that swap, and an already-open transaction that reads `events`
+    for the first time after the swap [can see an empty table](https://www.postgresql.org/docs/19/mvcc-caveats.html).
+    Check for slow reports before scheduling a repack.\n\nTo see it in action, I deleted
+    most of a test table so 2,353 rows were left scattered across it, then ran `REPACK
+    (CONCURRENTLY, VERBOSE, ANALYZE) repack_demo` and checked the total size before
+    and after.\n\n    SELECT\n        count(*) AS live_rows,\n        pg_size_pretty(pg_total_relation_size('repack_demo'))
+    AS table_and_indexes\n    FROM repack_demo;\n\nThe table and its indexes shrank
+    by more than half, from 1,504 kB (about 1.5 MB) down to 656 kB, with all 2,353
+    rows intact. That confirms the space reclamation, though it doesn’t tell you how
+    long writers would wait for the final swap on a busy production database.\n\nThere’s
+    still at least one good reason to keep [`pg_repack --tablespace`](https://reorg.github.io/pg_repack/1.5/#usage)
+    around. If you want to move a busy table onto another tablespace while keeping
+    it online, `pg_repack` can move the table as it rewrites it. PostgreSQL 19’s `REPACK`
+    leaves the table where it is. If you have a maintenance window, [`ALTER TABLE
+    events SET TABLESPACE archive`](https://www.postgresql.org/docs/19/sql-altertable.html#SQL-ALTERTABLE-DESC-SET-TABLESPACE)
+    will move the table natively, though reads and writes have to wait for the move
+    to finish and indexes stay behind unless you move them separately.\n\n## Try a
+    different query plan without touching your SQL\n\nIf you’ve ever stared at a slow
+    query plan and wondered what would happen if PostgreSQL scanned a table differently
+    or joined tables in another order, on 18 you usually reached for an extension
+    like [pg\\_hint\\_plan](https://pg-hint-plan.readthedocs.io/en/latest/hint_list.html).
+    PostgreSQL 19 ships a built-in module called [`pg_plan_advice`](https://www.postgresql.org/docs/19/pgplanadvice.html)
+    that lets you inspect the planner’s decisions and nudge them during debugging.\n\nYou
+    can load it for a single session and ask `EXPLAIN` to print the advice that describes
+    its current plan.\n\n    LOAD 'pg_plan_advice';\n    \n    EXPLAIN (COSTS OFF,
+    PLAN_ADVICE)\n    SELECT f.id, d.label\n    FROM join_fact AS f\n    JOIN join_dim
+    AS d ON d.id = f.dim_id\n    WHERE f.dim_id = 1;\n\nRight below the normal query
+    plan, PostgreSQL 19.0 printed this summary of the choices it made.\n\n    Generated
+    Plan Advice:\n      JOIN_ORDER(d f)\n      NESTED_LOOP_PLAIN(f)\n      SEQ_SCAN(d)\n
+    \     BITMAP_HEAP_SCAN(f)\n      NO_GATHER(f d)\n\nThe line that jumps out here
+    is `BITMAP_HEAP_SCAN(f)`, which tells you PostgreSQL used the index on `dim_id`
+    to find the matching rows in `join_fact`. I"
+  error:
+  fetched_at: '2026-11-29T06:05:30Z'
+archived_at: '2026-11-29T06:05:31Z'
