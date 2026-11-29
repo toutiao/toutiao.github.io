@@ -1,0 +1,176 @@
+---
+post:
+  id: lo-jjotej
+  source: lobsters
+  title: Post-quantum cryptography is breaking government censors
+  url: https://xetera.dev/article/post-quantum-crypto-is-breaking-gov-censors
+  hn_url: https://lobste.rs/s/jjotej
+  score: 55
+  author: xetera
+  posted_at: '2026-11-29T17:12:33Z'
+  fetched_at: '2026-11-29T23:46:45Z'
+  article_url: https://xetera.dev/article/post-quantum-crypto-is-breaking-gov-censors
+  article_fetch_status: success
+  article_fetched_at: '2026-11-29T23:46:46Z'
+  raw_comment_count: 2
+  tags:
+  - cryptography
+  - networking
+comments:
+- id: lo-nbxql1
+  parent_id: '0'
+  author: alandekok
+  text: |-
+    It's also breaking Wi-Fi authentication:
+    https://lists.infradead.org/pipermail/hostap/2026-November/046002.html
+    The underlying error is often changing state based on "the way things work now", rather than on actual protocol transitions.
+  score: 8
+  posted_at: '2026-11-29T19:53:49Z'
+- id: lo-3dkxll
+  parent_id: '0'
+  author: strugee
+  text: |-
+    Once I have a little bit more time, I want to use my findings - along with this research paper Fingerprinting Deep Packet Inspection Devices by Their Ambiguities - to build a tool that can turn these behaviors into a fingerprint we can use to match software deployed in different countries across every possible dimension.
+
+    @xetera it wouldn't surprise me if you already knew about this, but just in case - are you aware of OONI?
+  score: 3
+  posted_at: '2026-11-29T20:19:23Z'
+article:
+  url: https://xetera.dev/article/post-quantum-crypto-is-breaking-gov-censors
+  title: Post-quantum cryptography is breaking government censors | Xetera
+  fetch_status: success
+  content: |-
+    Ever since Discord got banned here in 2024, I've had my selfhosted Amnezia VPN turned on 24/7. It works great, but every once in a while, I'll have to turn off my VPN to do something with my real IP, and I'll forget to turn it back on. And somehow, if I wait long enough, Discord will MAGICALLY come back to life on its own!
+
+    For almost two years I attributed this to race conditions in middleboxes because I could replicate a similar behavior by going to a website like roblox.com (yes roblox too), and holding down refresh until it too magically loaded before breaking again on the next refresh. I didn't look into it much past that. I figured the censor was just getting overwhelmed and letting some requests it can't process through. Turns out the real explanation is far more interesting than anything I could've imagined. If you live in Turkey and your ISP isn't Superonline, you probably think I'm crazy because you've never experienced this before. But I promise I'll make it make sense.
+
+    ## How countries ban websites
+
+    Internet freedom around the world looks something like this:
+
+    - 94 Iceland, 94 out of 100
+
+    - 91 Estonia, 91 out of 100
+
+    - 85 Canada, 85 out of 100
+
+    - 78 Japan, 78 out of 100
+
+    - 74 Germany, 74 out of 100
+
+    - 73 United States, 73 out of 100
+
+    - 65 South Korea, 65 out of 100
+
+    - 51 India, 51 out of 100
+
+    - 48 Indonesia, 48 out of 100
+
+    - 37 Kazakhstan, 37 out of 100
+
+    - 31 Turkey Turkey, 31 out of 100
+
+    - 28 Egypt, 28 out of 100
+
+    - 25 Saudi Arabia, 25 out of 100
+
+    - 22 Vietnam, 22 out of 100
+
+    - 17 Russia, 17 out of 100
+
+    - 13 Iran, 13 out of 100
+
+    - 9 China, 9 out of 100
+
+    - n/a North Korea, not rated
+
+    Freedom on the Net 2025 scores out of 100 by Freedom House.
+
+    Freedom on the Net 2025 scores out of 100 by Freedom House.
+
+    Literally every country on Earth has some level of network interference, and it correlates heavily with real-life freedoms. Countries on the left of the graph tend to focus more on security and copyright enforcement, while more authoritarian-leaning countries take drastic measures to interfere with any kind of traffic they don't like.
+
+    The cheapest and most common method is DNS poisoning, where your ISP returns you fake results to plaintext DNS queries. This works surprisingly well because every ISP has to run a DNS server, and very few people even know what that is or bother to change whatever DHCP hands out.
+
+    - 1Client → ISP DNSA? discord.com
+
+    - 2ISP DNSdiscord.com ∈ blocklist
+
+    - 3ISP DNS → ClientA 195.175.254.2
+
+    - 4Clientdiscord.com = 195.175.254.2
+
+    - 5Client → 195.175.254.2SYN :443
+
+    For a while, Turkey was in a weird spot where it was banning popular services left and right like Youtube and even Wikipedia, but did so with primitive methods that were so easy to bypass, even non-technical people like my mom knew how to change their DNS settings to unblock every website.
+
+    Graffiti showing Google's public DNS workaround after the Twitter ban in 2014 captioned "let your bird sing."
+
+    Graffiti showing Google's public DNS workaround after the Twitter ban in 2014 captioned "let your bird sing."
+
+    Unsurprisingly, this quickly escalated into an arms race, where Turk Telekom was caught hijacking 8.8.8.8 traffic and returning poisoned responses to Google's DNS queries as if they were being made to the ISP resolvers.
+
+    - 1Client → 8.8.8.8A? discord.com
+
+    - 2ISPintercepts 8.8.8.8:53
+
+    - 3ISP → Client · src 8.8.8.8A 195.175.254.2
+
+    - 4Clientdiscord.com = 195.175.254.2
+
+    - 5Client → 195.175.254.2SYN :443
+
+    By 2018 latest, government controlled ISPs reportedly obtained PacketLogic DPI devices to step up their censorship game and crack down on DNS workarounds, which became ever more important as TLS reached near complete adoption. Superonline today is almost certainly running the same gear. Every RST it injects carries the 32120 TCP window Citizen Lab fingerprinted on PacketLogic boxes. † † The 2018 report also found a hardcoded IP ID of 13330 on injected packets. They've all been random in my tests, so there's likely been a firmware update to change that.
+
+    ### Deep Packet Inspection
+
+    The next level in censorship is looking at and vetting specific packets passing through your infrastructure, which is way more computationally expensive and difficult to pull off. The machines doing this have to be fast enough to not slow down customer traffic, they have to be correct without letting requests slip through, and they have to be resilient without ossifying any specific protocol. It's a very difficult task to get a perfect score on.
+
+    For some context, your device connects to websites by wrapping its requests in multiple different layers. For HTTP/2 (the most common HTTP protocol at the moment), it layers TLS on TCP on IP. Middleboxes that do deep packet inspection have to understand every protocol under the one they care about (in this case it's all of them) and be able to unwrap messages they were never meant to read. That's where the "deep" part of DPI comes from.
+
+    Click a payload to expand its contents.
+
+    The TLS protocol has a field on the ClientHello record your client sends when initiating its connection called Server Name Indication (SNI), that tells the server which domain it's trying to connect to. Sadly this gets sent in plaintext † † ECH (Encrypted Client Hello) allows encrypting this entire process ahead of time, but it's only a meaningful improvement for infrastructure that fronts many websites like Cloudflare and Cloudfront where 1 ip != 1 domain. China and Iran already block this. as the machine you're connecting to might be hosting multiple websites and will need to know which site's certificate to respond with. Censors take advantage of this to drop or reset connections to blocked domains without having to care about DNS or encrypted traffic.
+
+    Let's take a closer look at that ClientHello record:
+
+    - headers
+
+    - fixed fields
+
+    - extensions
+
+    - server_name
+
+    - key_share
+
+    - GREASE
+
+    It has a few fixed fields and a cleverly designed extension system that allows the protocol to evolve without requiring brand new proposals. Each extension has a 2 byte identifier, a 2 byte length, and arbitrary data following it. Most middleboxes only care about the SNI field and will use that length prefix to skip everything they don't recognize.
+
+    Observant readers will have noticed there's a maximum size to what the IP packet can fit. For many reasons, there is a cap to how much data you can put on a single Ethernet or Wi-Fi frame. Many layers on top of the physical / link layer have their own solution to split their payloads to not exceed that mostly universal 1500 byte cap. Even though TLS and ClientHello in specific have evolved many times over the years, it's never really come close to exceeding that cap until recently. Let's see how big that same packet gets when the client supports a post-quantum algorithm like X25519MLKEM768.
+
+    - headers
+
+    - fixed fields
+
+    - extensions
+
+    - server_name
+
+    - key_share
+
+    - GREASE
+
+    That's a more than 3x increase in size just to offer the server the possibility of a different algorithm! By the way, notice how the post-quantum key exchange bundles in two X25519 public keys, both for the hybrid exchange, and the old school key exchange. It would almost annoy me if that redundancy made any difference in size at all.
+
+    I'm going to be honest, I don't have a good understanding of why this key is so big. I know that an X25519 public key represents a point on an elliptic curve, and that lattice cryptography isn't as compact with a neat input like that. But a 35x+ increase in key size is far beyond anything I would've expected.
+
+    Either way, this packet no longer fits our MTU, and has to be split in some way. For the purposes of ClientHello, this is done the exact same way any generic large payload is split, by sending the rest in a different TCP segment.
+
+    Click a payload to expand its contents.
+
+    There's no TLS header on the second packet, because it's simply the continuation of the previous payload. You may already see where this is going. Because middlebox
+  error:
+  fetched_at: '2026-11-29T23:46:46Z'
+archived_at: '2026-11-29T23:46:46Z'
