@@ -1,0 +1,115 @@
+---
+post:
+  id: lo-refvpj
+  source: lobsters
+  title: I ported my Vulkan game engine to macOS in one day
+  url: https://gamesbymason.com/blog/2026/porting-nyc-to-macos/
+  hn_url: https://lobste.rs/s/refvpj
+  score: 15
+  author: Miaourt
+  posted_at: '2026-11-29T22:36:51Z'
+  fetched_at: '2026-11-30T06:46:41Z'
+  article_url: https://gamesbymason.com/blog/2026/porting-nyc-to-macos/
+  article_fetch_status: success
+  article_fetched_at: '2026-11-30T06:46:42Z'
+  raw_comment_count: 0
+  tags:
+  - games
+  - zig
+comments: []
+article:
+  url: https://gamesbymason.com/blog/2026/porting-nyc-to-macos/
+  title: "\U0001F34F I ported my Vulkan game engine to macOS in one day\n\t\t\t\t-
+    Games by Mason"
+  fetch_status: success
+  content: "# \U0001F34F I ported my Vulkan game engine to macOS in one day\n\nNovember
+    29, 2026 • Mason Remaley • [games](/blog/tags/#games)[gamedev](/blog/tags/#gamedev)[nyc](/blog/tags/#nyc)[tech](/blog/tags/#tech)\n\nA
+    friend lent me his MacBook for the month, and I took advantage of this opportunity
+    to port the game engine I wrote for my roguelike deckbuilder [_Now You’re Cooking!_](https://store.steampowered.com/app/4327580/?utm_source=w)
+    to aarch64 and x86\\_64 macOS.\n\nI wrote the game engine in [Zig](https://ziglang.org/);
+    the renderer is built on Vulkan using the strategies described [_Fast, Flexible,
+    and Simple Rendering in Vulkan_](https://gamesbymason.com/blog/2026/vulkan/).
+    The engine libraries are [open source](https://codeberg.org/Games-by-Mason) although
+    I don’t have a good public example project wiring them all together at the moment.\n\nI
+    was able to get the game running day one of having mac access, and then I spent
+    two additional days cleaning up my build process so that I won't need regular
+    access to a mac in the future. A few weeks later I fixed a bug a user encountered
+    that I elaborate on[here](#reliability).\n\nDeploying builds from a new Linux,
+    Windows, or macOS machine now only requires four steps most of which are just
+    getting the code and toolchain:\n\n1. Download Zig, add it to the path\n2. Download
+    the Steamworks SDK, add it to the path\n3. Install git, use it to clone the game\n4.
+    Run `zig build deploy` from the source directory\n\nZig will then cross compile
+    the game **to all target platforms** , and upload the results to Steam. The rest
+    of this post details how I got this working, why it was achievable so quickly,
+    **and how you can easily get the same results in C/C++.**\n\n# [Table of Contents](#table-of-contents)\n\n-
+    [Table of Contents](#table-of-contents)\n- [Vulkan on macOS](#vulkan)\n  - [The
+    Graphics Landscape in 2026](#graphics-landscape)\n  - [Supporting Translation
+    Layers](#supporting-translation-layers)\n- [Cross Compiling SDL](#sdl)\n- [Universal
+    Binaries](#universal-binaries)\n- [Steamworks](#steamworks)\n- [Takeaway](#takeaway)\n\n#
+    [Vulkan on macOS](#vulkan)\n\n## [The Graphics Landscape in 2026](#graphics-landscape)\n\n![](/blog/2026/porting-nyc-to-macos/graphics-apis.png)\n\n[![Graphics
+    API compatability chart](/blog/2026/porting-nyc-to-macos/graphics-apis.png)](https://www.youtube.com/watch?v=7bSzp-QildA)\n_A
+    slide from my Vulkan talk._\n\nThe “modern” graphics landscape is a little weird.
+    There are three main GPU vendors, and three main graphics APIs. You might reasonably
+    assume that there is one API per vendor, but you’d be mistaken.\n\nThe hardware
+    is interchangeable, but the APIs are arbitrairly platform locked. DirectX only
+    works on Microsoft platforms, Metal only works on Apple platforms. Often the same
+    GPU supports the alternative API just fine when booted into another OS.\n\nVulkan
+    is an open standard managed by a non-profit that can theoretically run anywhere,
+    but in an effort that mirrors Microsoft’s behavior last gen, Apple refuses to
+    support it. But wait–if the hardware is the same, all three of these APIs are
+    virtually identical…instead of writing another renderer backend, could we just
+    translate Vulkan calls into Metal?\n\nEnter [MoltenVK](https://moltengl.com/moltenvk/)
+    and [KosmicKrisp](https://docs.mesa3d.org/drivers/kosmickrisp.html). MoltenVK
+    is a widely supported [non-conformant](https://docs.vulkan.org/refpages/latest/refpages/source/VK_KHR_portability_subset.html)
+    Vulkan implementation on top of Metal, KosmicKrisp is a conformant Vulkan implementation
+    on top of Metal but you need a more recent Mac to run it.\n\n## [Supporting Translation
+    Layers](#supporting-translation-layers)\n\n[![MoltenVK Logo](/blog/2026/porting-nyc-to-macos/MoltenVK.png)](https://github.com/KhronosGroup/MoltenVK)\n\nI
+    didn’t realize how easy it would be to support these translation layers until
+    [Robbie Lyman](https://www.robbielyman.com/) showed up to my Windows/Linux-only
+    shader workshop at [SYCL](https://softwareyoucanlove.ca/talks/lets-make-art-with-shaders/)
+    with a MacBook and then proceeded to port my starter application to macOS on the
+    spot and [PR the relevant change](https://codeberg.org/Games-by-Mason/mr_shader_workshop/pulls/2/files).\n\nTo
+    save you a click, the diff is just adding a case to a switch statement to get
+    the native Cocoa window handle from SDL on macOS instead of the Linux/Windows
+    window handle. After that, the little shader playground project ran with no additional
+    tweaks:\n\n    .macos => sdl.SDL_GetPointerProperty(\n        sdl.SDL_GetWindowProperties(window),\n
+    \       sdl.SDL_PROP_WINDOW_COCOA_WINDOW_POINTER,\n        null,\n    ),\n\nThat
+    was good enough for his use case since he had MoltenVK installed on his machine.
+    However, a typical user won’t, so when making my port I have Zig’s build system
+    emit an app bundle with the following form:\n\n![](/blog/2026/porting-nyc-to-macos/layout.png)\n\nText
+    Version\n- nowyourecooking.app\n- Contents\n  - MacOS\n    - nowyourecooking (game
+    binary)\n    - **vulkan**\n      - **icd.d**\n        - **MoltenVK\\_icd.json**\n
+    \       - **libkosmickrisp\\_icd.json**\n  - Resources\n    - data (game data)\n
+    \   - AppIcon.png\n    - Frameworks\n      - **libvulkan\\_kosmickrisp.dylib**\n
+    \     - **libvulkan.1.4.363.dylib**\n      - **libMoltenVK.dylib**\n  - Info.plist\n\nThe
+    red/bolded items are from the [Vulkan SDK](https://vulkan.lunarg.com/sdk/home).
+    Note that I had to modify the paths in the ICD to fit the bundle structure as
+    recommended by LunarG [here](https://www.lunarg.com/the-state-of-vulkan-on-apple-oct-2026/),
+    and I removed/renamed some files to avoid having to ship symlinks.\n\nThen, I
+    told SDL where to find Vulkan:\n\n    // If we're running macOS, ask for the bundled
+    libvulkan and let it\n    // decide whether to offer us MoltenVK, KosmicKrisp,
+    or both.\n    if (builtin.target.os.tag == .macos) {\n        if (!sdl.SDL_SetHint(\n
+    \           sdl.SDL_HINT_VULKAN_LIBRARY,\n            \"@executable_path/../Frameworks/libvulkan.1.4.363.dylib\",\n
+    \       )) {\n            log.err(\"SDL_SetHint failed\", .{});\n        }\n    }\n\nWith
+    this change SDL was able to find Vulkan, but my device selection code was failing
+    to find a supported device. This is because my test machine only supported MoltenVK
+    which is a non-conformant Vulakn implementation, and non-conformant “devices”
+    aren’t listed by default.\n\nThe resolution is to request [`VK_KHR_portability_enumeration`](https://docs.vulkan.org/refpages/latest/refpages/source/VK_KHR_portability_enumeration.html)
+    if it’s available:\n\n    if (instance_exts.khr_portability_enumeration) {\n        required_instance_exts.append(\n
+    \           arena,\n            vk.instance_extensions.khr_portability_enumeration.name\n
+    \       ) catch @panic(\"OOM\");\n    }\n\nAnd then, if choosing a “portability”
+    device, ask for [`VK_KHR_portability_subset`](https://docs.vulkan.org/refpages/latest/refpages/source/VK_KHR_portability_subset.html):\n\n
+    \   if (self.khr_portability_subset) {\n        result.append(\n            gpa,\n
+    \           vk.device_extensions.khr_portability_subset.name,\n        ) catch
+    @panic(\"OOM\");\n    }\n\nThis latter extension will let you query for the particular
+    reasons this implementation isn’t conformant. Rather than do this, I just removed
+    everything from my render hardware abstraction that wasn’t guaranteed to work.
+    The diff was pretty small, you can see it as well as the previously mentioned
+    changes and my device prioritization logic [here](https://codeberg.org/Games-by-Mason/mr_gpu/commit/5318e73a2a6cb241148729d2ff9873ea50dcdf3c).
+    Apologies for the typos in the comments that I’m only noticing now.\n\n**Info.plist**\n\n[Here](https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/AboutInformationPropertyListFiles.html#//apple_ref/doc/uid/TP40009254-SW4)
+    are the docs on the Info.plist format. You don’t need Apple tools to generate
+    it, you can just write it by hand.\n\nApple loves breaking doc links, apologies
+    if this one is dead by the time you’re reading this. You can only expect so m"
+  error:
+  fetched_at: '2026-11-30T06:46:42Z'
+archived_at: '2026-11-30T06:46:43Z'

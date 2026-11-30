@@ -4,14 +4,14 @@ post:
   title: If you want failover to work well, use it often
   url: https://bencane.com/posts/2026-11-25-failover-often/
   hn_url: https://news.ycombinator.com/item?id=50689816
-  score: 257
+  score: 369
   author: ''
   posted_at: '2026-11-29T17:02:54Z'
-  fetched_at: '2026-11-29T23:46:36Z'
+  fetched_at: '2026-11-30T06:46:35Z'
   article_url: https://bencane.com/posts/2026-11-25-failover-often/
   article_fetch_status: success
   article_fetched_at: '2026-11-29T23:46:36Z'
-  raw_comment_count: 67
+  raw_comment_count: 89
 comments:
 - id: '50690173'
   parent_id: '50689816'
@@ -682,9 +682,236 @@ comments:
   text: In some high reliability contexts you actually don&#x27;t want an uptime higher
     in production than you&#x27;ve tested. This is not just due to leaks but various
     potential counter overflows, etc. If there is no significant degradation for the
-    user, there is little reason to not reset the system periodically.
+    user, there is little reason to not reset the system periodically.<p>But I wouldn&#x27;t
+    necessarily aggressively restart servers that rely on netboot or other quirky,
+    non-self-healing tech (systemd service ordering, DHCP, various VPN and network
+    drive implementations)
   score: 0
   posted_at: '2026-11-29T23:38:20Z'
+- id: '50693823'
+  parent_id: '50693637'
+  author: hinkley
+  text: Consul was the bottleneck on ours. And while a Raft protocol is not the worst
+    external dependency, it’s difficult to spin up from 0 so it limits the parallelism
+    available to spin an entire region up from zero under a time crunch.
+  score: 0
+  posted_at: '2026-11-29T23:55:42Z'
+- id: '50694079'
+  parent_id: '50691015'
+  author: ianburrell
+  text: The problem is that reliability can be hard to add later when you need it.
+    Single machines can lead to bad practices like not documenting changes or not
+    backing up databases that lead to longer downtimes. Also, people talk about building
+    SaaS and there is obligation to keep working for paying customers or they will
+    leave.<p>Kubernetes makes reliability easy and leads to better practices. It used
+    to be reliability was hard, but using the cloud turns day of outage into something
+    unnoticed.
+  score: 0
+  posted_at: '2026-11-30T00:23:57Z'
+- id: '50694108'
+  parent_id: '50692237'
+  author: jamesfinlayson
+  text: I worked in a place that did a yearly disaster recovery check - it wasn&#x27;t
+    a very good check obviously as they actually needed it one day, and it took about
+    a week to recover from the disaster.<p>Meanwhile somewhere else, dedicated servers
+    were used heavily but failover happened monthly at most, but regularly more often.
+  score: 0
+  posted_at: '2026-11-30T00:27:18Z'
+- id: '50694152'
+  parent_id: '50689816'
+  author: connicpu
+  text: We run 5 redundant clusters and keep traffic to one of them weighted as if
+    2 of the clusters have fallen over to make sure our software will be able to handle
+    the load when clusters inevitably have hardware failure. Then of course we actually
+    test a cluster being down every time one is rebooted for kernel updates.
+  score: 0
+  posted_at: '2026-11-30T00:33:42Z'
+- id: '50694400'
+  parent_id: '50689816'
+  author: contron
+  text: Same as any skill or muscle. Use it or lose it. It goes for our brain, our
+    body, our tools, and the entire system of software we use. If it isn&#x27;t used,
+    consolidate or delete.
+  score: 0
+  posted_at: '2026-11-30T01:05:04Z'
+- id: '50694414'
+  parent_id: '50689816'
+  author: vector_spaces
+  text: A daily life example of this with larger stakes involves GFCI&#x2F;AFCI (RCD
+    in Europe), and circuit breakers in general. You should regularly turn off all
+    your circuit breakers to make sure they can indeed break the current, and you
+    should regularly push the test button on your GFCI outlets&#x2F;devices and GFCI&#x2F;AFCI
+    breakers to make sure they can actually trip. Shutoff&#x2F;switching mechanisms
+    can and do get stuck, and this can be very very bad in the case where you need
+    it!
+  score: 0
+  posted_at: '2026-11-30T01:07:07Z'
+- id: '50694461'
+  parent_id: '50689816'
+  author: BWStearns
+  text: |-
+    I think there&#x27;s a broader point here, which is if you want _anything_ to work well, use it often. Bugs spawn easier in rarely exercised code. One of the things I&#x27;ll often push at work is that if we _have to_ be good at handling some Rare Scary Thing[0] then we should, if practical, try to bring the scary part into more commonly exercised code, because it makes the Scary Thing happen more often and you&#x27;ll get better at it faster. Otherwise you end up making the happy path work and just kind of hope you covered the rest of it[1].<p>Failover is a great example because in many business cases you _have to_ be good at it when you have the very bad day, but there are ways to avoid it in steady state.<p>[0] E.g.: Complex authz logic, deploys, interactions with a fragile remote service, etc.
+    [1] Obviously you shouldn&#x27;t just cover the happy path, but you and the people you work for probably like money and it will be hard to justify pre-bulletproofing some edge case than the median one.
+  score: 0
+  posted_at: '2026-11-30T01:13:41Z'
+- id: '50694634'
+  parent_id: '50694414'
+  author: bombcar
+  text: Some GFCIs &quot;self-test&quot; internally, but it&#x27;s worth making sure
+    safety features actually work.
+  score: 0
+  posted_at: '2026-11-30T01:38:03Z'
+- id: '50694657'
+  parent_id: '50689816'
+  author: awesome_dude
+  text: Is this a restatement of the chaos monkey - that is, in order to make sure
+    the system is resilient, some organisations have something that deliberately breaks
+    things
+  score: 0
+  posted_at: '2026-11-30T01:41:29Z'
+- id: '50694670'
+  parent_id: '50694079'
+  author: bombcar
+  text: The step from 1 to 2 is the big one; if your app is designed to work on a
+    single machine it&#x27;ll have a lot of assumptions that will make it hard to
+    make it run on two; but if you start from two at the beginning you&#x27;ll be
+    able to add more pretty easily - but you often get stuck on the database somehow.
+  score: 0
+  posted_at: '2026-11-30T01:43:04Z'
+- id: '50694772'
+  parent_id: '50690861'
+  author: podocarp
+  text: Not entirely the case, for example NVMe doesnt really have a consensus on
+    whether its hot swappable today, some work and some dont work unlike HDDs
+  score: 0
+  posted_at: '2026-11-30T01:58:18Z'
+- id: '50694956'
+  parent_id: '50689816'
+  author: ww520
+  text: In one of my previous jobs, we scheduled recurrent tasks (monthly&#x2F;quarterly&#x2F;annually)
+    and one of them was fire drill to check failover on hardware failure. Failovers
+    of frontline servers like web servers, app servers, cache servers, authentication
+    servers were bread and butter, which were usually stateless. Needed to make sure
+    the temporary reduced capacities not causing a cascaded failure. Failovers of
+    storage servers and databases needed more attention. Needed to ensure transactions
+    were committed&#x2F;rolled-back correctly and data were consistent.
+  score: 0
+  posted_at: '2026-11-30T02:19:52Z'
+- id: '50694998'
+  parent_id: '50693220'
+  author: Spivak
+  text: The key to making this feel less arbitrary is making stability is a secondary
+    effect of something the business already wants—velocity. By having your CI pipeline
+    be fast, meaning the time from approve to deployed should be sub 30 minutes, sub
+    15 ideally, you&#x27;re running deploys continuously (during the workday at least)
+    and your velocity and responsiveness to issues and bugs goes way up while ops
+    gets stability and predictability.
+  score: 0
+  posted_at: '2026-11-30T02:25:28Z'
+- id: '50695088'
+  parent_id: '50692812'
+  author: computerdork
+  text: Hmm, good question. Wasn&#x27;t apart of devops or specifically, release engineering
+    (am a software dev), so am not sure. But my educated guess was that their prod
+    environment was surprisingly small for a high-volume ecommerce website (they are
+    one of major sites on which you can resell tickets to events). Think each prod
+    environment didn&#x27;t have that many servers, only 2 or 3 or something like
+    that. I can&#x27;t remember the exact number, but I remember being surprised that
+    it was so low given the volume of traffic they had - although, me being on the
+    dev side, you don&#x27;t get a good feel for how much traffic is truly &quot;high-volume&quot;
+    and how much compute you&#x27;d need.<p>And one thing they did to mind money is
+    they kept their engineering team small, ~500 people, and this was before AI. At
+    that time, they should have had 50% more engineers, because most were being worked
+    to the bone. It was a very stressful place to work (but learned more in that one
+    job than all my other jobs combined).
+  score: 0
+  posted_at: '2026-11-30T02:37:12Z'
+- id: '50695090'
+  parent_id: '50690999'
+  author: LoganDark
+  text: I had this hardware failure recently. An SSD grew some bad sectors that, when
+    read, caused the drive to just disappear. Poof, gone. It took ddrescue + over
+    400 manual replugs to get the remaining data off the drive. With Claude making
+    a script to automatically proceed after each replug, it only took about 3 hours,
+    which I think was perfectly reasonable.<p>The SSD had lasted 9 years, served me
+    well. Rest in peace.
+  score: 0
+  posted_at: '2026-11-30T02:37:29Z'
+- id: '50695155'
+  parent_id: '50694670'
+  author: bonoboTP
+  text: Yes, maybe it will be hard, but how hard? One or two days of intense work?
+    Or months and months? It matters. If it&#x27;s hard but doable, maybe it&#x27;s
+    fine to take on that tech debt initially in the name of developing the actual
+    app and it&#x27;s features instead of getting stuck on making sure everything
+    is future proof when you don&#x27;t know what the future actually looks like.
+  score: 0
+  posted_at: '2026-11-30T02:46:36Z'
+- id: '50695538'
+  parent_id: '50692492'
+  author: zenoprax
+  text: "&gt; DR lives in the doc presentation or strategy documents<p>I imagine the
+    answer to the question &quot;Does the disaster recovery plan work?&quot; is probably
+    similar to &quot;Do you backups work?&quot;.<p>In flight training you rarely do
+    &quot;multiple unrelated failures&quot; because you need tightly controlled scenarios
+    for fair and efficient assessment. In ground school (or when you have extra time
+    in the simulator) you can think about the systems and environment in more detail
+    and be creative in solving bizarre, unrealistic problems. For experienced people
+    doing the same thing every day this is a great opportunity for learning a couple
+    times per year."
+  score: 0
+  posted_at: '2026-11-30T03:49:38Z'
+- id: '50695569'
+  parent_id: '50691238'
+  author: madflojo
+  text: There are certainly levels to reliability. Not everything needs canary or
+    active-active-active deployments worldwide. It’s very easy to put together well-intentioned,
+    overly complex solutions in the name of resiliency. It’s a balancing act finding
+    the right level for what you’re building.<p>But I will say, the bar for some reliability
+    is pretty low. If your local grocery store&#x27;s checkout system were down, that
+    would be bad for both them and you. Now a smaller grocery store probably doesn’t
+    need globally deployed active-active-active nodes. But they probably still need
+    a way to recover quickly and reliably. How long can they really tolerate being
+    down?
+  score: 0
+  posted_at: '2026-11-30T03:55:29Z'
+- id: '50696217'
+  parent_id: '50692237'
+  author: arcanemachiner
+  text: "&gt; DR<p>Data recovery?<p>EDIT: Wrong! It&#x27;s &quot;disaster recovery&quot;."
+  score: 0
+  posted_at: '2026-11-30T05:54:26Z'
+- id: '50696255'
+  parent_id: '50696217'
+  author: perching_aix
+  text: disaster recovery
+  score: 0
+  posted_at: '2026-11-30T06:01:35Z'
+- id: '50696341'
+  parent_id: '50696255'
+  author: arcanemachiner
+  text: Dang, so close. Thanks!
+  score: 0
+  posted_at: '2026-11-30T06:16:32Z'
+- id: '50696466'
+  parent_id: '50689816'
+  author: socalgal2
+  text: Let me add, &quot;make it easy&quot; to use, maintain<p>I know for a production
+    service that&#x27;s easier said that done, but even for home user. Maybe this
+    isn&#x27;t the same thing but for 10-15 years I backed up my photos. I backed
+    them up to local NAS hard drive and backed them up to google long term storage
+    via Arq. It was a PITA to set up. Arq wanted admin permission to Google Cloud,
+    like most poorly designed software, so they could just &quot;make it work&quot;.
+    I wasn&#x27;t about to give an app my admin credentials. So I went through the
+    trouble of setting it up manually.<p>Then, the machine doing the backup aged out
+    and getting it working again on a new machine was always too much work. Eventually
+    after like 5 years of not backing up I deleted the cloud thinking someday I should
+    switch to an easier solution. Then the hard drive I had died. I now no longer
+    have the photos.<p>I feel pretty stupid. Stupid for losing them. Stupid for not
+    fixing the backup. Stupid for wasting 15 years keeping them backed up at all just
+    to then lose them.
+  score: 0
+  posted_at: '2026-11-30T06:38:46Z'
 article:
   url: https://bencane.com/posts/2026-11-25-failover-often/
   title: If you want failover to work, use it often • Benjamin Cane
@@ -766,4 +993,4 @@ article:
     [↑Back to top](#reading-top)
   error:
   fetched_at: '2026-11-29T23:46:36Z'
-archived_at: '2026-11-29T23:46:45Z'
+archived_at: '2026-11-30T06:46:40Z'
