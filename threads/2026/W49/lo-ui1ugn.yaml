@@ -1,0 +1,116 @@
+---
+post:
+  id: lo-ui1ugn
+  source: lobsters
+  title: An O(N) implicit representation for the Koch Snowflake
+  url: https://www.mattkeeter.com/blog/2026-11-23-snowflake/
+  hn_url: https://lobste.rs/s/ui1ugn
+  score: 13
+  author: HugoDaniel
+  posted_at: '2026-11-30T12:18:39Z'
+  fetched_at: '2026-11-30T22:04:51Z'
+  article_url: https://www.mattkeeter.com/blog/2026-11-23-snowflake/
+  article_fetch_status: success
+  article_fetched_at: '2026-11-30T22:04:59Z'
+  raw_comment_count: 1
+  tags:
+  - graphics
+  - math
+comments:
+- id: lo-6mzd8u
+  parent_id: '0'
+  author: doug-moen
+  text: This is quite good. Very clever to construct an exact SDF. I will be porting
+    this to Curv.
+  score: 2
+  posted_at: '2026-11-30T18:43:41Z'
+article:
+  url: https://www.mattkeeter.com/blog/2026-11-23-snowflake/
+  title: An O(N) implicit representation for the Koch Snowflake
+  fetch_status: success
+  content: "## An O(N) implicit representation for the Koch Snowflake\n\nThis blog
+    post was supposed to be about the[Menger Sponge](https://en.wikipedia.org/wiki/Menger_sponge).\n\nI
+    had come up with a clever strategy to use domain repetition – which is essentially
+    free in implicit surfaces – to generate the fractal without an exponential blowup
+    in element count. There were a bunch of cool pictures, and each one linked to
+    an interactive demo in [Halfspace](/projects/halfspace).\n\nHere's an example,
+    so you know what you missed:\n\n[![Picture of a sponge](sponge.png)](models/sponge.html)\n\nYou
+    can **click this image** (and indeed every image in this blog post) to load the
+    model in Halfspace. I'd recommend doing so on a desktop; the Halfspace UI is un-suitable
+    for phone screens and not optimized for touch interactions.\n\nAnyways, the blog
+    post was almost done, and I went to link to Inigo Quilez's[writeup on domain repetition](https://iquilezles.org/articles/sdfrepetition/).
+    Down near the bottom of his writeup, he linked to another article titled[\"menger
+    fractal - 2011\"](https://iquilezles.org/articles/menger/). As luck would have
+    it, this was exactly the same trick that I was writing up, some 15 years earlier.\n\nWith
+    the original post scooped, I took it upon myself to use the same tricks on a different
+    fractal – one which I had _planned_ to leave as an exercise for the reader, because
+    I didn't know how to do it!\n\n* * *\n\nThat fractal is, of course, the seasonally-appropriate
+    [Koch Snowflake](https://en.wikipedia.org/wiki/Koch_snowflake):\n\n[![Picture
+    of four snowflakes](snowstorm.png)](models/snowstorm.html)\n\nLet's spell out
+    the rules of the game.\n\nOur goal is to come up with a function which takes a
+    position `(x, y)` and returns a signed value: negative for points inside the snowflake,
+    and positive for points outside the snowflake.\n\nThe function should be **closed-form**
+    : there should be no recursion, looping, or reliance on short-circuiting conditionals.
+    The function can be built from a reasonable set of arithmetic operations: addition,
+    subtraction, multiplication, modulo, minimum, maximum, etc.\n\nWe will assume
+    that the function is being evaluated with common subexpression elimination, i.e.
+    once you've computed a subexpression once, you can use it again for free elsewhere
+    in the function.\n\n(All of these conditions come from the design of the[Fidget
+    implicit kernel](/projects/fidget))\n\nMost importantly, the function should be
+    **linear in complexity** with the number of levels in the snowflake. It's a CS
+    101 exercise to write a recursive fractal generator, where the function calls
+    itself four times to produce the division into four line segments. Such an construction
+    has `O(4^N)` complexity, which is (to use a technical term) Very Bad; our target
+    is `O(N)`.\n\nIf this sounds like fun, I would strongly encourage you to try it
+    yourself – it's a surprisingly interesting exercise! To get you started, here's
+    a baseline implementation, which implements the Very Bad recursive strategy (click
+    to edit it in Halfspace):\n\n[![Picture of a snowflake built from many triangles](bad_recursion.png)](models/bad_recursion.html)\n\nNone
+    of this is particularly well documented (the scripting language is[Rhai](https://rhai.rs)!),
+    but you should be able to poke around and figure out how things work; I have great
+    faith in the intelligent and attractive readers of my blog.\n\n* * *\n\n### Hexagons
+    are the bestagons\n\nNot being sure where to start, I did notice one deficiency
+    in the existing distance field: there are cracks between the triangles. The visualization
+    shows inside/outside based on color: blue is inside, orange is outside, and the
+    boundary (\"isosurface\") is shown in white. We are just sticking triangles together,
+    so there are a bunch of zero-area cracks.\n\nButt joints are a common antipattern
+    in modeling with distance fields: they have a distance value of zero, so it's
+    ambiguous whether the crack should be treated as inside or outside the model.
+    There are[strategies](/blog/2017-05-13-implicit-zeros/), but it's nicer to just
+    not do that in the first place.\n\nFor our first fix, we'll instead note that
+    we can replace pairs of little triangles with a single larger triangle:\n\n[![Picture
+    of a snowflake built with hexagonally-arranged triangles](hexagons.png)](models/hexagons.html)\n\nNotice
+    that each green and blue triangle has two ears poking out, and each one replaces
+    two smaller triangles in the original model.\n\nThe core transform here is `hexify`,
+    which scales and copies its input six times:\n\n    fn hexify(s) {\n        union([\n
+    \           s.remap(x * 3, -y * 3 + 2, z),\n            s.remap(x * 3, y * 3 +
+    2, z),\n            s.remap(x * 3 + sqrt(3), -y * 3 - 1, z),\n            s.remap(x
+    * 3 - sqrt(3), -y * 3 - 1, z),\n            s.remap(x * 3 - sqrt(3), y * 3 - 1,
+    z),\n            s.remap(x * 3 + sqrt(3), y * 3 - 1, z),\n        ]) / 3\n    }\n\nThis
+    eliminates the butt joints, although the distance field is far from perfect:\n\n[![Picture
+    of a snowflake distance field, with no zero-thickness cracks](nobutt.png)](models/nobutt.html)\n\nWe've
+    still got an obvious exponential complexity: each call to `hexify`multiples the
+    element count by 6. What else can we do?\n\n### Time for repetition\n\nIt's at
+    this point that I made an interesting observation: if we include the center in
+    the `hexify` transform, those triangles form a subset of an infinite tiling:\n\n[![Picture
+    of triangles repeating forever, which coincide with the level-two triangles in
+    the snowflake](tiled.png)](models/tiled.html)\n\nThe light blue level-2 triangles
+    in our snowflake are a subset of an infinitely-repeating pattern of darker blue
+    tiles. This is _great news_! Infinite repetitions are easy to construct using
+    implicit surfaces using the modulo operator: in this case, we build the triangles
+    from a repeating horizontal bar cutout:\n\n    let ycut = (((y + 0.5) % 1) - 0.5).abs()
+    - 1/6.;\n    let cut = union(ycut, rotate(ycut, 120), rotate(ycut, 240));\n\n[![Repeated
+    cyan-magenta-yellow bars, with triangles in their negative space](cmyk.png)](models/cmyk.html)\n\nThe
+    triangles are in the negative space between bars.\n\nUsing modulo gives us an
+    infinitely field of triangles in `O(1)` expression terms. We can then build our
+    level-N triangles by simply scaling the triangle pattern:\n\n[![More repeated
+    triangles](many.png)](https://www.mattkeeter.com/projects/halfspace/demo/#model=ZmxhaAEAAACxmDwA4CyMHR81-xTHCARLeFVW6qxqb_ZJTmR-4hqoDJ45JGfkc8KqTkR0tJLlu0mcZhrCRfCpw9IXSRa_X7v4P029FELWqJXU3sy-PU2IWvRFtVlIJELmGmI2pOkbNSUJXCFW3TbsIVwCcDH5AIIR-iDeZU1MGLyeC8MeojsgEyQA4m2A2Ambcp43nrwJDOhAQqBLjqBTMmFENvcChIiuBvREEzkR3BAH4J6RPoXQBL2HeS6U0RMF9Nc3nLDY5qotdSlz2CF_EYaeDv2QT-EosE_sZK0_pe4NHlPjRF8Kfetvns0XvFQb6lBaN4qdx6Uto7CZmEHQZsEcdjXmxUvCWZfOuHTWpZRLwC8Zq0_1cae_Dw15wfmg4U7YKXa8eAYQ2urFyXxiyq0-aBFdIHYCZWKRsW3aCrUrZUFYdX7RGYXQcX_e46RRNBX-mjaURN2tMR6kuHM6IiJbC0uuuHDAhSssOyoDo8jkGxfBzpMxaHvzwp1lWAQJQcAMiJ2YS6WMa3K3yePruMGWiQopPCreUGgJV_sh9GraooCv3BBHM2U0SkYFXRpSt9J2CazaOd5jHH_CIz6P07V1R_6vp0idvcfBg75P_6uMRJwgNrSlecVUNgOQxyMn1kU2Cmcztm6XS45mNBWMjWcCJPIe_AkFwd_a5IBWeRoptcqAEoxG0KQn9eiPx5yrrMfE7piu58YgN77QEG6LAkEznlu4GOEupC9yW55rVJWUzLKF2p7eQAXvdgPvE6k33RpNolRf_6YqY78qww2onFeRJy6UTJ6nC-k69iRQu2-BKHqARsrF6W9J_4WB2kf-s0IjOkCz0U6sZjN3nKVGVp9u9bitcGdiHM_qdLb1Dcq6Bnp7fJQUAWj2ZVP1kXMxYfNUgEkkVOBrz1DA9t52UX-NBW-Cp0LvoL5bFznSfsOhBDX2qgaFE2i-EQkCsZSWlp4R3uCQFl_EF2gkFyECmsV-CCBoq9yVoUMDIIujhO2oxfZBiaMc83dDOkZG_kECLHdxNM-56GQ9hODo3cIg)\n\nEach
+    level of the pattern is `O(1)`, so this meets our `O(N)` specification.\n\nAnd
+    voila! We have constructed our snowflake!\n\n### Sweeping up the snowstorm\n\nUnfortunately,
+    we have also constructed a veritable Cantor duststorm of miscellaneous triangles,
+    which is obvious in the black-and-white rendering:\n\n[![A black-and-white image
+    of the above, with many triangles outside the snowflake](dust.png)](models/dust.html)\n\nHow
+    can we preserve only the central snowflake?  \nThis is where things start to get
+    _sneaky_.\n\nRemember, each of these triangles is a **distance field**. We "
+  error:
+  fetched_at: '2026-11-30T22:04:59Z'
+archived_at: '2026-11-30T22:04:59Z'

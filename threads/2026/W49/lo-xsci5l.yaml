@@ -1,0 +1,123 @@
+---
+post:
+  id: lo-xsci5l
+  source: lobsters
+  title: You can use Touch ID for sudo
+  url: https://modulovalue.com/blog/touch-id-for-sudo/
+  hn_url: https://lobste.rs/s/xsci5l
+  score: 11
+  author: modulovalue
+  posted_at: '2026-11-30T09:30:27Z'
+  fetched_at: '2026-11-30T22:04:51Z'
+  article_url: https://modulovalue.com/blog/touch-id-for-sudo/
+  article_fetch_status: success
+  article_fetched_at: '2026-11-30T22:04:57Z'
+  raw_comment_count: 6
+  tags:
+  - mac
+comments:
+- id: lo-drnvap
+  parent_id: '0'
+  author: ryan-duve
+  text: |-
+    I'm not sure what commands you need sudo for, but if you trust your agents with it then running sudo visudo and adding this to the bottom:
+    # Replace last term with your target command.
+    agent_user  ALL = (ALL) NOPASSWD: /usr/bin/gdb
+
+    will give your agents access to run just that command without being prompted.  This is in addition to the Touch ID solution; it addresses y-fatigue by prompting you only for fingerprints when the agent is running something you haven't explicitly approved of in advance.
+    This year I've gotten into the habit of only running LLMs in containers which has been a nice alternative to worrying about it affecting my host OS.
+  score: 2
+  posted_at: '2026-11-30T10:01:31Z'
+- id: lo-fp6qkl
+  parent_id: '0'
+  author: modulovalue
+  text: Thanks! I've added an addendum to the post with your suggestion.
+  score: 1
+  posted_at: '2026-11-30T10:08:53Z'
+- id: lo-fbyncp
+  parent_id: '0'
+  author: thedward
+  text: If you don't trust the agent with full root, giving it the ability to run
+    gdb as root is not any safer.
+  score: 3
+  posted_at: '2026-11-30T13:21:52Z'
+- id: lo-tfep7u
+  parent_id: '0'
+  author: ryan-duve
+  text: gdb was intended to be a placeholder command to demonstrate syntax, not a
+    recommendation.
+  score: 2
+  posted_at: '2026-11-30T13:30:05Z'
+- id: lo-urlfer
+  parent_id: '0'
+  author: altano
+  text: Agents aren’t malicious humans and guardrails aren’t the same as security.
+  score: 1
+  posted_at: '2026-11-30T17:29:23Z'
+- id: lo-ts4sma
+  parent_id: '0'
+  author: kiyurica
+  text: While it often isn't malicious, it can "unknowingly" delete files you don't
+    want it to, like rm -rf $STEAM_ROOT/appcache. If sudo or gdb is needed for debugging,
+    a VM will give the agent all the access it wants.
+  score: 1
+  posted_at: '2026-11-30T19:57:30Z'
+article:
+  url: https://modulovalue.com/blog/touch-id-for-sudo/
+  title: You can use Touch ID for sudo | modulovalue
+  fetch_status: success
+  content: |-
+    I got tired of typing my password every time I ran my agents ran `sudo`, so I switched it to Touch ID. Now a small prompt shows up. You can set this up in about a minute.
+
+    ![The Touch ID prompt for sudo, showing who asked and the command](/assets/posts/touch-id-for-sudo/prompt.png)
+
+    ## Turning it on
+
+    `sudo` asks PAM (the pluggable authentication modules macOS inherited from Unix) whether you are who you say you are. Apple ships a PAM module called `pam_tid.so` that asks the fingerprint sensor instead. Since macOS Sonoma there's a config file for local changes that survives system updates, and Apple even provides a template for it with the right line commented out:
+
+        sudo cp /etc/pam.d/sudo_local.template /etc/pam.d/sudo_local
+        sudo nano /etc/pam.d/sudo_local
+
+    Remove the `#` in front of this line and save:
+
+        auth sufficient pam_tid.so
+
+    `sufficient` means a matching fingerprint is enough by itself. If you cancel the prompt, sudo falls back to asking for your password like before, so you can't lock yourself out with this. Open a new terminal and run `sudo -v` to try it.
+
+    ## My version
+
+    The stock module has one catch. macOS stops offering Touch ID in these prompts while anything is capturing the screen, and my DisplayLink dock captures the screen all the time. Screen sharing and screen recording trigger it too.
+
+    So I my agent wrote a small PAM module that asks for the fingerprint through Apple's LocalAuthentication API directly, which keeps working while the screen is captured. Since it draws its own prompt, it can also say who is asking and show the full command.
+
+    The source code, install steps and notes on how I tracked down the screen capture problem are in the [macos-touchid-sudo skill](https://github.com/modulovalue/skills/tree/main/macos-touchid-sudo) in my [skills repository](https://github.com/modulovalue/skills).
+
+    I wrote the module about two months ago and have used it every day since without any issues. I put it in the skills repository so I could set it up on my other two MacBooks, and it works just as well on those.
+
+    ![My desk with three MacBooks, all of them using Touch ID for sudo](/assets/posts/touch-id-for-sudo/setup.jpg)
+
+    ## Addendum
+
+    [ryan-duve pointed out](https://lobste.rs/c/drnvap) that you can combine this with a `sudoers` rule that lets your agents run specific commands without any prompt. Run `sudo visudo` and add a line like this at the bottom:
+
+        # Replace last term with your target command.
+        agent_user ALL = (ALL) NOPASSWD: /usr/bin/gdb
+
+    Commands you approved in advance then run silently, and Touch ID only shows up for everything else, which cuts down on prompt fatigue. Be careful which commands you allow this way. A tool like `gdb` can start a shell or attach to any process, so allowing it without a password is effectively the same as giving out root.
+
+    [a1b3c3d7 mentioned](https://www.reddit.com/r/ClaudeCode/comments/1y93y8f/comment/19tetmr9zigsj/) that they have been doing this for a few months, and that you need a fingerprint reader that isn't slow, because it's miserable with some readers. I didn't know that fingerprint readers for sudo were a thing outside of macOS, and it's good to know that not all of them are fast enough to make this pleasant.
+
+    [BaziBuilds pointed out](https://www.reddit.com/r/MacOS/comments/1y94vcs/comment/19tevdqtvhg02/) that inside tmux, the Touch ID prompt won't show up unless you also install [pam-reattach](https://github.com/fabianishere/pam_reattach). They also stressed using `/etc/pam.d/sudo_local` instead of editing `/etc/pam.d/sudo` directly, since macOS updates wipe changes to the main file, which is the approach described above.
+
+    * * *
+
+    [Discuss on r/ClaudeCode](https://www.reddit.com/r/ClaudeCode/comments/1y93y8f/)
+
+    [Discuss on r/MacOS](https://www.reddit.com/r/MacOS/comments/1y94vcs/you_can_use_touch_id_for_sudo/)
+
+    [Discuss on Lobsters](https://lobste.rs/s/xsci5l/you_can_use_touch_id_for_sudo)
+
+    Subscribe to get new posts.
+  error:
+  fetched_at: '2026-11-30T22:04:57Z'
+archived_at: '2026-11-30T22:04:58Z'

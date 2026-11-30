@@ -1,0 +1,897 @@
+---
+post:
+  id: '50676130'
+  title: 'The state of Rust allocators in 2026: stabilised'
+  url: https://cetra3.github.io/blog/state-of-allocators-2026-finally-stabilised/
+  hn_url: https://news.ycombinator.com/item?id=50676130
+  score: 204
+  author: ''
+  posted_at: '2026-11-28T09:42:09Z'
+  fetched_at: '2026-11-30T22:04:46Z'
+  article_url: https://cetra3.github.io/blog/state-of-allocators-2026-finally-stabilised/
+  article_fetch_status: success
+  article_fetched_at: '2026-11-30T22:04:46Z'
+  raw_comment_count: 83
+comments:
+- id: '50696745'
+  parent_id: '50676130'
+  author: slopinthebag
+  text: at this point I don&#x27;t see much argument for languages that make allocators
+    explicit. the escape hatch is there in rust for the rare case when you need it,
+    and you get safety and all of rust&#x27;s other benefits now too. well done to
+    the rust core team to get this stabilised.
+  score: 0
+  posted_at: '2026-11-30T07:25:43Z'
+- id: '50696751'
+  parent_id: '50696745'
+  author: tliltocatl
+  text: When you need it, you need it for the whole program (including all the dependencies).
+  score: 0
+  posted_at: '2026-11-30T07:27:41Z'
+- id: '50696766'
+  parent_id: '50696751'
+  author: slopinthebag
+  text: rust has GlobalAlloc
+  score: 0
+  posted_at: '2026-11-30T07:29:06Z'
+- id: '50696864'
+  parent_id: '50696766'
+  author: tliltocatl
+  text: Which is useless if you don&#x27;t want any dynamic allocation at all.
+  score: 0
+  posted_at: '2026-11-30T07:40:38Z'
+- id: '50696887'
+  parent_id: '50696745'
+  author: dnautics
+  text: Postgres has 11 allocators, erlang has at least 8. Databases and VMs are canonical
+    use cases for systems PLs.
+  score: 0
+  posted_at: '2026-11-30T07:44:02Z'
+- id: '50696899'
+  parent_id: '50676130'
+  author: NooneAtAll5
+  text: so... what exactly was changed from straight-forward implementation of the
+    feature that has been &quot;unstable&quot; for so many years?
+  score: 0
+  posted_at: '2026-11-30T07:45:48Z'
+- id: '50696963'
+  parent_id: '50696864'
+  author: chiffaa
+  text: Then you should generally go for `no_alloc`, because std allocates, so no_std
+    + no_alloc leaves you with core + a bunch of crates for no_std data manipulation
+  score: 0
+  posted_at: '2026-11-30T07:52:15Z'
+- id: '50697008'
+  parent_id: '50696963'
+  author: tliltocatl
+  text: And then I have to deal with writing tons of code to please the borrow checker
+    myself. At which point I might as well go for a language that doesn&#x27;t need
+    so much ritual.
+  score: 0
+  posted_at: '2026-11-30T07:57:51Z'
+- id: '50697052'
+  parent_id: '50696751'
+  author: LoganDark
+  text: My toy kernel says otherwise. There are many stages of boot at varying levels
+    of abstraction and being able to conveniently express each one is wonderful.<p>Also
+    think of things like embedded scripting languages. Or having a special allocator
+    for physics objects in a game as opposed to GUI objects. Yes, you can use a global
+    allocator tuned to the workload. You can also tune allocators for each one. You
+    don&#x27;t have to, but you can.
+  score: 0
+  posted_at: '2026-11-30T08:03:54Z'
+- id: '50697062'
+  parent_id: '50696887'
+  author: simonask
+  text: Allocators and things that look like allocators are pretty common in large
+    projects. But allocators that can serve a standard container are significantly
+    less common.<p>For example, you sometimes want a bump allocator (like the bumpalo
+    crate). You almost never want to use it for a HashMap.
+  score: 0
+  posted_at: '2026-11-30T08:05:17Z'
+- id: '50697128'
+  parent_id: '50696963'
+  author: LoganDark
+  text: Huh, that&#x27;s a thing? I thought there was just `no_std` and then you can
+    simply leave out `extern crate alloc`.
+  score: 0
+  posted_at: '2026-11-30T08:14:14Z'
+- id: '50697158'
+  parent_id: '50696864'
+  author: stymaar
+  text: If you don&#x27;t want any allocation at all, you don&#x27;t need an allocator
+    API.<p>But the global allocator is the response to your previous comment:<p>&gt;
+    When you need it, you need it for the whole program (including all the dependencies).
+  score: 0
+  posted_at: '2026-11-30T08:18:17Z'
+- id: '50697159'
+  parent_id: '50697008'
+  author: LoganDark
+  text: Why not use an LLM to help with the actual syntax while you only need to worry
+    about the data flow? I&#x27;ve found they&#x27;re quite good with that.
+  score: 0
+  posted_at: '2026-11-30T08:18:21Z'
+- id: '50697190'
+  parent_id: '50697052'
+  author: logicchains
+  text: "&gt;My toy kernel says otherwise. There are many stages of boot at varying
+    levels of abstraction and being able to conveniently express each one is wonderful.<p>You
+    need tight allocation control and arena usage when squeezing the most performance
+    possible out of your system is non-negotiable. Most people don&#x27;t need to
+    write such code."
+  score: 0
+  posted_at: '2026-11-30T08:22:59Z'
+- id: '50697210'
+  parent_id: '50697159'
+  author: logicchains
+  text: It&#x27;s not just syntax. Depending on the allocation scheme used it can
+    be very difficult to prove to the borrow checker that it&#x27;s all safe, or even
+    impossible (the same way some data structures in Rust can only be implemented
+    with `unsafe`).
+  score: 0
+  posted_at: '2026-11-30T08:25:52Z'
+- id: '50697654'
+  parent_id: '50696899'
+  author: theemathas
+  text: "* Getting all the bajillion stakeholders to agree on what to stabilize. (I
+    think this is the hardest part.)<p>* Fixing a pile of soundness bugs, (the fixes
+    spawned a couple new still-unstable traits in the process: AllocatorClone and
+    StaticAllocator).<p>* Specifying that panicking isn&#x27;t allowed.<p>* Rewriting
+    the safety docs of the Allocator trait to be more airtight."
+  score: 0
+  posted_at: '2026-11-30T09:31:29Z'
+- id: '50697759'
+  parent_id: '50696751'
+  author: spacechild1
+  text: 'Not really. Case in point: (soft)realtime audio programming. If you need
+    to allocate memory in the audio callback (or DSP helper threads), you must use
+    a real-time safe allocator (bounded worst case, no mutexes). For the rest of the
+    program you may still use the default system allocator.'
+  score: 0
+  posted_at: '2026-11-30T09:43:52Z'
+- id: '50697783'
+  parent_id: '50697190'
+  author: wongarsu
+  text: Object pools are somewhat popular. Hugely popular in game development. And
+    they are essentially a custom allocator for languages that don&#x27;t have custom
+    allocators
+  score: 0
+  posted_at: '2026-11-30T09:47:03Z'
+- id: '50697892'
+  parent_id: '50676130'
+  author: ozgrakkurt
+  text: Good luck to all people who are going to try implementing allocators!<p>Last
+    time I tried, even the standard containers were giving different layouts to allocate
+    and deallocate.<p>Also as a bonus, you get to put another template parameter to
+    all of your containers!
+  score: 0
+  posted_at: '2026-11-30T10:03:01Z'
+- id: '50697915'
+  parent_id: '50676130'
+  author: speedgoose
+  text: "&gt; It&#x27;s going to take a bit of time for the ecosystem to catch up
+    to custom allocators.<p>I havn&#x27;t published any popular rust crate. I think
+    my crates are downloaded by me and robots only, so I don&#x27;t have a lot of
+    authority. I have no wishes to think about custom memory allocators. I don&#x27;t
+    want them. I consider those as unnecessary complexity for a niche use case, and
+    I&#x27;m a bit annoyed that they will pollute the Rust landscape. I understand
+    why people need them though, but I fear that Rust is going to be the next C++:
+    a bloated programming language with features to please everyone and a lack of
+    simplicity. It&#x27;s already complex enough."
+  score: 0
+  posted_at: '2026-11-30T10:05:18Z'
+- id: '50697945'
+  parent_id: '50696745'
+  author: tialaramex
+  text: 'The time-and-again application cited for the explicit allocators in the Handmade
+    Community languages is the once-per-frame allocations inside a video game or similar
+    software.<p>So there&#x27;s probably value in having some Rust examples which
+    use a trivial Allocator for Vecs and Boxes in such a loop. And then in looking
+    at which other collection types are most often used in this context. String is
+    the most obvious thing people might want. String is analogous to Java&#x27;s StringBuilder
+    or maybe to C++ std::string although neither is a perfect analogy, it&#x27;s a
+    Vec&lt;u8&gt; inside, but of course today that&#x27;s Vec&lt;u8,Global&gt; and
+    so to make it use Allocator that needs to be modified to Vec&lt;u8,A: Allocator&gt;
+    instead and then all the related API changes made.<p>I think in practice the community
+    and to some extent the Auteurs behind each of the popular Handmade languages lean
+    too hard on their custom allocators and the equivalent Rust just wouldn&#x27;t
+    allocate in many cases. An Odin programmer will idiomatically cause the program
+    to allocate a temporary growable array of strings with two strings in it where
+    the Rust programmer would str::split_once to get both strings without allocating.
+    The Odin allocation was &quot;cheap&quot; but the Rust didn&#x27;t allocate.'
+  score: 0
+  posted_at: '2026-11-30T10:10:26Z'
+- id: '50698035'
+  parent_id: '50697190'
+  author: gf000
+  text: Even performance critical applications have non-performance critical parts.<p>E.g.
+    in the aforementioned audio programming you may do the setup, init phase normally
+    and only go for custom allocators afterwards.
+  score: 0
+  posted_at: '2026-11-30T10:21:58Z'
+- id: '50698053'
+  parent_id: '50697128'
+  author: chiffaa
+  text: Frankly I&#x27;m not sure syntactically, didn&#x27;t have to touch no-std
+    in a bit, so I assume you&#x27;re right. I do know that no_alloc is a crate tag
+    people use and it&#x27;s a readable enough way to phrase it
+  score: 0
+  posted_at: '2026-11-30T10:25:20Z'
+- id: '50698065'
+  parent_id: '50697008'
+  author: chiffaa
+  text: "...in what way is this related? Ownership is ownership, it&#x27;s always
+    a factor. Allocation is different because if you don&#x27;t want any dynamic allocation,
+    you don&#x27;t want an allocator in the first place, ownership is an orthogonal
+    concern"
+  score: 0
+  posted_at: '2026-11-30T10:27:08Z'
+- id: '50698100'
+  parent_id: '50697915'
+  author: ozgrakkurt
+  text: It already is bloated.<p>I&#x27;m not saying it is a bad language as I use
+    it since 9 years and still write new code in it.<p>But if you compare writing
+    an bump allocator in c or zig vs rust, it is comically bloated. Same applies to
+    anything like a vector or a hashmap or anything else low level.<p>You get a binary
+    that is multiple megabytes if you just write a webserver on the path of least
+    resistence.
+  score: 0
+  posted_at: '2026-11-30T10:31:24Z'
+- id: '50698133'
+  parent_id: '50697915'
+  author: koverstreet
+  text: 'This isn&#x27;t something baked into the core language like C++ features
+    tend to be. This is standardization of library code, thoroughly vetting what people
+    already had to do but in incompatible ways.<p>This is the kind of work that is
+    making Rust far easier and more productive for systems work, including even kernel
+    development, than the bad old days of when every project was a monolith and everyone
+    was reinventing the wheel.<p>Over the past several months I&#x27;ve been converting
+    bcachefs to Rust, and as part of that I have a whole truckload of code that I
+    can now release as small self contained crates that anyone can use: safe RCU,
+    an async runtime suitable for kernel IO paths, a fully lockless implementation
+    of Cuckoo - custom allocators getting standardized is directly pertinent because
+    now all that code (RCU, especially) will compose much better with other people&#x27;s
+    crates.'
+  score: 0
+  posted_at: '2026-11-30T10:35:12Z'
+- id: '50698147'
+  parent_id: '50698100'
+  author: koverstreet
+  text: the Rust version of bcachefs has an object size 50% bigger than the C version,
+    without trying to optimize for object size and with a whole bunch of new code
+    to replace things that we used to get from the kernel but weren&#x27;t Rust.<p>Even
+    if that doesn&#x27;t shrink I consider that a very good tradeoff for what we&#x27;re
+    getting.
+  score: 0
+  posted_at: '2026-11-30T10:36:50Z'
+- id: '50698170'
+  parent_id: '50697915'
+  author: pjmlp
+  text: As proven multiple times since JOVIAL, complex features are there for a reason.
+  score: 0
+  posted_at: '2026-11-30T10:39:59Z'
+- id: '50698193'
+  parent_id: '50698170'
+  author: speedgoose
+  text: It&#x27;s an art to decide which use cases should be denied or not.
+  score: 0
+  posted_at: '2026-11-30T10:42:30Z'
+- id: '50698253'
+  parent_id: '50697190'
+  author: tliltocatl
+  text: 'It&#x27;s not only about performance. It is also about embedded system that
+    don&#x27;t have much memory, and have no fallback when they are out of memory.
+    When ending up in some untested and faulty state you&#x27;d prefer getting some
+    logs to just panicking and rebooting.<p>When the code uses dynamic allocation
+    liberally, there is no such option: once a malloc fails you can only panic.  You
+    can reserve a piece of memory for recovery action, but it doesn&#x27;t help much
+    if recovery path engages most of the codebase. E. g. on IoT stuff most of the
+    complexity is in the network stack - and you need the network stack if you want
+    to get your logs.<p>And yes, recursion  and stack is also a problem, even if more
+    manageable than  malloc. You can avoid recursion completely, but there still a
+    risk of stack overflow on an untested code path. Zig promised staticaly-known
+    stack depth once, but, afaik, didn&#x27;t get there.'
+  score: 0
+  posted_at: '2026-11-30T10:50:26Z'
+- id: '50698280'
+  parent_id: '50697654'
+  author: the8472
+  text: Whether it should be dyn-safe or have associated types (mutually exclusive
+    choice) was also a big point of contention.
+  score: 0
+  posted_at: '2026-11-30T10:54:03Z'
+- id: '50698389'
+  parent_id: '50697062'
+  author: dnautics
+  text: Idk.  If i were writing a web server to service server generated content,
+    id want to do a bump allocator per user request, and it&#x27;s hard to imagine
+    not needing hashmap for many such servers.
+  score: 0
+  posted_at: '2026-11-30T11:07:25Z'
+- id: '50698428'
+  parent_id: '50697915'
+  author: lenkite
+  text: Rust&#x27;s async is 1000x more complicated than mere custom allocators, so
+    the complexity argument is invalid. You are complaining about a mote of sand when
+    there is a gigantic mammoth stomping on your head.
+  score: 0
+  posted_at: '2026-11-30T11:12:46Z'
+- id: '50698452'
+  parent_id: '50697892'
+  author: lenkite
+  text: Yet, in the lang adoption game, many who were looking at Zig thanks to native
+    support for allocators will now re-look at Rust to solve their problem.
+  score: 0
+  posted_at: '2026-11-30T11:15:38Z'
+- id: '50698478'
+  parent_id: '50696745'
+  author: imtringued
+  text: Ambient authority was a mistake, for everything.
+  score: 0
+  posted_at: '2026-11-30T11:18:17Z'
+- id: '50698487'
+  parent_id: '50676130'
+  author: xiaogui917
+  text: 'The part I find most important here is the ecosystem effect: once Allocator
+    is stable, libraries can be allocator-agnostic without splitting the ecosystem
+    between nightly and stable crates. That should make it much easier for a database,
+    game engine, or embedded project to plug in its own allocation strategy without
+    forking every dependency. For most applications the default allocator will still
+    be the right choice, but having a stable, shared interface is what turns custom
+    allocation from a niche trick into ordinary infrastructure.'
+  score: 0
+  posted_at: '2026-11-30T11:19:38Z'
+- id: '50698525'
+  parent_id: '50698100'
+  author: chiffaa
+  text: May I ask if you&#x27;re comparing apples to apples (statically linked everything)
+    in the last case? I&#x27;m not very well versed in C or C++, but I do know that
+    a common practice there is dynamically linking the world, so I&#x27;m curious
+    if the size difference stays if you link statically in both cases?
+  score: 0
+  posted_at: '2026-11-30T11:24:21Z'
+- id: '50698528'
+  parent_id: '50697945'
+  author: ozgrakkurt
+  text: This is a bit of a misunderstanding. Using a bump allocator is also useful
+    for avoiding things like SmallVec. It can also good for reducing page faults or
+    using the CPU cache better.<p>It has a lot of applications but people just don&#x27;t
+    use it for those applications.<p>It is just difficult to understand why people
+    use it unless you actually understand what effects it has. I think a lot of people
+    are making the mistake of assuming they would have realized the need for it naturally,
+    but it is pretty hard to just stumble into it as an idea.<p>I understood the importance
+    because of writing storage engines in rust for some years where I had a lot of
+    trouble avoiding memory fragmentation with global allocators and also having page
+    faults destroying performance. Even then you don&#x27;t immediately think &quot;oh
+    I should use a bump allocator&quot;, you would still need to understand how the
+    design of that allocator effects the problems you have.
+  score: 0
+  posted_at: '2026-11-30T11:25:26Z'
+- id: '50698555'
+  parent_id: '50697190'
+  author: eptcyka
+  text: Rust is kind of targeting those users. I want Rust to cater to this usecase.
+    It is fine not to use custom allocators if you don’t want to.
+  score: 0
+  posted_at: '2026-11-30T11:29:34Z'
+- id: '50698567'
+  parent_id: '50697062'
+  author: ozgrakkurt
+  text: You do always want to use for something like a hashmap. Why else would you
+    want a custom allocator otherwise? Those things are what consume the majority
+    of the memory in a program.<p>To give a concrete example, if you are using bump
+    allocators for a web server to limit the amount of memory a request handler can
+    use or to maximize CPU cache usage or avoid doings syscalls or mutexes while handling
+    the request. Then you want the allocator to apply to everything that the request
+    does. Otherwise there is no point in using it in the first place.<p>If you mean
+    that it is difficult to use it for a hashmap. It is a bit weird to program in
+    that way but it isn&#x27;t really difficult if you understand it.<p>You may think
+    &quot;I&#x27;ll have a special hashmap for the side of the program that uses the
+    most memory&quot;. Then the problem here is that, if you are writing a large project
+    in rust, you have to use the standard library and some dependencies. You can&#x27;t
+    write all that yourself because rust specifically makes writing that stuff very
+    difficult.<p>If you are writing in C you can write a bump allocator in 10 minutes
+    if you know how to do it. It is basically impossible to do that in rust.
+  score: 0
+  posted_at: '2026-11-30T11:32:16Z'
+- id: '50698581'
+  parent_id: '50698525'
+  author: ozgrakkurt
+  text: I write zig like C++ code where there is no headers (I use modules only) and
+    I don&#x27;t depend on libc or use any standard headers. The output binaries are
+    extremely small if you also enable the linker garbage collection.<p>So everything
+    is statically linked and only depends on linux syscall API. It is not apples to
+    apples compared to rust but you can&#x27;t practically do that in rust anyway.
+  score: 0
+  posted_at: '2026-11-30T11:34:25Z'
+- id: '50698612'
+  parent_id: '50698567'
+  author: dnautics
+  text: If youre writing in zig, literally any std datatype works with any custom
+    allocator, and most 3p libraries will too, and if you go through std&#x27;s allocator
+    interface, you&#x27;ll be able to do static analysis on that too!
+  score: 0
+  posted_at: '2026-11-30T11:38:36Z'
+- id: '50698701'
+  parent_id: '50698567'
+  author: tialaramex
+  text: |-
+    &gt; If you are writing in C you can write a bump allocator in 10 minutes if you know how to do it. It is basically impossible to do that in rust.<p>Your bump allocator is just a type with a &quot;how much is left?&quot; usize and a blob of reserved memory it owns, plus an implementation of the Allocator trait which has two (unsafe) functions.<p>The first one is easy, we&#x27;re a bump allocator, deallocation is a no-op:<p><pre><code>  deallocate(&amp;self, _ptr: NonNull&lt;u8&gt;, _layout: Layout) {}
+    </code></pre>
+    So that just leaves implementing<p><pre><code>  allocate(&amp;self, layout: Layout) -&gt; Result&lt;NonNull&lt;[u8]&gt;, AllocError&gt; { todo!() }
+    </code></pre>
+    In our bump allocator that&#x27;s just not very much work. Decide if there&#x27;s enough space, if there isn&#x27;t fail early, otherwise make a NonNull&lt;[u8]&gt; and decrease our &quot;How much is left&quot; counter.<p>Is it slightly more work than in C? Yeah, I guess so, but not much.
+  score: 0
+  posted_at: '2026-11-30T11:50:45Z'
+- id: '50698752'
+  parent_id: '50698701'
+  author: ozgrakkurt
+  text: You have to manage the lifetimes too, also you need to be able to set_offset()
+    on bump allocator to use it effectively in my experience. You can&#x27;t just
+    increment&#x2F;increment then drop it. Having a way of rolling it back to point
+    x makes it a lot better.
+  score: 0
+  posted_at: '2026-11-30T11:58:58Z'
+- id: '50698766'
+  parent_id: '50697892'
+  author: tialaramex
+  text: "&gt; Last time I tried, even the standard containers were giving different
+    layouts to allocate and deallocate.<p>Do you have some concrete examples? I couldn&#x27;t
+    reproduce this but maybe I&#x27;m looking in the wrong places."
+  score: 0
+  posted_at: '2026-11-30T12:01:08Z'
+- id: '50698919'
+  parent_id: '50697892'
+  author: stingraycharles
+  text: do those of us who come from a c++ background this all looks oddly familiar
+    and equally painful
+  score: 0
+  posted_at: '2026-11-30T12:27:01Z'
+- id: '50699035'
+  parent_id: '50698452'
+  author: hiccuphippo
+  text: And many who said they&#x27;d never use custom allocators when discussing
+    using Zig will see how neat it is now that they can do it in Rust.
+  score: 0
+  posted_at: '2026-11-30T12:39:04Z'
+- id: '50699049'
+  parent_id: '50698766'
+  author: ozgrakkurt
+  text: It was in this code.<p><a href="https:&#x2F;&#x2F;github.com&#x2F;ozgrakkurt&#x2F;s_alloc"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;ozgrakkurt&#x2F;s_alloc</a><p>Test
+    were failing until adding this<p><a href="https:&#x2F;&#x2F;github.com&#x2F;ozgrakkurt&#x2F;s_alloc&#x2F;blob&#x2F;42adbd31e9835cc17804f47d023bccf554d0822e&#x2F;src&#x2F;local_alloc.rs#L27"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;ozgrakkurt&#x2F;s_alloc&#x2F;blob&#x2F;42adbd31e9835cc17...</a><p>Also
+    I remember finding that allocator trait explicitly mentions this after finding
+    the error.
+  score: 0
+  posted_at: '2026-11-30T12:40:48Z'
+- id: '50699052'
+  parent_id: '50697915'
+  author: Joker_vD
+  text: "&gt; I have no wishes to think about custom memory allocators. I don&#x27;t
+    want them. I consider those as unnecessary complexity for a niche use case,<p>Well,
+    not to be rude, but Python and Go exist, you know. But if you&#x27;re picking
+    Rust (or Zig) — you will have to think about lifetimes, ownership, and allocations,
+    that&#x27;s the language&#x27;s <i>raison d&#x27;être</i>.<p>&gt; with features
+    to please everyone and a lack of simplicity.<p>Like async! Compared to <i>that</i>
+    barrel of worms, the new allocators are a complete non-issue. A two-functions
+    trait, that Vec&#x27;s and Box&#x27;s &quot;new_in&quot; method use under the
+    hood, with straightforward semantics — that&#x27;s as complicated as having xmalloc()&#x2F;xfree()
+    in your C project."
+  score: 0
+  posted_at: '2026-11-30T12:41:42Z'
+- id: '50699100'
+  parent_id: '50697915'
+  author: spacechild1
+  text: "&gt; I consider those as unnecessary complexity for a niche use case<p>Custom
+    allocators are certainly no niche use case, they are very common low level programming,
+    from microcontrollers to audio software to video games."
+  score: 0
+  posted_at: '2026-11-30T12:48:09Z'
+- id: '50699132'
+  parent_id: '50699049'
+  author: tialaramex
+  text: Ah I see, that makes sense.
+  score: 0
+  posted_at: '2026-11-30T12:51:39Z'
+- id: '50699318'
+  parent_id: '50699035'
+  author: tialaramex
+  text: Maybe. I don&#x27;t expect this feature to have wide appeal. It&#x27;s not
+    useless, there are cases where you want this and it&#x27;s great that it stabilized,
+    but I think they&#x27;re not very common and so in most cases as with everything
+    else you shouldn&#x27;t do this until you&#x27;ve got a problem it can solve.
+  score: 0
+  posted_at: '2026-11-30T13:08:41Z'
+- id: '50699407'
+  parent_id: '50698428'
+  author: speedgoose
+  text: Whataboutism.
+  score: 0
+  posted_at: '2026-11-30T13:17:24Z'
+- id: '50699408'
+  parent_id: '50699052'
+  author: speedgoose
+  text: That’s rude.
+  score: 0
+  posted_at: '2026-11-30T13:17:36Z'
+- id: '50699420'
+  parent_id: '50698528'
+  author: tialaramex
+  text: 'A SmallVec and the SSO types I&#x27;ve spent more time thinking about seem
+    like poor use cases for an Allocator mechanism.<p>After some thought, the best
+    use case I could come up with was as follows: a set of K growable arrays such
+    that in total they have M entries but each might have N = 0..=M entries of its
+    own and so with SmallVec that needs K*M space but with an Allocator you&#x27;re
+    sure it all fits in M space which may be a significant improvement.<p>Except I
+    think the correct representation for that is a single Boxed array or similar and
+    K slices of that Boxed array instead.'
+  score: 0
+  posted_at: '2026-11-30T13:19:04Z'
+- id: '50699805'
+  parent_id: '50698193'
+  author: vlovich123
+  text: Sure, but “I don’t need it” isn’t the bar and features that aren’t paid for
+    when not used are great since they stretch the language in an orthogonal direction
+    that doesn’t represent any tradeoffs for anyone else
+  score: 0
+  posted_at: '2026-11-30T13:50:13Z'
+- id: '50699851'
+  parent_id: '50699407'
+  author: lenkite
+  text: It is indeed a mote of sand that will actually simplify Rust libs. Arena or
+    bump allocators can tie memory lifetimes to a scope&#x2F;region, transforming
+    complex ownership and object-lifetime problems into simpler region-lifetime problems.
+  score: 0
+  posted_at: '2026-11-30T13:53:46Z'
+- id: '50699859'
+  parent_id: '50697128'
+  author: Ygg2
+  text: It&#x27;s exactly as you describe. No_alloc is just no_std without using alloc
+    crate.
+  score: 0
+  posted_at: '2026-11-30T13:54:08Z'
+- id: '50699901'
+  parent_id: '50697892'
+  author: couchand
+  text: "&gt; Last time I tried<p>For the benefit of the reader, this was two years
+    ago.<p>The OP references updates made in Rust 1.100, released three weeks ago."
+  score: 0
+  posted_at: '2026-11-30T13:57:16Z'
+- id: '50700487'
+  parent_id: '50699901'
+  author: tialaramex
+  text: I think what they&#x27;re seeing is the deallocation layout does &quot;fit&quot;
+    but it has a different size. Rust&#x27;s design for Allocator says that&#x27;s
+    fine, but if your code needs to know the size to find an allocation that&#x27;s
+    an issue for you because Rust doesn&#x27;t promise it has the same size.<p>Rust
+    says allocation A will &quot;fit&quot; in allocation B if A&#x27;s alignment is
+    equal to B&#x27;s and A&#x27;s size is <i>no larger</i> than B&#x27;s size.
+  score: 0
+  posted_at: '2026-11-30T14:44:04Z'
+- id: '50700761'
+  parent_id: '50697210'
+  author: surajrmal
+  text: If you stick to single ownership and stack tied or static lifetimes it&#x27;s
+    not too bad. If you&#x27;re trying to pass parameters with lifetimes that extend
+    beyond the stack frame and aren&#x27;t static, then yes, that is painful. Callbacks
+    or async style code in particular is challenging.
+  score: 0
+  posted_at: '2026-11-30T15:05:41Z'
+- id: '50700764'
+  parent_id: '50699420'
+  author: ozgrakkurt
+  text: The way I use it is to have a more long lived bump allocator and a &quot;temporary&quot;
+    bump allotor which I regularly roll back to some earlier offset.<p>If a function
+    doesn&#x27;t know the size it needs for a vector for example. It will at least
+    have an upper bound, then it can allocate with the upper bound on the temporary
+    alloc and construct the thing. After it is constructed it gets moved to the more
+    long lived allocator. So the program is really only accessing three sections of
+    memory at a time including the stack. Allocation&#x2F;deallocation are just integer
+    increment&#x2F;decrement. And I can put an upper bound on the amount of memory
+    a section of the program will use.<p>This way you don&#x27;t need the SSO types
+    at all.
+  score: 0
+  posted_at: '2026-11-30T15:05:50Z'
+- id: '50701112'
+  parent_id: '50699851'
+  author: throwaway17_17
+  text: Can Rust’s borrow checker actually take notice of those transformations. I
+    was not aware that using a bump allocator via the allocator API would allow for
+    the static checks to reason about all intra-region allocations as a single entity.<p>If
+    you know where there is any information on the borrow checker’s ability to check
+    ‘under’ an allocator Id love to read about their strategy.
+  score: 0
+  posted_at: '2026-11-30T15:33:45Z'
+- id: '50701304'
+  parent_id: '50676130'
+  author: gwbas1c
+  text: "&gt; Instead, what if we knew that we would have a period of time in our
+    code, where we&#x27;re going to allocate a lot of stuff, do something with it,
+    and then free everything? A good example of this is a web request, or a database
+    query.<p>&gt; A request comes in, fills in some data structures, and then when
+    the request finishes, the memory isn&#x27;t needed anymore so it&#x27;s dropped.
+    This sort of &quot;burst&quot; pattern of allocation, where you allocate a lot
+    up front, and then tear things down all at once at the end, is quite common.<p>FYI:
+    Generational garbage collectors, such as the one used in the dotnet framework
+    since the beginning (~2002), are very good at handling this.<p>Basically, the
+    0 generation starts as a large chunk of memory, and before a slow &quot;mark and
+    sweep&quot; the reachable objects that are in the 0 generation are copied to the
+    1 generation. This implicitly deallocates unreachable objects in the 0 generation.<p>(Then
+    again, there are a lot of tradeoffs to using a garbage collected language vs.
+    Rust. I find that a program in Rust, vs an equivalent in C#, has a significantly
+    lower RAM footprint.)"
+  score: 0
+  posted_at: '2026-11-30T15:44:31Z'
+- id: '50701441'
+  parent_id: '50701304'
+  author: steveklabnik
+  text: 'I wrote a blog post about this connection a while back: <a href="https:&#x2F;&#x2F;steveklabnik.com&#x2F;writing&#x2F;borrow-checking-escape-analysis-and-the-generational-hypothesis&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;steveklabnik.com&#x2F;writing&#x2F;borrow-checking-escape-anal...</a>'
+  score: 0
+  posted_at: '2026-11-30T15:53:04Z'
+- id: '50701514'
+  parent_id: '50676130'
+  author: atombender
+  text: I use Jemalloc in a specific project because it keeps per-thread allocation
+    counters, so I can both monitor how much memory a thread is actively using (and
+    how much it has allocated and deallocated), and I can limit it.<p>This is an incredible
+    feature, and it&#x27;s a hard requirement for this particular project, and a good
+    fit because the workloads map to threads. Manually managing such counters with
+    the standard Rust allocator is not a practical option.<p>But one problem I see
+    with the new Rust allocators is that it doesn&#x27;t seem like there&#x27;s any
+    kind of thread-local allocator? If so, you have to pass an allocator through every
+    nook and cranny of the system as opposed to just riding on the thread context.<p>Even
+    if the allocator is available as a &quot;global&quot; thread-local variable, which
+    might be an option, that&#x27;s a <i>lot</i> of places that need to be updated
+    with .new_in(). And you have to introduce some kind of linting rule that rejects
+    any code that isn&#x27;t using the custom allocator.<p>I don&#x27;t suppose a
+    solution to this problem exists or is planned?
+  score: 0
+  posted_at: '2026-11-30T15:59:11Z'
+- id: '50701548'
+  parent_id: '50698133'
+  author: GuB-42
+  text: "&gt; This isn&#x27;t something baked into the core language like C++ features
+    tend to be.<p>Not much of C++ is baked into the core language, most of it is just
+    the standard library, it includes custom allocators. If you look at libboost,
+    it has always been some kind of a trial ground for future C++ versions, with the
+    best parts ending into the standard, and it is just a library.<p>Not so different
+    from what is happening with Rust."
+  score: 0
+  posted_at: '2026-11-30T16:01:41Z'
+- id: '50701577'
+  parent_id: '50699035'
+  author: kibwen
+  text: People have been able to do this in Rust for longer than Zig has existed.
+    What this new development brings is a standardized interface to streamline interoperability,
+    not any new language capability. The bumpalo crate has been the standard bearer
+    here for nearly a decade now, currently counting 778 million downloads on crates.io.
+  score: 0
+  posted_at: '2026-11-30T16:04:03Z'
+- id: '50701771'
+  parent_id: '50701548'
+  author: steveklabnik
+  text: C++ has new&#x2F;delete as keywords, whereas allocation is purely a library
+    concern in Rust.
+  score: 0
+  posted_at: '2026-11-30T16:17:58Z'
+- id: '50701783'
+  parent_id: '50701112'
+  author: steveklabnik
+  text: Yes, this is already possible and done in crates like bumpalo.
+  score: 0
+  posted_at: '2026-11-30T16:18:47Z'
+- id: '50702611'
+  parent_id: '50701514'
+  author: elehack
+  text: I don&#x27;t think it&#x27;s possible to implement thread-local “global” allocators.
+    Since you need to use the same allocator to allocate and deallocate memory, transferring
+    such objects across threads could transfer them to a thread without the right
+    allocator — any data allocated with that allocator would need to be !Send, but
+    the type system doesn&#x27;t allow types to vary like that based on what allocator
+    is active.
+  score: 0
+  posted_at: '2026-11-30T17:10:31Z'
+- id: '50702658'
+  parent_id: '50701514'
+  author: reallyreason
+  text: Not sure I understand what you&#x27;re looking for exactly, but couldn&#x27;t
+    you just wrap a thread-local allocator (the design you&#x27;re talking about)
+    in a global allocator by referencing a static thread-local in that static global
+    allocator? Then you wouldn&#x27;t have to .new_in(), but you would still have
+    thread-local allocation.<p>I&#x27;m not saying this is a good idea, just that
+    it seems like Rust does maybe accommodate what you&#x27;re talking about already.
+  score: 0
+  posted_at: '2026-11-30T17:14:03Z'
+- id: '50702989'
+  parent_id: '50702658'
+  author: atombender
+  text: Sure, but that has the overhead of a thread-local variable, and <i>requires</i>
+    using threads.<p>I guess where I&#x27;m getting as is that there are genuine use
+    cases where you want to enforce an allocator throughout a subsystem without rewriting
+    absolutely every line that can allocate. But Rust does not have any way to pass
+    &quot;implicit&quot; context down the stack, from what I know.<p>With Zig, allocators
+    are already explicit, but Rust didn&#x27;t start out that way, and it doesn&#x27;t
+    really fit into how Rust code is written today.
+  score: 0
+  posted_at: '2026-11-30T17:34:34Z'
+- id: '50703290'
+  parent_id: '50701577'
+  author: lenkite
+  text: Without standardized interfaces, custom allocators have limiteduse. bumpalo
+    could only be used seamlessly with its own custom types (like bumpalo::collections::Vec
+    or bumpalo::boxed::Box.<p>bumpalo::collections::Vec&lt;&#x27;bump, T&gt; is a
+    completely distinct type from std::vec::Vec&lt;T&gt;. You cannot pass an arena-allocated
+    Vec or String to third-party libraries that expect standard library types without
+    copying or converting them to slices first
+  score: 0
+  posted_at: '2026-11-30T17:53:13Z'
+- id: '50703631'
+  parent_id: '50702989'
+  author: reallyreason
+  text: Oh I see, the thing that would work for your use case is essentially a dynamically-scoped
+    allocator variable that all the functions which use the global allocator today
+    would use instead.<p>You kind of can do dynamically scoped variables (though the
+    only way I know to do this itself uses a thread-local stack and doesn&#x27;t play
+    nice with async), but you wouldn&#x27;t be able to rewrite e.g. Box::new to use
+    it instead of the thing bound to the global allocator. You could, however, provide
+    an implementation of a global allocator that resolves your dynamically-scoped
+    allocator for each allocation.<p>Yeah you would pay for the overhead of a thread-local
+    on every allocation. Rust nightly does at least support a faster version of TLS
+    (#[thread_local]) instead of the thread_local! macro. Not ideal, but there would
+    necessarily be _some_ overhead involved with any strategy for resolving a dynamically-bound
+    Allocator impl at runtime instead of a static one.
+  score: 0
+  posted_at: '2026-11-30T18:16:55Z'
+- id: '50703636'
+  parent_id: '50698581'
+  author: dwattttt
+  text: What&#x27;s stopping you? I do that on Windows; the trivial example of &quot;add
+    two numbers&quot; is a 4kb DLL.<p>You don&#x27;t use the standard library, the
+    equivalent of the kernel syscall API is there (the win32 API), and you have the
+    ecosystem of no_std libraries available.
+  score: 0
+  posted_at: '2026-11-30T18:17:14Z'
+- id: '50703796'
+  parent_id: '50703290'
+  author: kibwen
+  text: "<i>&gt; You cannot pass an arena-allocated Vec or String to third-party libraries
+    that expect standard library types without copying or converting them to slices
+    first</i><p>Slices are already the standard for interoperability between Rust
+    libraries, and always have been. There may very well be libraries out there whose
+    APIs expect you to pass Vecs into them, but that would be highly atypical."
+  score: 0
+  posted_at: '2026-11-30T18:28:01Z'
+- id: '50703857'
+  parent_id: '50698567'
+  author: simonask
+  text: The reason you really do not want a bump allocator for your hash map is that
+    rehashing will reallocate everything, and there&#x27;s no way to reclaim the freed
+    memory blocks.<p>Know your algorithms and data structures.
+  score: 0
+  posted_at: '2026-11-30T18:32:35Z'
+- id: '50704656'
+  parent_id: '50698525'
+  author: atiedebee
+  text: Statically linking C code with glibc is more bloated than rust in my experience.
+    However, using musl instead gives you binaries that easily fit in 10s of KB (compared
+    to rust which I got to 300KB on stable without sacrificing the standard library)
+  score: 0
+  posted_at: '2026-11-30T19:21:58Z'
+- id: '50705181'
+  parent_id: '50701441'
+  author: gwbas1c
+  text: In practice, &quot;garbage collected&quot; means a tracing garbage collector,
+    as opposed to other automatic memory management systems. IE, When Objective C
+    added automatic reference counting, they didn&#x27;t call it &quot;garbage collection&quot;
+    because you still had to manage cyclic loops; and because &quot;garbage collection&quot;
+    was a deprecated option for an experimental tracing GC. They called it &quot;automatic
+    reference counting&quot; because, in practice, garbage collection means a tracing
+    garbage collector. (The best reference I can find on this is <a href="https:&#x2F;&#x2F;stackoverflow.com&#x2F;a&#x2F;6385904"
+    rel="nofollow">https:&#x2F;&#x2F;stackoverflow.com&#x2F;a&#x2F;6385904</a>)<p>I
+    also would <i>never</i> call Rust a garbage collected language. It&#x27;s more
+    like a language where the compiler enforces memory safety. The difference is that
+    it&#x27;s on the programmer (or AI) to write correct code; and correct code includes
+    implicit deallocations; but you still need to manage cyclic loops in RC or ARC.
+  score: 0
+  posted_at: '2026-11-30T19:50:50Z'
+- id: '50705269'
+  parent_id: '50703796'
+  author: lenkite
+  text: |-
+    &gt; There may very well be libraries out there whose APIs expect you to pass Vecs into them, but that would be highly atypical.<p><pre><code>    arrow       Buffer::from_vec(Vec&lt;T&gt;)
+        ndarray     Array::from_vec(Vec&lt;T&gt;)
+        ndarray     Array::from_shape_vec(shape, Vec&lt;T&gt;)
+        bytes       Bytes::from(Vec&lt;u8&gt;)
+        reqwest     Body::from(Vec&lt;u8&gt;)
+        serde_json  Value::Array(Vec&lt;Value&gt;)
+     </code></pre>
+    Dozens of example of very popular rust libraries. Usage is regular, <i>not</i> atypical. The slice variants generally require <i>allocating</i> and <i>copying data</i> or produces a <i>borrowed</i> object. Ownership transfer without copying is a problem.<p>allocator-aware APIs can enable zero-copy ownership transfer across library boundaries, even when the memory was allocated using a custom allocator. This is wowza power.
+  score: 0
+  posted_at: '2026-11-30T19:56:06Z'
+- id: '50705490'
+  parent_id: '50697210'
+  author: ethin
+  text: Agreed, this is why I don&#x27;t write kernels or things like that in Rust.
+    The borrow checker will assume that your code is running in a parallel (multicore&#x2F;multithreaded)
+    capable environment, even if it isn&#x27;t, and there is no way to explicitly
+    tell the borrow checker to stfu, so you have to do a bunch of hack abstractions
+    (Ref&lt;T&gt;, Rc&lt;T&gt;, ...) just to make it shut up.
+  score: 0
+  posted_at: '2026-11-30T20:08:37Z'
+- id: '50706990'
+  parent_id: '50705269'
+  author: tialaramex
+  text: That&#x27;s six, which is hardly dozens. All of the examples you gave aren&#x27;t
+    allocator aware. They will reject a Vec&lt;T,Goose&gt; unless Goose is actually
+    the Global allocator. Even if Goose is <i>equivalent</i> by Rust&#x27;s allocator
+    rules that&#x27;s not good enough, the type matching wants an exact match not
+    just allocator equivalence.<p>And this makes some sense because Vec&lt;T,Global&gt;
+    has properties they may care about since they&#x27;re the new owners of this Vec,
+    they don&#x27;t want a Vec&lt;T,Goose&gt; which might have very different ideas
+    about allocation.<p>As your parent says, most APIs care about slices and thus
+    do not communicate an allocator, so they&#x27;re agnostic to allocation.
+  score: 0
+  posted_at: '2026-11-30T21:51:22Z'
+article:
+  url: https://cetra3.github.io/blog/state-of-allocators-2026-finally-stabilised/
+  title: The State of Allocators in 2026 - Finally Stabilised!
+  fetch_status: success
+  content: |-
+    It's only been a couple of months since the last article, and I am pleased to see that, after 10 years of limbo, allocators have finally been stabilised! While it feels like the never type did steal a bit of thunder, rust 1.100 was nonetheless a monumental release. Congratulations on the team that shepherded this through.
+
+    So, now we have an MVP of the allocator API, what can we do with it? What does it get us besides closer feature parity with other system languages like C++ & Zig?
+
+    In this article I'll step through a few use cases that might be handy to the layman rust programmer, so hopefully you can see the benefit.
+
+    ## Allocators can adjust when memory is freed
+
+    This was one of the leading cases for custom allocation. Dropping in rust is not free. There has been prior art in actually moving memory to a dedicated thread to Drop highly nested structures. This is actually only half a solution. You're still paying for the deallocation call costs, just it's not in the hot path anymore.
+
+    Instead, what if we knew that we would have a period of time in our code, where we're going to allocate a lot of stuff, do something with it, and then free everything? A good example of this is a web request, or a database query.
+
+    A request comes in, fills in some data structures, and then when the request finishes, the memory isn't needed anymore so it's dropped. This sort of "burst" pattern of allocation, where you allocate a lot up front, and then tear things down all at once at the end, is quite common.
+
+    For this we can use a bump allocator: reserve a big block of memory, and allocate from that, rather than paying the cost of talking to the system allocator for every allocation. Think of it like the BufReader and BufWriter of std io, rather than make repeated syscalls to fetch data, we can buffer that data in a big block, so that we can reduce the overhead considerably.
+
+    You want more memory? Just check if the size fits in our block, return that slice, increment our counter (bump!), and we're done. We can add more blocks as well, if we run out. This makes allocations very cheap, we don't need to keep much state around besides from a counter.
+
+    The downsides of this approach is when we come to deallocate memory. We don't keep track around where individual allocations are made. However, this actually solves our drop takes a long time problem, since we can just deallocate everything all at once.
+
+    Essentially if the impl of the bump allocator is:
+
+    const SIZE: usize = 32 * 1024 * 1024; const LAYOUT: Layout = Layout::new::<[u8; SIZE]>(); struct Bump { // one big 32MiB block from the global allocator data: NonNull<u8>, // how much of it we've handed out used: Cell<usize>, } impl Bump { fn new() -> Self { let data = Global.allocate(LAYOUT).expect("out of memory").cast::<u8>(); Bump { data, used: Cell::new(0) } } } impl Drop for Bump { fn drop(&mut self) { // hand the whole block back in one go unsafe { Global.deallocate(self.data, LAYOUT) } } } unsafe impl Allocator for &Bump { fn allocate(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> { // where we are in memory let data = self.data.as_ptr(); // how much we've used of `data` already let used = self.used.get(); // given the requested alignment, how many bytes do we need past `data` + `used` let alignment_padding = data.wrapping_add(used).align_offset(layout.align()); let start = used + alignment_padding; let end = start + layout.size(); if end <= SIZE { // bump! self.used.set(end); let ptr = unsafe { NonNull::new_unchecked(data.add(start)) }; return Ok(NonNull::slice_from_raw_parts(ptr, layout.size())); } // an actual bump allocator would grab another block here Err(AllocError) } unsafe fn deallocate(&self, _ptr: NonNull<u8>, _layout: Layout) { // deliberately a no-op! } }
+
+    Then we can use it like so:
+
+    struct Node<'a> { value: u64, parent: Option<&'a Node<'a>>, } // our bump allocator let bump = Bump::new(); // leak here gives us a ref tied to the arena, the memory still goes when we drop our allocator let mut leaf: &Node = Box::leak(Box::new_in(Node { value: 0, parent: None }, &bump)); for i in 1..1_000_000 { leaf = Box::leak(Box::new_in(Node { value: i, parent: Some(leaf) }, &bump)); } // this takes virtually no time at all! drop(bump);
+
+    There are a few tradeoffs for doing things like this in a bump allocator, and not every allocation is going to benefit. Hence why it's important to be able to adjust our allocation strategy locally rather than just globally. However, an astute reader might notice that, if we are bumping large swathes of memory, this is going to possibly cause our memory usage to increase considerably. Well, that brings us to our next section: memory accounting.
+
+    ## Allocators can let us know how much memory they're using
+
+    The next challenge that can be solved by custom allocators is knowing how much memory particular sections of code is being used. I.e, memory accounting. The key here is that, we can use existing allocators, and sprinkle in some extra bookkeeping to keep a pretty accurate ledger.
+
+    There are a number of use cases that accounting can shape the behaviour of code. Say you have a cache of objects, and you want to set a threshold above which, we start evicting entries. Or say you want to do an external sort, but you don't know how big your data structures are at the start, but you want to use up as much memory as possible. Or maybe you are wanting to place a limit on a code sandbox, because it's sharing resources with other sandboxes.
+
+    What you can do is wrap an allocator, with a custom accounting layer, and use this to drive your decisions. I.e, here is a very trivial example:
+
+    struct AccountedAllocator<A: Allocator> { inner: A, allocated: AtomicUsize, } impl<A: Allocator> AccountedAllocator<A> { fn new(inner: A) -> Self { Self { inner, allocated: AtomicUsize::new(0) } } fn allocated(&self) -> usize { self.allocated.load(Ordering::Relaxed) } } unsafe impl<A: Allocator> Allocator for &AccountedAllocator<A> { fn allocate(&self, layout: Layout) -> Result<NonNull<[u8]>, AllocError> { // pass the allocation through, and count it if it succeeded let ptr = self.inner.allocate(layout)?; self.allocated.fetch_add(layout.size(), Ordering::Relaxed); Ok(ptr) } unsafe fn deallocate(&self, ptr: NonNull<u8>, layout: Layout) { unsafe { self.inner.deallocate(ptr, layout) }; self.allocated.fetch_sub(layout.size(), Ordering::Relaxed); } }
+
+    Then we can wrap the global allocator, and see how much our cache is using:
+
+    let accounted = AccountedAllocator::new(Global); let mut cache: Vec<u8, _> = Vec::new_in(&accounted); cache.extend_from_slice(&[0; 1024]); // cache is using 1024 bytes println!("cache is using {} bytes", accounted.allocated()); cache.extend_from_slice(&[0; 4096]); // cache is using 5120 bytes println!("cache is using {} bytes", accounted.allocated()); drop(cache); // cache is using 0 bytes println!("cache is using {} bytes", accounted.allocated());
+
+    ### Shameless Plug: the Thresher crate
+
+    Now, a single atomic, while is great for an example, does have some perf overhead. So, one of the crates that I have created, while keeping in mind performance, is thresher: an accounting allocator with a callback on threshold. It uses a combined "local" task/thread and "global" counter to avoid atomic contention, feeding back in every 64KiB of allocation.
+
+    thresher gets its name from the cutest shark: the Thresher Shark.
+
+    Now, what you can do with thresher is, use it to trigger callbacks when allocations are hit:
+
+    let thresher = Thresher::new(); thresher.set_callback_threshold(100 * 1024 * 1024); thresher.set_callback(|allocation| { println!("Threshold reached! Allocated: {} bytes", allocation); }); // This is what we're adding to our vec each loop let bytes = vec![0u8; 10 * 1024 * 1024]; // The vec allocates through the handle, so its buffer counts towards the // threshold. `bytes` above uses the global allocator and is not counted let mut vec = Vec::<u8, _>::new_in(thresher.handle()); for i in 0..10
+  error:
+  fetched_at: '2026-11-30T22:04:46Z'
+archived_at: '2026-11-30T22:04:51Z'

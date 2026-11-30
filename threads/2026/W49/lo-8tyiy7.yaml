@@ -1,0 +1,108 @@
+---
+post:
+  id: lo-8tyiy7
+  source: lobsters
+  title: The Math Behind Counter-Strike Surfing
+  url: https://healeycodes.com/the-math-behind-counter-strike-surfing
+  hn_url: https://lobste.rs/s/8tyiy7
+  score: 18
+  author: ettolrach
+  posted_at: '2026-11-30T13:58:44Z'
+  fetched_at: '2026-11-30T22:04:51Z'
+  article_url: https://healeycodes.com/the-math-behind-counter-strike-surfing
+  article_fetch_status: success
+  article_fetched_at: '2026-11-30T22:04:58Z'
+  raw_comment_count: 0
+  tags:
+  - games
+  - math
+comments: []
+article:
+  url: https://healeycodes.com/the-math-behind-counter-strike-surfing
+  title: The Math Behind Counter-Strike Surfing — Andrew Healey
+  fetch_status: success
+  content: |-
+    In the Counter-Strike series, surf maps (e.g. surf_egypt) are made of steep ramps that you slide along and then strafe from ramp to ramp.
+
+    Surfing is a little bit like riding a bike in that it's hard to explain to people who have no experience with it. However, I'll try my best to make my technical explanations palatable to both surfers and surf-nots. And at the end I'll show you how my surfing bot works.
+
+    This smooth run is the world record for surf_utopia (53.6 s, Oct 2025) by saze (rendered live btw).
+
+    The speed and the feel of surfing were born from a handful of physics primitives that were released in Quake back in 1996 but we'll take that historical detour in a little bit. First we need to cover a little bit of math.
+
+    The velocity vector is like an arrow: where it points is where you're going, and its length defines the speed. For every game tick (usually 66 or 100 per second), the game moves you along your velocity.
+
+    In Counter-Strike, we measure speed in units per second (u/s). A unit being the map editor's grid unit (roughly an inch at character scale). A player is 72 units tall, and walking with a knife is 250 u/s (roughly 6 m/s, like a fast jog).
+
+    If you look closely, you'll see that velocity catches up to where the player is looking. It's not an instant force. There's a certain "weight" to the feeling of movement in Quake-descended games.
+
+    In Quake and Source engine movement, there's another vector called the wish direction which represents the direction a player wishes to move in. The keys (WASD) pick the direction relative to where you're looking. So the wish here is: I'd like to go this way at 250 u/s. And then each tick, you're given some speed towards that wish.
+
+    In the graphic above, you can see the speed bulge over 250 u/s before coming back down.
+
+    The Source engine's Accelerate() function doesn't cap your overall speed but it caps how much of your speed can point in the direction you're pressing.
+
+    This helps explain some of the bulge we saw earlier. Say you're heading 250 u/s north and wish to swing to the east. The game routine asks: how much of your speed already points east? The answer is zero, so there's lots of room. As you turn towards your wished direction, you're granted some eastern speed which brings your total speed slightly over 250 u/s.
+
+    This is the premise we'll be building on: existing velocity, combined with specific wish directions, allows a player to build speed beyond the intended game limits. On the ground, the bulge is tiny and brief because friction runs every tick and pulls it back to 250.
+
+    In the air, a similar function runs, called AirAccelerate(). The differences are:
+
+    - There's no friction in the air so you can keep whatever speed you already have.
+
+    - The wish speed is cut down to 30 u/s (from 250) so you can't just hold a key and build speed forever.
+
+    So if you're falling straight down, and press a direction, you drift sideways at up to 30 u/s and no faster. If you're already flying along at 1000 u/s then you get to keep it.
+
+    You can imagine then, the intentions of this movement system. The game engines in Counter-Strike's lineage sought sensible gameplay. On the ground, you roughly move like a human does but in the air they decided to give you a little bit of control to help you get around and not feel frozen to a direction as soon as your feet leave the ground.
+
+    Unfortunately for their intentions, and fortunately for ours, the removal of friction in the air allows you to sweep your wish direction to either side to continue to build speed.
+
+    It all comes down to turning. When you're flying forwards and press D, how fast are you already going right? About zero, which is under 30, so the game pushes you to the right. This movement is sideways to your motion, so your overall speed increases a little.
+
+    In the air, when you turn your mouse with D held, so that "right" stays square to where you're flying (i.e. strafing), the speed builds up. Every tick "right" is a fresh direction with a new pool of 30 to draw speed from. Holding D without turning draws from the pool of 30 a little bit (so the speed only creeps up to about 252 u/s) but then you just drift along at a fixed speed.
+
+    When you then turn back towards the left with A held, your speed builds once more. This flowing left-right-left-repeat can be seen when surfers are trying to gain speed while travelling in a single direction. And then when they take corners and curve around in one direction, that adds speed too!
+
+    ## Ramps
+
+    If building a significant amount of movement through the air is one of the ingredients of surfing, then the other one is: ramps.
+
+    In the Source engine, when a surface is steeper than 45.57° it isn't considered to be "ground" so it's treated a bit differently. The game checks this by looking at the surface's normal which is the arrow sticking straight out of the surface. Its height (n.z) is 1 on a floor and 0 on a wall.
+
+    0.7 is the cosine of 45.57° so "n.z above 0.7" is what the game checks instead of "flatter than about 45°". The important part here is that if the surface is too steep to stand on, then there's no friction, no jumping, and the same air rules we just covered apply while you slide.
+
+    So when you're surfing on a ramp, you're technically in the air the whole time. Physics-wise, you are perpetually falling. Gravity (sv_gravity, 800 across Counter-Strike) pulls you down at 800 u/s every single second. The ramp removes the part of that pull that goes into it and the rest of this downwards velocity then points along the ramp, down and forwards: ramps turn falling into speed. So in a way, surfing is gravity + strafing.
+
+    When you land or touch a surface, some of your velocity is removed by ClipVelocity() (the part of your velocity that "goes into" the ramp). But the rest of your velocity remains. A glancing hit keeps almost everything.
+
+    This explains why surfers aim to land as smoothly as possible onto a ramp, and why they aim to curve their direction to be pointing in the same direction as the ramps they land on. This need to match the ramp's direction applies both horizontally and vertically.
+
+    The steepness of a ramp, as long as its n.z is below 0.7, is up to the taste of the map maker. Their window (without sinking) is roughly 46° to 68° (more on that below).
+
+    Steeper ramps are less forgiving to mistakes:
+
+    - For the same vertical height, there's less usable horizontal space.
+
+    - There's more gravitational acceleration to drag you down the face of the ramp.
+
+    - It's harder to launch as your exit trajectory becomes far more sensitive to your inputs.
+
+    The steepest of ramps are difficult to stay on even for a few seconds (as seen in the harder sections of surf_kitsune2).
+
+    To stay on a ramp (the chief challenge for beginners), you press towards the ramp (e.g. if the ramp is to your left, press A). This is an "air push" into the face and like other air pushes it's also capped at 30. On a very steep ramp, gravity drags you down faster than this air push can hold you on, causing you to sink!
+
+    The server tick rate comes into play too. More ticks per second means more pushes per second, which is why the steepest ramp you can hold moves from ~68° at 66 tick to ~75° at 100 tick.
+
+    When leaving a ramp, you have the option to trade some forwards speed into vertical (up) speed, e.g. to bridge the gap between two ramps, by steering up the face of the ramp.
+
+    ## Maps!
+
+    I played a lot of surf maps back in 2005/2006 and so what I consider as a "good map" is biased towards the styles that were popular back then.
+
+    To pay an ode to my favorites, I've rendered them here for you, with a "0.7 rule" toggle so you can see (via gradient) which surfable ramps are steeper and where the map author has chosen to place them, along with a "teleports" button to view how the flow of the level is connected up.
+
+    Then there's a slightly later cohort of maps that I love that were designed around challenge stages. Stages that you can fail over and over without resta
+  error:
+  fetched_at: '2026-11-30T22:04:58Z'
+archived_at: '2026-11-30T22:04:59Z'

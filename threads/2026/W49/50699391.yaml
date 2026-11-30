@@ -1,0 +1,280 @@
+---
+post:
+  id: '50699391'
+  title: Uncovering Hidden TCP Throttling in the Linux Kernel
+  url: https://www.cdn77.com/blog/debugging-nginx-linux-contribution
+  hn_url: https://news.ycombinator.com/item?id=50699391
+  score: 268
+  author: ''
+  posted_at: '2026-11-30T13:15:32Z'
+  fetched_at: '2026-11-30T22:04:38Z'
+  article_url: https://www.cdn77.com/blog/debugging-nginx-linux-contribution
+  article_fetch_status: success
+  article_fetched_at: '2026-11-30T22:04:38Z'
+  raw_comment_count: 27
+comments:
+- id: '50701114'
+  parent_id: '50699391'
+  author: freedomben
+  text: More of a meta comment, but I&#x27;m always grateful for these sort of network-related
+    debugging blog posts.  As a software eng who has a good grasp of networking at
+    a conceptual layer, but has struggled to translate concept into concrete implementation
+    in linux, I get a lot of value from these.  Thank you to the author(s) for putting
+    in the effort to write this up.
+  score: 0
+  posted_at: '2026-11-30T15:33:52Z'
+- id: '50701453'
+  parent_id: '50699391'
+  author: jeffbee
+  text: One of the wrongest default parameters in Linux is the dirty page ratio. By
+    default, if I recall correctly, it permits up to 20% of pages to be dirty. If
+    you&#x27;re doing some quick arithmetic you already see the problem. The whole
+    &quot;pressure stall&quot; concept has been adopted to hide this fact, when the
+    better option is to simply lower the dirty page limit (not ratio) to 1GiB or less.
+  score: 0
+  posted_at: '2026-11-30T15:54:08Z'
+- id: '50701525'
+  parent_id: '50699391'
+  author: montjoy
+  text: Lots of little gems in this article. e.g.<p>&gt; We launch nginx as a systemd
+    service, and systemd places each service into its own cgroup and sets default
+    controllers<p>Thank you for sharing.
+  score: 0
+  posted_at: '2026-11-30T16:00:04Z'
+- id: '50701742'
+  parent_id: '50701453'
+  author: the8472
+  text: depends, if you have servers that buffer large blobs in tempfiles you don&#x27;t
+    really want those flushed to storage unless there&#x27;s a real memory shortage.
+  score: 0
+  posted_at: '2026-11-30T16:15:48Z'
+- id: '50701896'
+  parent_id: '50699391'
+  author: dedalus
+  text: We should have a target rate test on prod to ensure we always hit that and
+    assert in logs when it goes slow (in this case its memory throttle tomorrow is
+    something else) as to ensure consistent performance for our apps
+  score: 0
+  posted_at: '2026-11-30T16:25:47Z'
+- id: '50702354'
+  parent_id: '50701742'
+  author: jeffbee
+  text: 'No, on a multi-tenant machine I really, really want that tempfile thing to
+    be throttled on dirty page creation. If that process thinks it can run in constant
+    space without externalizing the page cache then it knows what to do: write its
+    temporary objects to anonymous memory, not files.'
+  score: 0
+  posted_at: '2026-11-30T16:55:54Z'
+- id: '50702424'
+  parent_id: '50701742'
+  author: hosteur
+  text: But is that a <i>default</i> usecase?
+  score: 0
+  posted_at: '2026-11-30T17:00:09Z'
+- id: '50702443'
+  parent_id: '50701453'
+  author: mk12
+  text: The dirty ratio also behaves differently than I assumed at first. 20% does
+    not mean 20% of all memory, it means 20% of &quot;dirtyable&quot; memory. Also,
+    1GB dirty threshold does not mean that writes only get slowed down at 1GB. There
+    is a &quot;freerun&quot; threshold at the midpoint between the background dirty
+    limit and the dirty limit, and the kernel starts progressively throttling writers
+    at that midpoint.
+  score: 0
+  posted_at: '2026-11-30T17:01:40Z'
+- id: '50702504'
+  parent_id: '50699391'
+  author: rid
+  text: |-
+    I think the workaround for this at the moment is the boot parameter:<p><pre><code>   cgroup.memory=nosocket
+    </code></pre>
+    If you&#x27;re not bothered about socket memory counting towards the cgroup&#x27;s limit (it&#x27;s usually negligible).
+  score: 0
+  posted_at: '2026-11-30T17:05:00Z'
+- id: '50702522'
+  parent_id: '50701453'
+  author: tremon
+  text: The volume of the writeout in itself would not be a problem if it weren&#x27;t
+    that the dirty page table is locked until writeout completes. That means that
+    new page allocations are stalled while writeout is in progress. And you&#x27;re
+    right, the default dirty page ratio is way too high, especially in the much-ram-meets-spinning-rust
+    scenario. I have had rsync backups stall for over a minute while the archive server
+    digests its dirty page buffer, only to have the server then stop writing for long
+    enough to allow the disks to go back to standby mode.<p>It would take major engineering
+    effort in the VFS layer to avoid locking the page table during writeout, but that&#x27;s
+    what a proper solution would look like in my eyes.
+  score: 0
+  posted_at: '2026-11-30T17:06:03Z'
+- id: '50703098'
+  parent_id: '50699391'
+  author: basilikum
+  text: "&gt; Memory reclaim reports how many pages it scanned and how many it managed
+    to free per cgroup. Once roughly two megabytes&#x27; worth of pages have been
+    scanned, the kernel turns that into a ratio. If it freed less than about 40% of
+    what it walked, that counts as memory pressure, and every socket in the cgroup
+    gets throttled for that one second. What&#x27;s NOT in the formula is how much
+    free memory the machine has.<p>Maybe I&#x27;m missing something, but can someone
+    explain why memory pressure is detected like this in the first place? The article
+    goes on to say that there was a TODO comment in the source to scale the scanning
+    window proportional to the memory size, but why is memory pressure even measured
+    like this without considering the free memory at all? Am I missing something or
+    does that indeed make no sense?"
+  score: 0
+  posted_at: '2026-11-30T17:40:39Z'
+- id: '50703234'
+  parent_id: '50703098'
+  author: majke
+  text: Afaiu memory pressure is a boolean. Either the cgroup is under pressure or
+    not. What is the question?
+  score: 0
+  posted_at: '2026-11-30T17:49:32Z'
+- id: '50703390'
+  parent_id: '50699391'
+  author: kalak
+  text: "&gt; Disclaimer: No AI was used for writing this blog. Enjoy a humanly engineered
+    piece.<p>The disclaimer now belongs on articles that were human written?"
+  score: 0
+  posted_at: '2026-11-30T18:00:39Z'
+- id: '50703421'
+  parent_id: '50703234'
+  author: basilikum
+  text: Further up they say (emphasis mine)<p>&gt; The memory controller helps you
+    set limits for the maximum memory consumption of a service, <i>which we are actually
+    not using.</i> It&#x27;s the well-known memory.high, memory.max, etc. But the
+    memory controller has an undocumented feature, which activates when the controller
+    is only loaded.<p>Why is there even memory pressure in the first place when the
+    cgroup does not have a limit and there is lots of free memory?
+  score: 0
+  posted_at: '2026-11-30T18:03:18Z'
+- id: '50703487'
+  parent_id: '50701114'
+  author: wfn
+  text: Indeed this was such a pleasurable read (and very nicely written too). Absolutely
+    agree, +1 :)
+  score: 0
+  posted_at: '2026-11-30T18:07:28Z'
+- id: '50703712'
+  parent_id: '50703390'
+  author: fullstop
+  text: I don&#x27;t think that AI generated articles are going to specify that they
+    were written by AI any time soon.
+  score: 0
+  posted_at: '2026-11-30T18:22:16Z'
+- id: '50703760'
+  parent_id: '50703234'
+  author: loeg
+  text: This condition as described should not be considered memory pressure true.
+  score: 0
+  posted_at: '2026-11-30T18:25:30Z'
+- id: '50703778'
+  parent_id: '50701453'
+  author: loeg
+  text: I set vm.dirty_bytes to 256MiB.
+  score: 0
+  posted_at: '2026-11-30T18:26:40Z'
+- id: '50703990'
+  parent_id: '50701114'
+  author: waschl
+  text: Same here. Is there any good printed&#x2F;printable resource on all of the
+    state of the art protocol configurations? Like what can all be configured, how
+    can stuff break? It seems there is a myriad of man pages, mailing lists with that
+    arcane knowledge
+  score: 0
+  posted_at: '2026-11-30T18:43:18Z'
+- id: '50704102'
+  parent_id: '50701114'
+  author: hollowonepl
+  text: that&#x27;s exactly the comment I wanted to give. I love to see people feel
+    encouraged to go into such rabbit holes and also dare to spend time to describe
+    it and share with the community!
+  score: 0
+  posted_at: '2026-11-30T18:52:13Z'
+- id: '50704132'
+  parent_id: '50703990'
+  author: whilenot-dev
+  text: 'Brendan Greggs <i>Systems Performance: Enterprise and the Cloud</i>[0] gives
+    a nice overview on available diagnostic tools in linux (like <i>kprobe</i> mentioned
+    in TFA), and <i>BPF Performance Tools</i>[1] is a great introduction to eBPF tools
+    (like <i>bpftrace</i> mentioned in TFA). His page <i>Linux Performance</i>[2]
+    should be in everyone&#x27;s bookmarks.<p>The rest is reading through the well
+    documented linux source code, with the help of a map[3] I guess.<p>[0]: <a href="https:&#x2F;&#x2F;www.brendangregg.com&#x2F;systems-performance-2nd-edition-book.html"
+    rel="nofollow">https:&#x2F;&#x2F;www.brendangregg.com&#x2F;systems-performance-2nd-edition...</a><p>[1]:
+    <a href="https:&#x2F;&#x2F;www.brendangregg.com&#x2F;bpf-performance-tools-book.html"
+    rel="nofollow">https:&#x2F;&#x2F;www.brendangregg.com&#x2F;bpf-performance-tools-book.html</a><p>[2]:
+    <a href="https:&#x2F;&#x2F;www.brendangregg.com&#x2F;linuxperf.html" rel="nofollow">https:&#x2F;&#x2F;www.brendangregg.com&#x2F;linuxperf.html</a><p>[3]:
+    <a href="https:&#x2F;&#x2F;makelinux.github.io&#x2F;kernel&#x2F;map&#x2F;" rel="nofollow">https:&#x2F;&#x2F;makelinux.github.io&#x2F;kernel&#x2F;map&#x2F;</a>'
+  score: 0
+  posted_at: '2026-11-30T18:53:35Z'
+- id: '50704165'
+  parent_id: '50699391'
+  author: tonymet
+  text: Do you need systemd or cgroups for this? Seems like unnecessary configuration
+    and complexity.<p>great effort debugging and isolating the root cause, but also
+    an unnecessary issue.
+  score: 0
+  posted_at: '2026-11-30T18:55:12Z'
+- id: '50704177'
+  parent_id: '50703712'
+  author: hollowonepl
+  text: They don&#x27;t need to... it&#x27;s clear when they are.. not only the dash
+    length but certain phrases like &quot;what happened&quot; and &quot;why it mattered&quot;
+    kind of section summaries. It&#x27;s annoying when I see my team mates share such
+    material without editing at least a bit and then claimed they&#x27;ve done the
+    work.
+  score: 0
+  posted_at: '2026-11-30T18:56:17Z'
+- id: '50704243'
+  parent_id: '50704177'
+  author: fullstop
+  text: On a project that I&#x27;m involved with between our organization and another,
+    I am cc&#x27;d on a number of the emails.  Right now it seems like there is a
+    LLM on our side responding to a LLM on their side.  It&#x27;s both dystopian and
+    depressing.
+  score: 0
+  posted_at: '2026-11-30T18:58:56Z'
+- id: '50704296'
+  parent_id: '50703421'
+  author: majke
+  text: ok, this is more of cgroup question than tcp, not my area of expertise.
+  score: 0
+  posted_at: '2026-11-30T19:02:00Z'
+- id: '50704840'
+  parent_id: '50699391'
+  author: eikenberry
+  text: '&gt; The two-megabyte window was a hardcoded constant in the kernel version
+    we were debugging, with a TODO: in the kernel asking it to scale with the machine
+    size.<p>That TODO was removed about a month ago but remains there in spirit.<p><a
+    href="https:&#x2F;&#x2F;github.com&#x2F;torvalds&#x2F;linux&#x2F;commit&#x2F;0041eef981cc55bb1f316a9bbda993adf9079402"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;torvalds&#x2F;linux&#x2F;commit&#x2F;0041eef981cc55bb1f3...</a>'
+  score: 0
+  posted_at: '2026-11-30T19:31:03Z'
+- id: '50706853'
+  parent_id: '50704840'
+  author: bakugo
+  text: "&gt; There has been a steady stream of patches that have been submitted by
+    newcomers to core mm &#x27;fixing&#x27; this TODO, with all but the original having
+    very likely been generated by LLMs.<p>&gt; It appears that TODOs to LLMs are like
+    red rags to a bull.<p>So... big open source projects are now forced to remove
+    important TODOs from their code, because of vibe coders spamming patches for them?<p>Every
+    day, I discover a new way in which AI is killing open source."
+  score: 0
+  posted_at: '2026-11-30T21:41:15Z'
+article:
+  url: https://www.cdn77.com/blog/debugging-nginx-linux-contribution
+  title: Uncovering Hidden TCP Throttling in the Linux Kernel | CDN77.com
+  fetch_status: success
+  content: |-
+    ![](https://images.prismic.io/cdn77-blog/sKgtw9P7RKYTqoid_CDN77-download-speed-graph_miniatura_4.jpg?auto=format,compress&rect=0,0,2047,1178&w=1460&h=840)
+
+    **Disclaimer: No AI was used for writing this blog. Enjoy a humanly engineered piece.**
+
+     ![Daniel Sedlak](/image/people/optimized/daniel-sedlak-opt-320.WEBP)
+
+    **Daniel Sedlak**
+
+    Performance Engineer
+
+    [Get in touch](mailto:daniel.sedlak@cdn77.com)
+  error:
+  fetched_at: '2026-11-30T22:04:38Z'
+archived_at: '2026-11-30T22:04:50Z'
