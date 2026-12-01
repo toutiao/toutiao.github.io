@@ -4,14 +4,14 @@ post:
   title: Uncovering Hidden TCP Throttling in the Linux Kernel
   url: https://www.cdn77.com/blog/debugging-nginx-linux-contribution
   hn_url: https://news.ycombinator.com/item?id=50699391
-  score: 268
+  score: 398
   author: ''
   posted_at: '2026-11-30T13:15:32Z'
-  fetched_at: '2026-11-30T22:04:38Z'
+  fetched_at: '2026-12-01T14:50:05Z'
   article_url: https://www.cdn77.com/blog/debugging-nginx-linux-contribution
   article_fetch_status: success
   article_fetched_at: '2026-11-30T22:04:38Z'
-  raw_comment_count: 27
+  raw_comment_count: 46
 comments:
 - id: '50701114'
   parent_id: '50699391'
@@ -259,6 +259,193 @@ comments:
     day, I discover a new way in which AI is killing open source."
   score: 0
   posted_at: '2026-11-30T21:41:15Z'
+- id: '50707291'
+  parent_id: '50702354'
+  author: senderista
+  text: And then you need to worry about swapping.
+  score: 0
+  posted_at: '2026-11-30T22:14:11Z'
+- id: '50707360'
+  parent_id: '50699391'
+  author: InsidiousWombat
+  text: cgroup memory controller in general is full of traps. For example, it does
+    also count filesystem caches into memory usage, which means <i>just</i> using
+    it as limit against application leaks can get into bad behavior, especially if
+    app relies on that cached file access, any leak will just cause that performance
+    to get worse and worse far before it leaks to the level causing app to be killed.<p>IIRC
+    tmpfs is also charged to the cgroup that uses it.<p>It makes sense from memory
+    system perspective (else there would be a ways for cgroup to leak memory usage)
+    but it also leads to many unintuitive debug sessions, and under-utilization of
+    free RAM for caching
+  score: 0
+  posted_at: '2026-11-30T22:18:28Z'
+- id: '50707394'
+  parent_id: '50706853'
+  author: InsidiousWombat
+  text: I understand the annoyance but at least from my experiences TODOs do have
+    tendency to rot and be ignored for sometimes years; even before LLMplosion we
+    stopped doing those because there is rarely someone that goes some day &quot;lets
+    fix that TODO&quot;<p>Roadmap or a ticketing system is far better place for it,
+    I only use it in currently work in progress code to denote which part isn&#x27;t
+    implemented yet
+  score: 0
+  posted_at: '2026-11-30T22:20:48Z'
+- id: '50707423'
+  parent_id: '50702424'
+  author: InsidiousWombat
+  text: well YES, even on desktop<p>Many, many apps do &quot;download to tmpfile then
+    move to final location when finished&quot;, from browsers thru Steam to package
+    managers.
+  score: 0
+  posted_at: '2026-11-30T22:22:49Z'
+- id: '50707620'
+  parent_id: '50707423'
+  author: jeffbee
+  text: That&#x27;s a metadata action and has nothing to do with rewriting the blocks
+    of the file.
+  score: 0
+  posted_at: '2026-11-30T22:36:57Z'
+- id: '50707887'
+  parent_id: '50699391'
+  author: rstuart4133
+  text: Bravo to CDN77 for tracking this down.<p>But limiting TCP socket memory use
+    on a cgroup that could have TB of memory available to it and is not under memory
+    pressure - WTF?  The global kernel algorithm for socket memory still applies,
+    so why have this extra socket limit on a cgroup when the user hasn&#x27;t constrained
+    the cgroup&#x27;s memory?<p>We regularly see posts from kernel devs sweating blood
+    to squeeze an extra couple of % of performance under some rare circumstances,
+    yet here we have a process being throttled by more than 80% for no good reason.  This
+    has got to be one of the most egregious kernel performance bugs I&#x27;ve seen
+    in a long time.  And it&#x27;s been this way for 11 years.
+  score: 0
+  posted_at: '2026-11-30T22:59:42Z'
+- id: '50708375'
+  parent_id: '50706853'
+  author: wongarsu
+  text: From the context of this HN post it seems like it was a TODO that should be
+    fixed<p>The structural issue is more that the threshold for getting the initial
+    limit in when you first write the code is very low, the standard of evidence for
+    changing it afterwards is very high because you don&#x27;t want to make things
+    worse for anyone<p>The issue is more in how to communicate to all potential contributors
+    (of which there are a lot more, now that llms promise an easier path to the still
+    prestigious mark of &quot;kernel contributor&quot;). Improving on the current
+    approach surely isn&#x27;t hard, proving that your version is better is the hard
+    part, and that has to be communicated
+  score: 0
+  posted_at: '2026-11-30T23:39:32Z'
+- id: '50708670'
+  parent_id: '50702504'
+  author: lokar
+  text: It can be the largest factor in non-caching proxies
+  score: 0
+  posted_at: '2026-12-01T00:02:20Z'
+- id: '50709095'
+  parent_id: '50707620'
+  author: MobiusHorizons
+  text: that would be true if &#x2F;tmp and the destination happen to be on the same
+    filesystem, but I don&#x27;t think that&#x27;s a safe assumption. Especially if
+    you are using tmpfs which stores &#x2F;tmp in ram or swap.
+  score: 0
+  posted_at: '2026-12-01T00:38:59Z'
+- id: '50710083'
+  parent_id: '50707394'
+  author: kevin_thibedeau
+  text: This is why I prefer FIXMEs limited to things that need immediate improvement.
+    I try to resolve them in new code before the first commit and I periodically sweep
+    for them in places where they remain in the repo.
+  score: 0
+  posted_at: '2026-12-01T02:39:28Z'
+- id: '50710589'
+  parent_id: '50699391'
+  author: imrehg
+  text: |-
+    Oh, this was excellent! And such a &quot;duh! everything falls into place&quot; with the components that in the end contributed to it.<p>And how many impactful TODO&#x27;s must have be in the kernel? I&#x27;ve run a naive `rg &quot;TODO:&quot; --stats -c` on the current mainline (7.4-rc5), and looks like there&#x27;s opportunity!<p><pre><code>    4501 matched lines
+        2548 files contained matches
+        97283 files searched
+    </code></pre>
+    (a bit more than 2.6% of files have at least one todo entry). Cutting it down, naively to only code withL `rg &quot;TODO:&quot; --stats -c -g &quot;*.c&quot;`<p><pre><code>    3731 matched lines
+        2093 files contained matches
+        37790 files searched
+    </code></pre>
+    More than double, 5.5% of `.c` files have some todo...
+  score: 0
+  posted_at: '2026-12-01T03:55:30Z'
+- id: '50710871'
+  parent_id: '50709095'
+  author: loeg
+  text: I&#x27;m not sure that changes anything about the analysis. (1) It&#x27;s
+    not like pages in tmpfs are dirty to be flushed anywhere. (2) Web browsers typically
+    download to temporary files in ~&#x2F;Downloads before renaming in place anyway,
+    to avoid that exact cross-filesystem mv problem.
+  score: 0
+  posted_at: '2026-12-01T04:43:38Z'
+- id: '50711196'
+  parent_id: '50699391'
+  author: yamapikarya
+  text: any book resources where i can learn more about networking like tcp?
+  score: 0
+  posted_at: '2026-12-01T05:45:02Z'
+- id: '50711436'
+  parent_id: '50704840'
+  author: perching_aix
+  text: |-
+    &gt; those who
+    understand the code know what could be improved in future<p>my god, they never learn, do they?<p>it&#x27;s ego and no true scotsman all the way down<p>if they can&#x27;t do it for memory management, they do it somewhere else
+  score: 0
+  posted_at: '2026-12-01T06:29:15Z'
+- id: '50711588'
+  parent_id: '50699391'
+  author: dapperdrake
+  text: 'TL;DR: TCP delayed acknowledgments should never have been in the IETF RFC
+    in the first place (as per John Nagle himself) and Linux is known for stalling
+    this issue.  TCP_QUICKACK is trash.  MacOS and FreeBSD (and IIRC even Windows)
+    already have options to kill it globally.  The few cases where this makes sense,
+    seem to be covered by client-side a.k.a. sender-side TCP_NODELAY.<p>Linux still
+    has no decent option for killing off TCP delayed acknowledgments.  Socket option
+    TCP_QUICKACK on the server needs to be set for every <i>interaction</i> with the
+    socket, like read(2) and write(2).  Try forcing that through all the library layers.  Sigh.<p>Linux
+    kernel mailing list complained that there was insufficient measurements backing
+    up a proposed build time kernel config for eliminating delayed ACK.  Anecdotally,
+    MacOS and FreeBSD respond better on crappy Motel WiFi when their global sysctl
+    values set ack delay to zero.<p>Still cannot shake the feeling that the statistics
+    for TCP congestion control failed to correct for the statistical effects of delayed
+    acknowledgements and that structurally every other acknowledgement is often dropped.
+    EDIT: Dropped in the server-side a.k.a. receiver-side kernel TCP stack due to
+    delay settings.  Nukes bandwith-delay-product.<p>John Nagle posted important information
+    on how it got into the IETF RFC erroneously here: <a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=9048947">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=9048947</a><p>CETERAM
+    CENSEO TCP DELAYED ACK DELENDAM ESSE.'
+  score: 0
+  posted_at: '2026-12-01T06:53:40Z'
+- id: '50711768'
+  parent_id: '50710589'
+  author: Twirrim
+  text: Amusingly this specific TODO was removed because TODOs are ending up the target
+    for LLMs.<p><a href="https:&#x2F;&#x2F;github.com&#x2F;torvalds&#x2F;linux&#x2F;commit&#x2F;0041eef981cc55bb1f316a9bbda993adf9079402"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;torvalds&#x2F;linux&#x2F;commit&#x2F;0041eef981cc55bb1f3...</a>
+  score: 0
+  posted_at: '2026-12-01T07:18:14Z'
+- id: '50712116'
+  parent_id: '50711588'
+  author: cowlevel
+  text: OP&#x27;s issue has nothing to do with delayed acknowledgement
+  score: 0
+  posted_at: '2026-12-01T08:14:09Z'
+- id: '50712128'
+  parent_id: '50704165'
+  author: cowlevel
+  text: Most distros use systemd by default, and systemd almost always uses a cgroup
+    - even when you don&#x27;t want one, good luck finding the option to disable it.
+  score: 0
+  posted_at: '2026-12-01T08:16:45Z'
+- id: '50714571'
+  parent_id: '50711196'
+  author: mfro
+  text: Official CCNA  cert guide is comprehensive. You can ignore the bits about
+    Cisco iOS but following along (in Packet Tracer or GNS3) can be very instructive.
+    <a href="https:&#x2F;&#x2F;archive.org&#x2F;details&#x2F;1.-ccna-200-301-official-cert-guide-volume-1_202506"
+    rel="nofollow">https:&#x2F;&#x2F;archive.org&#x2F;details&#x2F;1.-ccna-200-301-official-cert-gu...</a>
+  score: 0
+  posted_at: '2026-12-01T13:13:53Z'
 article:
   url: https://www.cdn77.com/blog/debugging-nginx-linux-contribution
   title: Uncovering Hidden TCP Throttling in the Linux Kernel | CDN77.com
@@ -277,4 +464,4 @@ article:
     [Get in touch](mailto:daniel.sedlak@cdn77.com)
   error:
   fetched_at: '2026-11-30T22:04:38Z'
-archived_at: '2026-11-30T22:04:50Z'
+archived_at: '2026-12-01T14:50:16Z'
