@@ -1,0 +1,121 @@
+---
+post:
+  id: lo-ilslmt
+  source: lobsters
+  title: Hare 0.26.3 released
+  url: https://harelang.org/blog/2026-12-01-hare-0.26.3-released/
+  hn_url: https://lobste.rs/s/ilslmt
+  score: 23
+  author: seb
+  posted_at: '2026-12-02T03:05:05Z'
+  fetched_at: '2026-12-02T12:57:46Z'
+  article_url: https://harelang.org/blog/2026-12-01-hare-0.26.3-released/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-02T12:57:49Z'
+  raw_comment_count: 0
+  tags:
+  - programming
+  - release
+comments: []
+article:
+  url: https://harelang.org/blog/2026-12-01-hare-0.26.3-released/
+  title: Hare 0.26.3 released
+  fetch_status: success
+  content: "## Hare 0.26.3 released \n\nI am pleased to announce the release of Hare
+    0.26.3 today. \U0001F389 This release includes numerous bug fixes and a handful
+    of new features for the language and standard library. Let’s go over the highlights
+    together.\n\n**Hare 0.26.3**\n\n_Note: we force-pushed a new version of the standard
+    library tag after discovering a serious last-minute bug._\n\n_Update: we had to
+    do this twice. We are suitably embarassed._\n\nThis release does _not_ include
+    a companion hare-update release.\n\n_Hare 0.26.3 is compatible with version 1.3
+    of [qbe](https://c9x.me/compile/)._\n\n_New here? Hare is a systems programming
+    language designed to be simple and robust, using a static type system, manual
+    memory management, and a minimal runtime. You can learn about it [here](/)._\n\n##
+    Regarding the next release\n\nThe next Hare release will include the “mutability
+    overhaul”, which is expected to break virtually all Hare code. We will ship hare-update
+    rules to make it easier to migrate affected code, but be aware that some manual
+    intervention will still likely be required.\n\n## Release highlights\n\n- if..let
+    expressions\n- More flexible Hare module configuration (hare.ini)\n- Improvements
+    to match-like semantics\n- @defined expressions\n- X.509 support\n- statvfs and
+    fstatvfs support\n- Multicast support for net::\n\n### More flexible Hare module
+    configuration (hare.ini)\n\nHare’s simple tag-based system of organizing Hare
+    modules has served us well for a long time, but it’s not flexible enough to comfortably
+    handle a lot of different situations. To refresh your memory, Hare modules often
+    look something like this:\n\n    mymodule/\n      +linux/\n        linux_impl.ha\n
+    \     +freebsd/\n        freebsd_impl.ha\n      utils+x86_64.ha\n      utils+aarch64.ha\n
+    \     portable.ha\n\nModules can still be organized like this by default, these
+    are now “automatic” modules. However, if you want to fine-tune the module assembly
+    process, you can now add a `hare.ini` file to your module root. Using this, you
+    can:\n\n- Manually enumerate the source files for each build configuration\n-
+    Define symbols based on the build configuration\n- Link to pkg-config dependencies
+    or other libraries\n\nThis should make it a lot easier to configure and re-use
+    code targetting many different platform configurations. Here’s a (trimmed down)
+    example of the rt:: module from the standard library:\n\n    sources = abort.ha
+    entry.ha initfini.ha u64tos.ha ensure.ha env.ha globals.ha\n    sources = memfunc_ptr.ha
+    memcpy.ha memmove.ha memset.ha strcmp.ha\n    sources = hare.sc\n    \n    [+libc]\n
+    \   def WITH_LIBC = true\n    sources = libc/exit.ha libc/start.ha libc/malloc.ha\n
+    \   \n    [+libc -test]\n    sources = libc/main.ha\n    \n    [+test]\n    def
+    WITH_TEST = true\n    sources = test/main.ha\n    \n    # Included if no rules
+    have been matched prior to this point:\n    [^]\n    sources = main.ha\n    \n
+    \   [-libc]\n    sources = malloc.ha heap.ha exit.ha\n    \n    [+linux]\n    sources
+    = abort_posix.ha\n    [+linux -libc]\n    sources = start_sysv.ha alloc_mmap.ha\n
+    \   [+linux +x86_64]\n    sources = linux/x86_64/restore.s\n    [+linux +x86_64
+    -libc]\n    sources = linux/x86_64/start.s\n    \n    [+freebsd]\n    sources
+    = abort_posix.ha freebsd/brand.s\n    [+freebsd -libc]\n    sources = start_sysv.ha
+    alloc_mmap.ha\n    [+freebsd +x86_64 -libc]\n    sources = freebsd/x86_64/start.s\n
+    \   \n    # ...continued...\n\nAnother example comes from hare-sdl3, which is
+    simple:\n\n    sources = *.ha\n    dependencies = sdl3\n\nWith this simple change,
+    `hare build` will now automatically consult pkg-config for the necessary flags
+    to link with SDL3, so one needn’t manually link to dependencies which are managed
+    by an integration module.\n\nOne can also handle weirder dependency configurations,
+    like SDL2’s special snowflake pkg-config replacement:\n\n    sources = *.ha\n
+    \   libs = $(sdl2-config --libs)\n\nFor details on using hare.ini yourself, consult
+    the new hare.ini(5) man page after updating Hare.\n\n### if..let expressions\n\nConsider
+    the following match expressions:\n\n    match (x) {\n    case let x: int =>\n
+    \       // ...\n    case => void;\n    };\n    \n    match (x) {\n    case let
+    x: int =>\n        // ...\n    case =>\n        // ...\n    };\n\nIn these simple
+    cases, where there’s only one meaningful branch, or one branch plus a catch-all,
+    we have introduced the more concise “if..let” syntax. Both of these can be simplified
+    thusly:\n\n    if (let x: int = x) {\n        // ...\n    };\n    \n    if (let
+    x: int = x) {\n        // ...\n    } else {\n        // ...\n    };\n\n### Improvements
+    to match-like semantics\n\nWe took advantage of the compiler refactoring necessary
+    to support if..let to make more general improvements to “match-like” semantics
+    throughout Hare – `is`and `as` expressions are now routed through the same codegen
+    as match and if..let. The upside of this is that you can now, for example, use
+    `as` on pointers:\n\n    let x: (int | uint) = 10i;\n    let y = &x as *int;\n\n###
+    @defined expressions\n\nA simple improvement, as part of our research into expanding
+    the compile-time features of Hare: `@defined(ident)` can be used to test if a
+    given symbol is defined in the scope in which it appears.\n\n### X.509 support\n\nThe
+    Hare standard library now includes the `crypto::x509` module – a big step forward
+    in efforts towards Hare-native TLS support. This module provides certificate parsing
+    and validation, and imports the system certificate store. It’s not entirely complete,
+    currently lacking support for creating new certificates, and dealing with certificate
+    revocation. Nonetheless it is a remarkable achievement from our resident crypto
+    expert, Armin :)\n\n### statvfs and fstatvfs support\n\nThe os:: module now supports
+    statvfs and fstatvfs functions, which can be used to query filesystem statistics
+    (e.g. number of inodes, mount path, etc).\n\n### Multicast support for net::\n\nThe
+    net:: module now offers support for joining and leaving multicast groups for IPv4
+    and IPv6.\n\n## Breaking changes\n\nHare users may be impacted by the following
+    breaking changes:\n\n**Splitting up rt::**\n\nThe low-level portions of the standard
+    library have been split into three separate modules:\n\n- **rt::** : Hare runtime\n-
+    **sys::** : syscalls and system declarations\n- **arch::** : architecture-specific
+    support\n\nIf your Hare code directly makes syscalls or otherwise digs into rt::
+    to get its work done, you may have to move your symbol references to the appropriate
+    namespace.\n\n**types::c:: removals**\n\nThe types::c:: module has removed `(u)int_least_t`
+    and `(u)int_fast_t`.\n\n**debug::backtrace**\n\nThis function now accepts an I/O
+    handle to write backtraces to, rather than unconditionally writing them to os::stderr.
+    It now returns errors as well.\n\n**shlex**\n\nshlex::quotestr can now return
+    nomem.\n\n**strconv**\n\nString to integer conversion functions no longer accept
+    a leading “+” symbol in the input.\n\n**hare::parse::doc**\n\nhare::parse::doc
+    now requires the user to provision their own bufio::scanner for the input, rather
+    than handling this itself.\n\n**fs::iter**\n\nfs::iter has been reworked to remove
+    the `ftype` field, which is not consistently available on all filesystems or operating
+    systems.`fs::dirent_type` is now available to retrieve the same information, falling
+    back on stat if necessary.\n\n**crypto::blake2**\n\ncrypto::blake2b has been renamed
+    to crypto::blake (and blake2s support has been implemented in the same module).\n\n**bufio::newscanner\\_buf**\n\n`bufio::newscanner_static`
+    has been renamed to `bufio::newscanner_buf`.\n\n**math::fenv**\n\nThe math::fenv
+    family of functions has been removed, as there is no way to concretely implement
+    them without invoking undefined behavior."
+  error:
+  fetched_at: '2026-12-02T12:57:49Z'
+archived_at: '2026-12-02T12:57:50Z'

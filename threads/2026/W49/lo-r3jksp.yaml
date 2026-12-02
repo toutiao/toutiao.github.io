@@ -1,0 +1,153 @@
+---
+post:
+  id: lo-r3jksp
+  source: lobsters
+  title: age and post-quantum cryptography
+  url: https://age-encryption.org/pq-warning
+  hn_url: https://lobste.rs/s/r3jksp
+  score: 62
+  author: asymmetric
+  posted_at: '2026-12-01T14:56:05Z'
+  fetched_at: '2026-12-02T12:57:46Z'
+  article_url: https://age-encryption.org/pq-warning
+  article_fetch_status: success
+  article_fetched_at: '2026-12-02T12:57:50Z'
+  raw_comment_count: 7
+  tags:
+  - cryptography
+  - security
+comments:
+- id: lo-ychdon
+  parent_id: '0'
+  author: mort
+  text: |-
+    A bit weird of an announcement like this to not mention the new default algorithm, no?
+    I was curious whether it's an old-school pure post-quantum algorithm like ML-KEM or if it's one of the new fancy post-quantum algorithms, and if it's a combination of a post-quantum algorithm and elliptic curves or if it's a pure post-quantum algorithm.
+    It feels like the whole space is so up in the air at the moment that it feels more reasonable than ever to combine something like ML-KEM with something like X25519. Especially since Anthropic has for some reason decided to dedicate their investor money to finding flaws in the lattice math behind ML-KEM.
+    That said, I think what Age aims to be is great. I have used it in the past to great success. I've tried to encrypt files before, and been horrified to find that my options are, 1) some horrible OpenSSL command which asks me to make 100 decisions on cryptography which I'm unqualified for, 2) use the horribly insecure basic encryption zip files provide, or 3) use use some weird poorly supported Zip file encryption extension which is actually secure but means you can't interact with the zip file using normal tools.
+    Age solves that, and I'm thankful for it.
+  score: 13
+  posted_at: '2026-12-01T19:58:13Z'
+- id: lo-1u9z3h
+  parent_id: '0'
+  author: asymmetric
+  text: |-
+    From what I gather from this commit, it’s
+
+    hybrid ML-KEM-768 + X25519 key pairs
+  score: 7
+  posted_at: '2026-12-01T20:40:24Z'
+- id: lo-e2rmed
+  parent_id: '0'
+  author: jtdowney
+  text: The post references ML-KEM in multiple places, and that is a hybrid scheme.
+  score: 1
+  posted_at: '2026-12-02T03:31:37Z'
+- id: lo-btzoqo
+  parent_id: '0'
+  author: riking
+  text: No, that's a pure modular lattice algorithm.
+  score: 1
+  posted_at: '2026-12-02T05:09:53Z'
+- id: lo-gdg7ui
+  parent_id: '0'
+  author: fanf
+  text: |-
+    No, ML-KEM is just a post-quantum scheme. Hybrid schemes don’t have catchy names and are specific to the surrounding protocol. For instance, RFC 10042 hybrid PQ/T for SSH says:
+
+    In [RFC9954], the classical and post-quantum exchanged secrets are concatenated and used in the key schedule, whereas in this document they are concatenated and hashed before being used in SSH's key derivation methodology.
+
+    (See also RFC 10024 hybrid PQ/T for TLS.)
+  score: 1
+  posted_at: '2026-12-02T05:12:27Z'
+- id: lo-yqph9z
+  parent_id: '0'
+  author: jtdowney
+  text: |-
+    Those are separate things that I poorly communicated:
+
+    The commenter up from me asked if it was using ml-kem and was surprised it wasn't mentioned, but it was.
+    They expressed concern about pure ml-kem being used but it's not pure ml-kem it's a hybrid with x25519.
+  score: 2
+  posted_at: '2026-12-02T10:44:17Z'
+- id: lo-u2hnhz
+  parent_id: '0'
+  author: jtdowney
+  text: |-
+    Those are separate things that I poorly communicated:
+
+    The commenter up from me asked if it was using ml-kem and was surprised it wasn't mentioned, but it was.
+    They expressed concern about pure ml-kem being used but it's not pure ml-kem it's a hybrid with x25519.
+  score: 2
+  posted_at: '2026-12-02T10:49:01Z'
+article:
+  url: https://age-encryption.org/pq-warning
+  title: age and post-quantum cryptography
+  fetch_status: success
+  content: "# age and post-quantum cryptography\n\nage’s job is to keep your files
+    confidential for a long time in the future. Due to [recent updates to quantum
+    cryptanalysis timelines](https://words.filippo.io/crqc-timeline/), we don’t believe
+    age’s original X25519-based keys are up to that job anymore, and you need to take
+    action.\n\n**Your files encrypted with legacy keys could become retroactively
+    decryptable in the future, sooner than most of us anticipated.** You need to generate
+    new post-quantum keys, and you need to re-encrypt files that were encrypted with
+    legacy non-PQ keys.\n\nIf a file encrypted with legacy non-PQ keys is public or
+    anyway recorded by an attacker, you should assume its contents could become compromised
+    in the future regardless of whether it is re-encrypted now.\n\nage v1.3.0 and
+    rage 0.13.0 introduce support for new post-quantum key types. The age v1.4.0 and
+    rage 0.13.0 commands warn about any use of legacy non-PQ keys, and change the
+    `age-keygen` and `rage-keygen` default to post-quantum keys. Future versions of
+    age and rage will block encrypting with legacy non-PQ keys.\n\n    $ age --version\n
+    \   v1.4.0\n    $ age-keygen -o pq.txt\n    Public key: age1pq18e[... 1950 more
+    characters ...]\n    $ age -d -i old.txt file.age | age -e -i pq.txt -o new.age\n
+    \   age: warning: the encrypted file could be decrypted by a future quantum computer,
+    see https://age-encryption.org/pq-warning\n\nYou can opt-in to the block by setting
+    `AGE_PQC_REQUIRED` to`ALLOW_ONLY_DECRYPT` (the future default) or `YES` (which
+    will also block decryption). You will be able to opt-out from the block by setting
+    it to`ALLOW_INSECURE` (the current default).\n\nYou can separately opt-out of
+    the warnings by setting `AGE_PQC_WARNINGS` to`SILENCE_I_KNOW_ITS_NOT_SAFE`. You
+    can also set it to `VERBOSE` to get more details about which keys are not post-quantum
+    and need replacing.\n\n### What about password encryption?\n\nPassword-encrypted
+    files (`age -p`) are already post-quantum and require no action. (Concerns about
+    symmetric key sizes and quantum computers [are misguided](https://words.filippo.io/128-bits/).)\n\n###
+    How can I tell if a key is secure?\n\nThe following prefixes indicate a secure,
+    post-quantum key:\n\n- `age1pq1…`\n- `AGE-SECRET-KEY-PQ-1…`\n- `age1tagpq1…`\n\nYou
+    can usually tell if a _public_ key is post-quantum because it is very long. (Private
+    keys are the same length as legacy non-PQ keys.)\n\nMost other keys are not post-quantum,
+    including:\n\n- `age1…` with no second 1\n- `AGE-SECRET-KEY-1…`\n- `ssh-ed25519
+    AAAA…`\n- `ssh-rsa AAAA…`\n- `age1tag1…`\n- `age1yubikey1…`\n- `age1se1…`\n- `age1tpm1…`\n\nYou
+    can test a key by using it with age v1.4.0 or rage 0.13.0 and`AGE_PQC_REQUIRED=YES`.\n\n###
+    How can I tell if a file is secure?\n\nUse `age-inspect` with age v1.4.0.\n\n
+    \   $ age-inspect secrets.age\n    secrets.age is an age file, version \"age-encryption.org/v1\".\n
+    \   \n    This file is encrypted to the following recipient types:\n      - \"mlkem768x25519\"\n
+    \   \n    This file uses post-quantum encryption.\n    \n    [...]\n\n    $ age-inspect
+    legacy.age\n    legacy.age is an age file, version \"age-encryption.org/v1\".\n
+    \   \n    This file is encrypted to the following recipient types:\n      - \"X25519\"\n
+    \   \n    This file does NOT use post-quantum encryption.\n    \n    [...]\n\n###
+    What about the YubiKey plugin?\n\nage-plugin-yubikey 0.6.0 can generate new hybrid
+    post-quantum keys on all supported YubiKeys.\n\nThe post-quantum component of
+    these keys is stored PIN-protected on the YubiKey, and the public keys and files
+    are secure against quantum computers. However, an attacker with a quantum computer
+    can bypass touch enforcement and extract the key with access to the YubiKey and
+    the PIN. This is the best that can be done until hardware support for ML-KEM is
+    rolled out.\n\n### What about other plugins?\n\nage v1.4.0 and rage 0.13.0 warn
+    about encrypting files using plugins that don’t actively assert post-quantum security.\n\nPlease
+    refer to the documentation of each plugin for guidance.\n\nPlugin authors are
+    encouraged to implement either `age1tagpq1…` or `age1pq1…`public keys, which also
+    avoid the need for the plugin at encryption time, or to assert the `postquantum`
+    [label](https://c2sp.org/age-plugin#phase-2-plugin-bi-directional). Note that
+    a new `mlkem768p256tagv2` stanza type was [recently introduced](https://github.com/C2SP/C2SP/pull/402).\n\n###
+    What about SSH keys?\n\nEncrypting to SSH keys was always a hack, because SSH
+    keys are authentication keys, not encryption keys. With RSA and ECC, there was
+    a way to use an authentication key pair to encrypt. With post-quantum algorithms,
+    there is not.\n\nEncrypting to SSH keys is over.\n\n### What about library use?\n\nThe
+    `filippo.io/age` Go module and `age` Rust crate also support post-quantum keys
+    from age v1.3.0 and rage 0.13.0. They do _not_ print warnings to stderr.\n\nFrom
+    age v1.4.0 and rage 0.13.0, generating and encrypting to legacy non-PQ keys is
+    deprecated. Note that Go and Rust deprecations _do not_ remove support or change
+    runtime behavior; they are only surfaced by IDEs and linters. The Rust crate also
+    provide `legacy` and `legacy-decrypt` build-time feature flags, currently enabled
+    by default."
+  error:
+  fetched_at: '2026-12-02T12:57:50Z'
+archived_at: '2026-12-02T12:57:50Z'
