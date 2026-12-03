@@ -1,0 +1,149 @@
+---
+post:
+  id: lo-bi3qf0
+  source: lobsters
+  title: 'Amber Eye: a Slay the Spire engine approaching top-level play'
+  url: https://8e9f.github.io/amber_eye/
+  hn_url: https://lobste.rs/s/bi3qf0
+  score: 17
+  author: aw1621107
+  posted_at: '2026-12-02T18:31:50Z'
+  fetched_at: '2026-12-03T17:04:54Z'
+  article_url: https://8e9f.github.io/amber_eye/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-03T17:05:02Z'
+  raw_comment_count: 3
+  tags:
+  - ai
+  - games
+comments:
+- id: lo-aplf95
+  parent_id: '0'
+  author: jzb
+  text: |-
+    Oh, good. I was afraid that with LLMs trying to do all of our writing, art, and coding, that I'd still have to play computer games manually. It's nice to see that I can ask my computer to do that for me, too, so that I'm completely freed from leisure activities.
+    (My tongue is firmly in my cheek as I write this. I'm sure this is really cool and interesting.)
+  score: 23
+  posted_at: '2026-12-02T18:55:53Z'
+- id: lo-3hqox5
+  parent_id: '0'
+  author: Cloudef
+  text: |-
+    I think machine learning to play games can result in interesting discoveries, and even help developing balance if thats a goal.
+    I'd love to see what OPs approach could do with Chrono Ark, which i think is much more complicated than StS, especially when it comes to boss fights.
+  score: 8
+  posted_at: '2026-12-02T20:50:35Z'
+- id: lo-cmwdp8
+  parent_id: '0'
+  author: mdaniel
+  text: I am always interested in these kinds of write-ups because in my mental model
+    the advances made for any TCG bot can make having a more interesting M:TG bot
+    tractable. What I don't have a grip upon is whether these "be the best you can
+    be" setups are able to have customizable play strengths (I've never tried to play
+    against Leela Chess Zero in order to know how it behaves)
+  score: 1
+  posted_at: '2026-12-03T16:49:10Z'
+article:
+  url: https://8e9f.github.io/amber_eye/
+  title: 'Amber Eye: a Slay the Spire engine approaching top-level play | 8e9f'
+  fetch_status: success
+  content: "# [8e9f](https://8e9f.github.io/)\n\n# Amber Eye: a Slay the Spire engine
+    approaching top-level play\n\n**Amber Eye** is an engine which plays Slay the
+    Spire Ironclad A20H runs. In a sample of 100 games, Amber Eye won 90, including
+    a streak of 19. The engine was trained using [AlphaZero](https://deepmind.google/blog/alphazero-shedding-new-light-on-chess-shogi-and-go/)-style
+    techniques: a neural network starts with almost no prior knowledge of game mechanics
+    and learns to win through playing games and observing their outcomes. Amber Eye
+    was trained from scratch on my desktop computer for about one month, playing about
+    13.8 million games over that time. Its playstyle is not quite like any other player
+    I have watched, and I believe that the ideas exhibited by its gameplay are worth
+    further study.\n\n- [Motivation](#motivation)\n- [Results](#results)\n  - [Evaluation](#evaluation)\n
+    \ - [Tier lists](#tier-lists)\n- [Intermission](#intermission)\n- [AlphaZero](#alphazero)\n-
+    [Throughput](#throughput)\n- [Simulator](#simulator)\n- [Search](#search)\n  -
+    [Randomness](#randomness)\n  - [Transpositions](#transpositions)\n- [Model architecture](#model-architecture)\n
+    \ - [Micro and macro](#micro-and-macro)\n  - [Transformers](#transformers)\n  -
+    [Feature encoding](#feature-encoding)\n  - [Actions](#actions)\n  - [Heads](#heads)\n-
+    [Training](#training)\n  - [Labels](#labels)\n  - [Reward shaping](#reward-shaping)\n
+    \ - [Value memorization](#value-memorization)\n  - [Exploration](#exploration)\n-
+    [Diminishing returns](#diminishing-returns)\n- [Engineering](#engineering)\n  -
+    [Compact game representation](#compact-game-representation)\n  - [Efficient search](#efficient-search)\n-
+    [Next steps](#next-steps)\n\n## Motivation\n\nWhy build an engine for Slay the
+    Spire?\n\n- It would be very cool for an engine to discover new macro ideas (or
+    at least rediscover ideas used by humans), improving our understanding of the
+    game.\n- I actually don’t know much about deep learning, and this project presented
+    a good opportunity to learn. Additionally, there are various interesting engineering
+    challenges associated with implementing systems to train and run the model, as
+    described below.\n- I hope to rekindle some community interest and excitement
+    around Spire 1, which I feel still has more to discover.\n\n## Results\n\n###
+    Evaluation\n\nI [have uploaded](https://youtube.com/playlist?list=PLBt3ZH12eKzw)
+    the full set of 100 sample games for viewing. Below are a few of the games I found
+    interesting.\n\n- [Run 80](https://youtu.be/TmoDgD4Ghf4) relies heavily on Unceasing
+    Top strategies to get by with a deck with weak output.\n- [Run 12](https://youtu.be/vMD71lvmqfk)
+    is in a strong position throughout but plays an interesting loop with 3 Reckless
+    Charges.\n- [Run 96](https://youtu.be/pEH4aXzSzhA) bricks both boss relics and
+    gets bailed out by the Act 3 shop. It also shows the effects of playing Spire
+    for 60 hours straight in the Masked Bandits fight.\n- [Run 100](https://youtu.be/G2rmTCEqSZg)
+    does a poor job preserving its resources, exacerbating a weak position.\n- [Run
+    90](https://youtu.be/V1uVBcM0eJY) plays early game with Wild Strike+ and Fire
+    Breathing as its damage.\n\nThe 100-game sample was played with the engine controlling
+    a real game instance, using a modified version of [CommunicationMod](https://github.com/ForgottenArbiter/CommunicationMod).
+    The engine was given a search budget of 262k positions per move (about 30-60 minutes
+    per game).\n\nThe engine does not have knowledge of the seed or RNG state\\*.
+    I have ensured this to the best of my ability by only sharing visible or previously
+    revealed state from the game with the engine. Formally, the model aims to learn
+    to play “ideal Spire”, an abstract version of the game where random outcomes are
+    drawn truly at random, instead of from a seeded RNG. This is the version that
+    players generally agree is more interesting (optimally solving “real Spire” would
+    involve reverse engineering the seed). Both the training and evaluation settings
+    use the RNGFix mod; otherwise, the model would be able to learn certain aspects
+    of [correlated RNG](https://forgottenarbiter.github.io/Correlated-Randomness/).\n\nMy
+    first reaction when seeing the engine’s gameplay was that it constantly made mistakes.
+    My second reaction was that it wins a lot despite this, so something interesting
+    is happening. I am a “mediocre” player myself (~30-40% Ironclad A20H winrate)
+    so I am not particularly qualified to analyze its macro, but I will do my best
+    here to describe its overall approach to the game.\n\nThe engine appears to aim
+    for hard forcing looping decks in the endgame (exhaust down and play many Pommel,
+    Shrug, Rage, Dropkick etc.), although it does sometimes incorporate alternate
+    win conditions (Snecko, strength scaling, Barricade). It is perfectly happy to
+    play greedily to enable looping strategies, e.g. by picking Dark Embrace on floor
+    1 or buying The Abacus in the Act 1 early shop. Notably, it is comfortable using
+    Havoc or Sever Soul as core components of its exhaust engine and is flexible about
+    how it gets its loop payoff, opening more paths to building this type of deck.\n\nThe
+    engine’s micro ability is usually rather terrible. It bleeds HP and wastes damage
+    or potions for no reason, often multiple times per run. For example, in [run 51](https://youtu.be/5loL9tEnOOg&t=2301)
+    of the sample, it manages to throw a very strong position entering the Heart fight,
+    with the help of a bad draw order. (I replayed the fight and won easily.) Occasionally,
+    however, the model is able to pull off some flashy lines.\n\nOverall, the general
+    ideas are quite similar to the approaches used by good players, but the details
+    look very off in a way that I’m not able to understand. Watching the engine’s
+    gameplay, I was very surprised that it was capable of reaching such a high winrate.\n\n###
+    Tier lists\n\nThe engine gives estimated winning probabilities for each position,
+    which we can use to generate Objectively Correct™ rankings for all items in the
+    game. We can directly measure the engine-estimated impact of each choice on winrate
+    from a sample of logged games.\n\nFor the charts below, we define the _value_
+    of a choice as the difference in win probability in percentage points between
+    that choice and the next best option (or skipping), or 0 if it is not the best
+    choice. The charts are sorted by average value. The values were measured on ~43
+    000 self-play games played at the end of the training run. Due to being played
+    with a lower search budget, they have a slightly lower winrate (~85%) than the
+    runs in the sample. The lines on the chart surrounding the dots represent the
+    95% confidence interval.\n\nThe engine really likes option 3, as long as it is
+    not rare colorless or max HP. The downsides are generally rated as lose max HP
+    \\> take damage \\> lose gold \\> curse. If option 3 is not good, option 2 is
+    usually pickable.\n\nBoss swap is rated very poorly by the engine, never being
+    picked and costing about 7-8 percentage points of winrate. Most swaps were rated
+    as negative; only Pandora’s Box, Astrolabe, Runic Pyramid, and Fusion Hammer were
+    clearly positive.\n\nOn the two-option blessing (Lament vs +10% max HP), the engine
+    picks Lament almost every time, but only slightly favours it in terms of value.
+    On average, the two-option blessing is rated about 2 percentage points worse for
+    winrate than the full blessing.\n\nAll the premium exhaust cards are highly rated,
+    as expected given the engine’s playstyle. Offering is in a tier of its own. A
+    significant portion of the card pool is rated as garbage and never picked.\n\nThe
+    floor 1 card ratings don’t appear too out of the ordinary. The biggest surprises
+    for me are Sever Soul and Reckless Charge as high as they are, Hemokinesis relatively
+    far down the list, and Fire Breathing being picked a significant fraction of the
+    time.\n\nIn the sample runs, the engine appears to be significantly more willing
+    to pick the garbage attack commons early than indicated on this chart. In floors
+    1-6, Cleave was picked 4 times, Wild "
+  error:
+  fetched_at: '2026-12-03T17:05:02Z'
+archived_at: '2026-12-03T17:05:02Z'

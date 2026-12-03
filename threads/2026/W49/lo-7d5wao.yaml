@@ -1,0 +1,208 @@
+---
+post:
+  id: lo-7d5wao
+  source: lobsters
+  title: NixOS specialisations
+  url: https://nobe4.fr/posts/nixos-specialisations/
+  hn_url: https://lobste.rs/s/7d5wao
+  score: 26
+  author: nobe4
+  posted_at: '2026-12-02T22:38:34Z'
+  fetched_at: '2026-12-03T17:04:54Z'
+  article_url: https://nobe4.fr/posts/nixos-specialisations/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-03T17:04:57Z'
+  raw_comment_count: 11
+  tags:
+  - nix
+comments:
+- id: lo-tmlvhl
+  parent_id: '0'
+  author: jaculabilis
+  text: |-
+    Ah, so that's what you would use specializations for. Most of my configuration is stuff that I don't need to not be in my system when I'm not using it, but changing the whole networking setup makes sense as a use case.
+    Makes me want to set up a systemd service that switches into a Lenten mode automatically.
+  score: 1
+  posted_at: '2026-12-03T03:22:43Z'
+- id: lo-paofts
+  parent_id: '0'
+  author: nobe4
+  text: |-
+    In my real config (omitted for brevity) I also have a couple services that I don't want to always have running.
+    My initial plan was to have a script to turn them all on/off, but this feels slightly nicer.
+  score: 2
+  posted_at: '2026-12-03T06:53:44Z'
+- id: lo-jvrhcg
+  parent_id: '0'
+  author: juuso
+  text: |-
+    My initial plan was to have a script to turn them all on/off
+
+    Here's one approach which does it by extending the NixOS configuration at runtime: https://github.com/tupakkatapa/nixos-runtime-modules
+    I use this in my tmpfs configuration because I need to keep the base image under 4Gb.
+  score: 1
+  posted_at: '2026-12-03T08:25:09Z'
+- id: lo-l9olbv
+  parent_id: '0'
+  author: k749gtnc9l3w
+  text: There are also some kernel module choices that have no clear least bad answer,
+    and need to be made relatively early in the boot sequence.
+  score: 2
+  posted_at: '2026-12-03T10:47:25Z'
+- id: lo-uachpw
+  parent_id: '0'
+  author: akavel
+  text: |-
+    My brain kept getting derailed from focus by seeming AI-sms in the text, but it felt like there's some core in there that is interesting and I'd like to understand maybe. Between the article and the NixOS Wiki page it links to, a summary/tl;dr I'd like to have available for myself instead half an hour ago, that I think I'd have found clearer. No offence intended, sorry, I just sincerely personally would prefer such a shorter version, at least that's what I feel, and the seeming AI-sms sincerely confused me and made it hard for me to focus and understand.
+    tl;dr IIUC:
+
+    You can put more than one Nix Expression, each describing a somewhat different variant of your system, together in one configuration.nix file (in specialisation subpath).
+    You can then switch between them with: nixos-rebuild switch --specialisation $NAME. This will (probably) swap systemd services & files on the disk on the spot, but (as usual) won't magically swap your kernel version/build flags without a reboot.
+    This can be used to easily switch between e.g. an "I'm videogaming" profile (most background services disabled for raw performance) and an "I'm coding" profile (tons of crap running in background for coding faster and easier).
+    Also it can e.g. swap VPN configs at the same time as well (say, one for "I'm videogaming" with my close friends scattered around the world, vs. another for "I'm coding" with my employer and coworkers).
+    Sincerely cool! Not sure I have a real use for it personally now, but will keep it in mind, maybe something will show up. Thanks for sharing!
+  score: 4
+  posted_at: '2026-12-03T11:22:08Z'
+- id: lo-0zqabw
+  parent_id: '0'
+  author: k749gtnc9l3w
+  text: They are also switchable through boot menu, if desired. (Like in the driver
+    setup situation I mentioned in another comment)
+  score: 2
+  posted_at: '2026-12-03T11:54:44Z'
+- id: lo-pez6yq
+  parent_id: '0'
+  author: viperML
+  text: |-
+    You are correct! Additionally:
+
+    Activating different spesialisations is done by the same mechanism as activating different generations. In the end you just have a NixOS system closure that is being activated. This allows for rollbacks, etc.
+    You can select a different spesialisation at boot with Grub/systemd-boot (same as selecting a different generation). I used to have a different spesialisation for different Nvidia drivers, so I could just bundle all of them and pick one or the other at boot.
+    It is also useful for trying different DE/WM's. For example, a base system with Gnome enabled, and a spesialisation with gnome disabled and sway enabled. This way, you avoid a bloated base system with conflicting services or applications.
+  score: 2
+  posted_at: '2026-12-03T11:59:44Z'
+- id: lo-yhvpmy
+  parent_id: '0'
+  author: viccuad
+  text: |-
+    This seems quite useful.
+    I have a gaming PC that is dualbooting with Bazzite as a local LLM testbed. Right now, I WoL the Bazzite distro, and do efibootmgr --bootnext nixos to start the local LLM testbed.
+    With NixOS specializations, I could move the gaming side to Nixos, and swap all inside NixOS.
+  score: 1
+  posted_at: '2026-12-03T13:14:37Z'
+- id: lo-ynwzqy
+  parent_id: '0'
+  author: nobe4
+  text: |-
+    No offense taken, all words are mine but I have heard that I write with an AI vibe sometimes.
+    And I appreciate the review, it'll help me write better in the future!
+    A TL;DR is definitely a good idea, I didn't feel that it was needed because each section was relatively short, but I'll keep the idea for future articles.
+  score: 2
+  posted_at: '2026-12-03T14:35:55Z'
+- id: lo-o4k0lh
+  parent_id: '0'
+  author: nobe4
+  text: |-
+    In the end you just have a NixOS system closure that is being activated. This allows for rollbacks, etc.
+
+    Nice! This is good info. I did read that the switch-to-configuration is what nixos-rebuild switch calls under the hood, so that makes sense. But them being the same entity ("system closure") is great to know.
+    I don't claim to be a Nix expert and use those writings mainly as a way to understand more a topic.  (you can see the other posts for such explorations).
+  score: 3
+  posted_at: '2026-12-03T14:38:56Z'
+- id: lo-ykpgze
+  parent_id: '0'
+  author: nobe4
+  text: |-
+    Uh interesting! Do I understand correctly that the benefits of that over specialisations is that you don't rebuild everything/make a duplication.
+    For my main computer I don't particularly care (any games takes GB already, so I have space haha), but for smaller systems that makes sense!
+  score: 2
+  posted_at: '2026-12-03T14:44:54Z'
+article:
+  url: https://nobe4.fr/posts/nixos-specialisations/
+  title: NixOS specialisations | nobe4
+  fetch_status: success
+  content: "&nbsp;|&nbsp; 1076 words &nbsp;|&nbsp;[Tech](/tags/tech/)[Nix](/tags/nix/)\n\nAs
+    I reinstalled one of my machines, I decided I would use it for dev work and media
+    management. Those two _roles_ have slightly different expectations in terms of
+    available tools, services, settings, etc.\n\nWhile looking for a solution that
+    didn’t involve a dual boot, a different user, or a full `nixos-rebuild`, I stumbled
+    upon [specialisations](https://wiki.nixos.org/wiki/Specialisation).\n\nIn this
+    post, I’ll use local VPN configuration to show how specialisations work.\n\n##
+    Goal [¶](#goal)\n\nI want to switch VPN configurations without editing my Nix
+    config and deploying it every time. The machine stays mostly the same. Only a
+    few settings and services change.\n\nMullvad is configured [very simply](https://github.com/nobe4/dotfiles/blob/abf1df03d5e075afc39ba1c08b90ce8c7c28d47b/nixos/packages/network/mullvad/default.nix)
+    with an optional [service](https://github.com/nobe4/dotfiles/blob/abf1df03d5e075afc39ba1c08b90ce8c7c28d47b/nixos/packages/network/mullvad/service.nix)
+    for a more rigorous locking down of the network’s permissions:\n\n    # default.nix\n
+    \   services.mullvad-vpn.enable = true;\n\n    # service.nix\n    imports = [./default.nix];\n
+    \   \n    services.mullvad-vpn.enableEarlyBootBlocking = true;\n\nThe goal would
+    be to reuse the configuration as much as possible, and keep the diff minimal.\n\n##
+    One system, several configurations [¶](#one-system-several-configurations)\n\nA
+    specialisation is a block containing ordinary NixOS configuration. Its[`inheritParentConfig`](https://github.com/NixOS/nixpkgs/blob/8c5f4a7eea85fbc561588082cbc4da65305f3cda/nixos/modules/system/activation/specialisation.nix#L63-L67)
+    option defaults to `true`, so it inherits the **parent configuration**. Only the
+    different values need to be declared.\n\nThe variants are built alongside the
+    parent configuration. They can appear in the boot menu, and they can be activated
+    on the running machine, without rebuilding or rebooting.\n\nWith inheritance enabled,
+    variants inherit the parent configuration, not each other. [Nested specialisations
+    are ignored](https://github.com/NixOS/nixpkgs/blob/8c5f4a7eea85fbc561588082cbc4da65305f3cda/nixos/modules/system/activation/specialisation.nix#L74-L76).\n\nE.g.\n\n
+    \   parent\n    ├── special\n    └── private <- doesn't inherit from 'special'\n\nLet’s
+    see a couple of things you could do with such a setup.\n\n## Updating a file [¶](#updating-a-file)\n\nDefine
+    the file in the parent configuration, then override its contents inside the specialisation:\n\n
+    \   environment.etc.\"run-on-both.conf\".text = \"parent\";\n    \n    specialisation.special.configuration
+    = {\n      environment.etc.\"run-on-both.conf\".text = lib.mkForce \"special\";\n
+    \   };\n\nBoth configurations manage the same `/etc/run-on-both.conf` file. Activating`special`
+    changes its contents to `special`. Returning to the parent configuration changes
+    them back to `parent`.\n\n[`lib.mkForce`](https://nixos.org/manual/nixos/stable/#sec-option-definitions-setting-priorities)
+    gives the specialisation’s value a higher priority than the value in the parent
+    configuration, avoiding a conflict.\n\n## Restarting a service [¶](#restarting-a-service)\n\nIf
+    a service reads a config file, it may need to restart when switching configurations.\n\n[`restartTriggers`](https://github.com/NixOS/nixpkgs/blob/8c5f4a7eea85fbc561588082cbc4da65305f3cda/nixos/lib/systemd-unit-options.nix#L315)
+    links the file to the service. When its store path changes between configurations,
+    [`restartIfChanged`](https://github.com/NixOS/nixpkgs/blob/8c5f4a7eea85fbc561588082cbc4da65305f3cda/nixos/lib/systemd-unit-options.nix#L548)
+    allows NixOS to restart the service during activation. These options do not watch
+    files for live changes.\n\nE.g.\n\n    systemd.services.run-on-both = {\n      wantedBy
+    = [\"multi-user.target\"];\n      restartIfChanged = true;\n      restartTriggers
+    = [\n        config.environment.etc.\"run-on-both.conf\".source\n      ];\n    };\n\n##
+    Running a service in only the parent configuration [¶](#running-a-service-in-only-the-parent-configuration)\n\nBecause
+    the parent configuration is inherited, putting a service outside`specialisation.special.configuration`
+    would not, by itself, make it exclusive to the parent configuration.\n\nFor this,
+    one can use [`config.isSpecialisation`](https://github.com/NixOS/nixpkgs/blob/8c5f4a7eea85fbc561588082cbc4da65305f3cda/nixos/modules/system/activation/specialisation.nix#L34-L39)
+    and enable/disable a service. The services can run independently:\n\n    systemd.services.run-only-on-parent
+    = {\n      enable = !config.isSpecialisation;\n      # ...\n    };\n    \n    specialisation.special.configuration
+    = {\n      systemd.services.run-only-on-special = {\n        # ...\n      };\n
+    \   };\n\n## Identifying the configuration in Nix [¶](#identifying-the-configuration-in-nix)\n\n[`config.isSpecialisation`](https://github.com/NixOS/nixpkgs/blob/8c5f4a7eea85fbc561588082cbc4da65305f3cda/nixos/modules/system/activation/specialisation.nix#L34-L39)
+    tells a module whether the configuration being evaluated is a specialisation,
+    but not which one. To get the name of the configuration being evaluated, one can
+    [declare a custom option](https://nixos.org/manual/nixos/stable/#sec-option-declarations):\n\n
+    \   options.specialisationName = lib.mkOption {\n      type = lib.types.str;\n
+    \     default = \"parent\";\n    };\n    \n    config.specialisation = {\n      special.configuration.specialisationName
+    = \"special\";\n      private.configuration.specialisationName = \"private\";\n
+    \   };\n\nOther modules can read `config.specialisationName`.\n\n## Keeping data
+    [¶](#keeping-data)\n\nTo keep a service’s data across switches, use a persistent
+    state directory. For files that should disappear when the service stops, use a
+    runtime directory.\n\nA service can declare both:\n\n    serviceConfig = {\n      RuntimeDirectory
+    = \"specialisation-test\"; # temporary\n      StateDirectory = \"specialisation-test\";
+    # permanent\n    };\n\nSystemd’s [directory options](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#RuntimeDirectory=)
+    create them before`run-on-both` starts:\n\n- `RuntimeDirectory` creates `/run/specialisation-test`,
+    available as`$RUNTIME_DIRECTORY`. By default, systemd removes it when the service
+    stops.\n- `StateDirectory` creates `/var/lib/specialisation-test`, available as`$STATE_DIRECTORY`.
+    It survives service stops and reboots.\n\n## Switching configurations [¶](#switching-configurations)\n\nTo
+    switch to a specialisation, run its corresponding[`switch-to-configuration`](https://nixos.org/manual/nixos/stable/#sec-switching-systems).
+    Like `nixos-rebuild`, it accepts actions such as`test`, `switch`, and `boot`.\n\n
+    \   $ /nix/var/nix/profiles/system/specialisation/special/bin/switch-to-configuration
+    test\n    stopping the following units: run-on-both.service, run-only-on-parent.service\n
+    \   # ...\n    starting the following units: run-on-both.service\n    the following
+    new units were started: run-only-on-special.service\n\nThe active services and
+    configuration now match `special`:\n\n    $ systemctl list-units 'run-on-both.service'
+    'run-only-on-*.service' --all --no-pager\n    UNIT LOAD ACTIVE SUB\n    run-on-both.service
+    loaded active exited\n    run-only-on-special.service loaded active exited\n    \n
+    \   $ cat /etc/run-on-both.conf\n    special\n    \n    $ cat /run/specialisation-test/events\n
+    \   run-on-both special started\n    run-only-on-special started\n\n## Returning
+    to the parent configuration [¶](#returning-to-the-parent-configuration)\n\nUse
+    the parent configuration’s activation script to switch back:\n\n    $ /nix/var/nix/profiles/system/bin/switch-to-configuration
+    test\n    stopping the following units: run-on-both.service, run-only-on-special.service\n
+    \   # ...\n    starting the following units: run-on-both.service\n    the following
+    new units were started: run-only-on-parent.service\n\nThe services and files return
+    to the parent configuration:\n\n    $ systemctl list-units 'run-on-both.service'
+    'run-only-on-*.service' --all --no-pager\n      "
+  error:
+  fetched_at: '2026-12-03T17:04:57Z'
+archived_at: '2026-12-03T17:04:57Z'

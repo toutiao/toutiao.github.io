@@ -1,0 +1,130 @@
+---
+post:
+  id: lo-azufox
+  source: lobsters
+  title: counting large numbers of events in small floating point registers
+  url: https://dotat.at/@/2026-12-02-approx-count.html
+  hn_url: https://lobste.rs/s/azufox
+  score: 16
+  author: fanf
+  posted_at: '2026-12-02T16:21:15Z'
+  fetched_at: '2026-12-03T17:04:54Z'
+  article_url: https://dotat.at/@/2026-12-02-approx-count.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-03T17:05:02Z'
+  raw_comment_count: 5
+  tags:
+  - compsci
+comments:
+- id: lo-zhvvqu
+  parent_id: '0'
+  author: cblake
+  text: |-
+    The mantissa will typically be the rest of an 8 or 16 bit integer (though languages such as Zig and C23 allow more adventurous integer sizes).
+
+    Since you mention histograms as the context, that would almost surely be an array of these counters.  So, it's not hard to have a packed array of b-bit numbers for any b >= 1. You probably already know, but it seemed worth a mention.   This is an example impl in Nim, but the ideas should port easily to any PLang with shift/mask bit-ops.  It's similar to a bit-vector, but with batches of b-bits.
+  score: 2
+  posted_at: '2026-12-03T00:12:06Z'
+- id: lo-dfptnr
+  parent_id: '0'
+  author: fanf
+  text: |-
+    Since you mention histograms as the context, that would almost surely be an array of these counters.
+
+    That’s a fun idea, and amusingly I had not actually followed the thought that far :-) I didn’t have any particular application in mind (Adi didn’t say); the link to histograms is that hg64 uses the same bespoke floating point format for its bucket indexes, but the buckets themselves are straightforward atomic integers.
+    A hg64 histogram is reasonably parsimonious: it allocates just enough buckets to cover the power-of-two range of values it encounters. But as you suggest it could be interesting to trade off less counter precision for greater bucketing precision in the same amount of space, say. The downside is that it would be less friendly to multithreading, because of contention on the RNG and the trickiness of atomically updating a potentially unaligned bitfield.
+  score: 2
+  posted_at: '2026-12-03T00:58:38Z'
+- id: lo-t1r7zb
+  parent_id: '0'
+  author: cblake
+  text: |-
+    Cool, yeah.  I hadn't exactly looked into all the background (and MT-safety is definitely a thorn), but space optimizing arrays of same-sized numbers is quite common (E.g., Ada has direct PLang support for this).  { BTW, Adi misattributes the 1975/78 abstract to "RTM", but it's actually due to his late father, Robert Morris { or with a "The Elder", maybe ;-) }. I don't use Twitter and it's a pretty small nit. }
+    EDIT: The trade off also applies to that Morris probability table not being too big as your article mentions..9 to 13 bits is probably very L1 CPU cache resident but might provide just the desired precision.
+  score: 1
+  posted_at: '2026-12-03T10:34:10Z'
+- id: lo-zpiglw
+  parent_id: '0'
+  author: fanf
+  text: Huh, I had also got the idea that Morris senior had the same initials as RTM!
+    Thanks for pointing that out.
+  score: 2
+  posted_at: '2026-12-03T12:44:28Z'
+- id: lo-23418l
+  parent_id: '0'
+  author: cblake
+  text: Father is Robert H. Morris, but usually dropped middle initial.
+  score: 2
+  posted_at: '2026-12-03T13:45:53Z'
+article:
+  url: https://dotat.at/@/2026-12-02-approx-count.html
+  title: counting large numbers of events in small floating point registers – Tony
+    Finch
+  fetch_status: success
+  content: "In 1978, the ACM published an algorithm by Robert Morris for [counting
+    large numbers of events in small registers](https://dl.acm.org/doi/pdf/10.1145/359619.359627).
+    It uses one byte to keep track of the approximate logarithm of the count, and
+    randomly increments the logarithm with a probability that scales with the value
+    of the count. You can tune the range and precision of the counter by adjusting
+    the base of the logarithm. Morris suggests pre-calculating a table of probabilities
+    so that no difficult calculations are needed at runtime.\n\nRecently I learned
+    [from emsenn](https://kolektiva.social/@emsenn/117715639590667072) about a 2009
+    paper by Miklós Csűrös titled [approximate counting with a floating-point counter](https://arxiv.org/abs/0904.3062).
+    It changes Morris’s algorithm to use a binary log-linear counter instead of a
+    pure logarithm. It reminded me of my [hg64 log-linear histograms](https://dotat.at/@/2022-10-12-histogram.html),
+    so I thought it would be fun to implement, especially since the algorithm can
+    be made shorter and faster.\n\n## [representing a counter](#representing-a-counter)\n\nWe
+    need to choose the number of bits to use for the exponent and mantissa of each
+    approximate floating point counter. Typically the exponent will be 5 or 6 bits,
+    corresponding to an unpacked exact counter of 32 or 64 bits. The mantissa will
+    typically be the rest of an 8 or 16 bit integer (though languages such as Zig
+    and C23 allow more adventurous integer sizes). I’ll call the approximate counter
+    type `usmol` and the unpacked counter type `ubig`.\n\n    #define EXPBITS 5\n
+    \       #define SIGBITS 3\n    \n        typedef unsigned _BitInt(EXPBITS+SIGBITS)
+    usmol;\n    \n        typedef uint32_t ubig;\n    \n        static_assert(sizeof(ubig)
+    * 8 == 1 << EXPBITS,\n                      \"ubig must match EXPBITS\");\n\nIt’s
+    straightforward to extract the exponent and mantissa from a`usmol` counter. Unpacking
+    a `usmol` into a `ubig` is slightly tricky.\n\nLike hg64 and IEEE754, normal numbers
+    (with a nonzero exponent) have an implicit leading bit, and denormal numbers (exponent
+    is zero) do not. The effect is that small counts are represented exactly in a`usmol`
+    (up to 2\\*MANTISSA, covering denormal numbers and exponent == 1), and larger
+    counts are shifted by the exponent.\n\n(I don’t need the inverse conversion here,
+    but it is used by hg64 to map a sample to a histogram bucket, truncating the value
+    by shifting right.)\n\n    #define MANTISSA (1 << SIGBITS)\n    \n        static
+    inline ubig\n        exponent(usmol approx) {\n            return(ubig)(approx
+    / MANTISSA);\n        }\n    \n        static inline ubig\n        mantissa(usmol
+    approx) {\n            return(ubig)(approx % MANTISSA);\n        }\n    \n        static
+    inline ubig\n        unpack(usmol approx) {\n            ubig e = exponent(approx)
+    - 1;\n            ubig m = mantissa(approx) | MANTISSA;\n            return(approx
+    < MANTISSA ? approx : m << e);\n        }\n\n## [bumping a counter](#bumping-a-counter)\n\nBecause
+    binary floating point uses logarithms in base 2, we need the probability of incrementing
+    the counter to scale with 2^-_e_. Specifically, we want the probability of increasing
+    the counter to be 100% when its exponent is 0 or 1, 50% when the exponent is 2,
+    25% when it is 3, etc.\n\nCsűrös does this by getting a random bit _e_ times in
+    a loop and incrementing the counter if they are all zero. A more efficient way
+    to do this on a computer is to get a `ubig` word full of random bits and count
+    the leading or trailing zeroes.\n\nThere are [a variety of bit scan functions](https://en.wikipedia.org/wiki/Find_first_set)
+    that differ in how they number bits and what they do when the word is entirely
+    zero. The POSIX `ffs()` family has the advantage of no undefined behaviour, but
+    it weirdly counts from one. However this oddity turns out to match the way denormal
+    numbers give our exponent an off-by-one bias.\n\nSo for instance, when our exponent
+    is 2 and we want a 50% probability, we want `ffs()` to return 2 or more.\n\nOK,
+    that determines when to increment the mantissa given a particular exponent. But
+    how does the exponent get incremented? Like Csűrös, we put the exponent immediately
+    to the left of the mantissa; when the mantissa overflows, it rolls over to zero
+    and the exponent ticks up. No special cases are needed.\n\nThe resulting code
+    is short:\n\n    usmol\n        bump(rng_t *rng, usmol approx) {\n            ubig
+    r = ubig_random(rng);\n            ubig z = (ubig)ffsll((long long)r);\n            ubig
+    e = exponent(approx);\n            return(approx + (z >= e));\n        }\n\n##
+    [considerations](#considerations)\n\nMorris allows you to smoothly tune the allowable
+    range and precision of a counter by adjusting the base of the logarithm. By contrast,
+    Csűrös has very lumpy 2^2^n choice of ranges; that isn’t necessarily bad because
+    it’s normal for programmers to have to choose between`uint32_t` and `uint64_t`.\n\nMorris
+    uses a lookup table to determine the probability of incrementing, which is tolerable
+    for an 8 bit counter, but it can get large for wider counters. Csűrös just uses
+    a few instructions and bigger counters don’t need much more.\n\nSo I don’t think
+    either algorithm is clearly better than the other, except that Csűrös has the
+    winning fun factor of bithacking a bespoke floating point format."
+  error:
+  fetched_at: '2026-12-03T17:05:02Z'
+archived_at: '2026-12-03T17:05:03Z'

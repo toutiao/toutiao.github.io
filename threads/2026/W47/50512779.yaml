@@ -4,14 +4,11 @@ post:
   title: 'Nimony: A New Compiler for Nim'
   url: https://nimony.org/
   hn_url: https://news.ycombinator.com/item?id=50512779
-  score: 182
-  author: ''
+  score: 198
+  author: Fervicus
   posted_at: '2026-11-16T01:05:22Z'
-  fetched_at: '2026-11-18T02:45:42Z'
-  article_url: https://nimony.org/
-  article_fetch_status: success
-  article_fetched_at: '2026-11-17T18:15:19Z'
-  raw_comment_count: 95
+  fetched_at: '2026-12-03T17:05:03Z'
+  raw_comment_count: 118
 comments:
 - id: '50528552'
   parent_id: '50512779'
@@ -795,6 +792,33 @@ comments:
     to look like? (following its best practices)
   score: 0
   posted_at: '2026-11-17T21:44:58Z'
+- id: '50538753'
+  parent_id: '50532397'
+  author: user8765439
+  text: |-
+    The concern is justified. At commit 4995041, Stricta’s borrow checker is unsound across function returns.<p>```python
+    def head(xs: list[int]) -&gt; ref[int]:
+        return xs[0].ref<p>def main() -&gt; None:
+        xs = [10, 20, 30]
+        r = head(xs)
+        del xs
+        print(val(r))<p>main()
+     ```<p>Stricta accepts this program. Valgrind then reports:<p>```text
+    Invalid read of size 8
+    Address ... is 0 bytes inside a block of size 32 free&#x27;d
+     ```<p>The generated code frees xs before dereferencing r.<p>The root cause is missing interprocedural lifetime tracking:<p>- The spec says safe references cannot outlive their owner (SPEC.md lines 46–55
+       (<a href="https:&#x2F;&#x2F;github.com&#x2F;lucianmarin&#x2F;stricta&#x2F;blob&#x2F;499504177687ef0a3b72aa61ddf9acd367e936af&#x2F;SPEC.md#L46-L55" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;lucianmarin&#x2F;stricta&#x2F;blob&#x2F;499504177687ef0a...</a>)).
+     - Returning a reference into a parameter is explicitly supported and tested (test_pointers.str lines 58–62
+       (<a href="https:&#x2F;&#x2F;github.com&#x2F;lucianmarin&#x2F;stricta&#x2F;blob&#x2F;499504177687ef0a3b72aa61ddf9acd367e936af&#x2F;tests&#x2F;test_pointers.str#L58-L62" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;lucianmarin&#x2F;stricta&#x2F;blob&#x2F;499504177687ef0a...</a>)).
+     - The return checker allows parameter-derived references because it only rejects references classified as borrowing local stack storage (stricta.c lines 7429–7480
+       (<a href="https:&#x2F;&#x2F;github.com&#x2F;lucianmarin&#x2F;stricta&#x2F;blob&#x2F;499504177687ef0a3b72aa61ddf9acd367e936af&#x2F;stricta.c#L7429-L7480" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;lucianmarin&#x2F;stricta&#x2F;blob&#x2F;499504177687ef0a...</a>)).
+     - At the caller, a function call returning ref[T] is not associated with the argument owner; borrow assignments only recognize direct .ref expressions and
+       reference-variable copies (stricta.c lines 7911–7922 (<a href="https:&#x2F;&#x2F;github.com&#x2F;lucianmarin&#x2F;stricta&#x2F;blob&#x2F;499504177687ef0a3b72aa61ddf9acd367e936af&#x2F;stricta.c#L7911-L7922" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;lucianmarin&#x2F;stricta&#x2F;blob&#x2F;499504177687ef0a...</a>)).<p>As a control, writing r = xs[0].ref directly causes the compiler to reject del xs with cannot mutate &#x27;xs&#x27; while it is borrowed. The hole is specifically across the
+     call boundary.<p>So: no open research problem was solved here. Parameter modes are insufficient; returned references need lifetime&#x2F;region relationships equivalent to Rust’s:<p>```rust
+    fn head&lt;&#x27;a&gt;(xs: &amp;&#x27;a [i64]) -&gt; &amp;&#x27;a i64
+     ```<p>Until those constraints propagate through calls, the “Rust-style memory safety” claim is false.
+  score: 0
+  posted_at: '2026-11-17T21:53:14Z'
 - id: '50540320'
   parent_id: '50512779'
   author: solarized
@@ -822,6 +846,156 @@ comments:
     in its class (ie. Go, Crystal, OCaml; Rust and Java are also close).'
   score: 0
   posted_at: '2026-11-18T00:57:39Z'
+- id: '50541246'
+  parent_id: '50531880'
+  author: trueno
+  text: yea nim is fuggin awesome i tried it this year too and ive seen enough python
+    that it just felt straight forward. i lurv me some compiled stuff and everything
+    ive built in nim does not disappoint on the performance front. i love using it
+    honestly, feels like what i always wished python was
+  score: 0
+  posted_at: '2026-11-18T02:50:37Z'
+- id: '50541635'
+  parent_id: '50531471'
+  author: jibalt
+  text: 'Compiling to C is still supported.<p><a href="https:&#x2F;&#x2F;medium.com&#x2F;@s.quddin&#x2F;nim-3-0-a-deep-dive-into-the-next-generation-of-nim-6cd2c92cba5c"
+    rel="nofollow">https:&#x2F;&#x2F;medium.com&#x2F;@s.quddin&#x2F;nim-3-0-a-deep-dive-into-the-ne...</a><p>Nimony
+    plans multiple backend targets, reflecting Nim’s philosophy of not being tied
+    to a single code generation strategy:<p>NIFC to C Translator: This is close to
+    being production-ready. It even generates makefiles. For a language that has historically
+    compiled to C, this ensures backward compatibility and continued access to GCC&#x2F;Clang’s
+    optimization pipelines.<p>NIFC to LLVM Translator: Planned for future releases.
+    This would enable Nim to benefit from LLVM’s extensive optimization infrastructure
+    and target WebAssembly.<p>NIFC to Native Code Translator: [...]'
+  score: 0
+  posted_at: '2026-11-18T03:49:04Z'
+- id: '50541673'
+  parent_id: '50530476'
+  author: jibalt
+  text: No. a) Python had vastly more users. b) That change hit things that were much
+    more &quot;mainstream&quot; in the language, like string encoding and print as
+    a function vs. a statement.
+  score: 0
+  posted_at: '2026-11-18T03:54:47Z'
+- id: '50541692'
+  parent_id: '50538305'
+  author: vips7L
+  text: I can’t speak of Nim’s implementation but reference counting can block the
+    whole program as large object graphs have to decrement their counts. But you are
+    right it is more deterministic.<p>Javas modern GCs also have extremely low pauses.
+    ZGC is effectively pauseless, you’re likely to experience kernel jitter&#x2F;traps
+    that last longer than a ZGC pause.
+  score: 0
+  posted_at: '2026-11-18T03:56:51Z'
+- id: '50542208'
+  parent_id: '50535092'
+  author: girvo
+  text: Which I used in actual production at my previous job! Running <i>lots</i>
+    of devices in the field in extremely remote areas :)
+  score: 0
+  posted_at: '2026-11-18T05:24:43Z'
+- id: '50542558'
+  parent_id: '50532931'
+  author: ternaryoperator
+  text: 'The code is licensed under the MIT license: <a href="https:&#x2F;&#x2F;github.com&#x2F;nim-lang&#x2F;nimony&#x2F;blob&#x2F;master&#x2F;license.txt"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;nim-lang&#x2F;nimony&#x2F;blob&#x2F;master&#x2F;license.txt</a>'
+  score: 0
+  posted_at: '2026-11-18T06:26:38Z'
+- id: '50543268'
+  parent_id: '50531117'
+  author: rurban
+  text: No, you are gone
+  score: 0
+  posted_at: '2026-11-18T08:09:13Z'
+- id: '50544214'
+  parent_id: '50541692'
+  author: Gesee
+  text: Refcounting only cause problem when using `ref` counted type, which is also
+    discouraged most of the time when not necessary.
+  score: 0
+  posted_at: '2026-11-18T09:56:33Z'
+- id: '50544235'
+  parent_id: '50536168'
+  author: Gesee
+  text: |-
+    I don&#x27;t think we can call that transpilation as it&#x27;s not a 1:1 conversion
+    But yeah, the native backend and LLVM backend definitively close the &quot;transpilation&quot; door
+  score: 0
+  posted_at: '2026-11-18T09:58:56Z'
+- id: '50544680'
+  parent_id: '50534195'
+  author: pjmlp
+  text: Very few of them don&#x27;t support at least C++98&#x2F;C++03 nowadays, in
+    fact I would assert that they may have evolved into C++11 by now.<p>The modern
+    embedded devices that still only get Assembly and C toolchains are like PIC class
+    devices.
+  score: 0
+  posted_at: '2026-11-18T10:55:04Z'
+- id: '50545012'
+  parent_id: '50532397'
+  author: Gesee
+  text: |-
+    No need for that, I checked it, it&#x27;s a good little language but not near Rust or Nim
+    The way you designed bound checking, parameter inferences is more a source of bugs than anything
+    I didn&#x27;t see support for advanced closures and how it&#x27;s integrated with the borrow checker (since you claim not having lifetimes, there are tons of unanswered questions in your thing)<p>Your desing of generic instantiation is just a compile time pit.
+    You don&#x27;t constraint type so you need to check the body of every instance<p>You have NLL yeah, but not partial borrows nor the capacity for a proc to return one of it&#x27;s parameters (the famous example<p>```rs<p>fn longest&lt;&#x27;a&gt;(x: &amp;&#x27;a str, y: &amp;&#x27;a str) -&gt; &amp;&#x27;a str {
+        if x.len() &gt; y.len() { x } else { y }
+    }<p>```<p>since you don&#x27;t have lifetimes, either you refuse this case or it&#x27;s a bug
+    if you do a copy then your language asks it&#x27;s user to use value semantics<p>But if your language mostly push users to value semantics (a.k.a copying tons of things) then why all the borrow stuff ? If there is no lifetime how is one suposed to store references ? why is there a ref, ref_mut type ?<p>Those are overly convoluted choices for a value based language
+    So it&#x27;s a bit of an incoherence<p>Next there is the way you handle indexing
+    your spec state that undecided index access generate stricta_bounds_fail, but this function just output an error and exit the process, it doesn&#x27;t insert a runtime check<p>So undecided index access act as nuke in the codebase, the users is not even aware that one of it&#x27;s access is undecided, and when he expect it the less he just get the process stopped, no exceptions, just a crash<p>Then you don&#x27;t even correctly handle cyclic data type structure, you defined in the codebase an arbitrary depth of 16 instead of checking type cycle (and what you stated in your spec just worked auto referencing types like type A with a field of type A again<p>Finally I don&#x27;t understand whant Stricta is supposed to achieve.
+    Is it a stricter python ? If it&#x27;s the case then why doesn&#x27;t talk about compatibility ? why does it diverge from python on the semantic side ?
+    If it&#x27;s just python like... then why the pythonish choices ? like hardcoded python types and OOP ?
+  score: 0
+  posted_at: '2026-11-18T11:32:33Z'
+- id: '50545583'
+  parent_id: '50544214'
+  author: flykespice
+  text: Does it suffer from the same trap as Dlang, in that their GC is also optional,
+    but you lose the many of the conveniences from the standard library if you forgo
+    completely with it?
+  score: 0
+  posted_at: '2026-11-18T12:39:03Z'
+- id: '50545719'
+  parent_id: '50545583'
+  author: Gesee
+  text: |-
+    GC is optional in the sense &quot;don&#x27;t use `ref` types and there will be no GC&quot;
+    Value types (`object`) use mutable value semantics and scope based destructors, so there are safe without GC
+  score: 0
+  posted_at: '2026-11-18T12:52:08Z'
+- id: '50547089'
+  parent_id: '50532326'
+  author: drob518
+  text: Right, but those can still run more advanced instruction sets, like 686. The
+    OP didn’t say 32-bit but rather 386. Just 386 means not just 32-bit but also the
+    original 386 instruction set from 1986 with none of the modern extensions.
+  score: 0
+  posted_at: '2026-11-18T14:58:47Z'
+- id: '50547104'
+  parent_id: '50532828'
+  author: drob518
+  text: Are you asking for 32-bit ABI? If so, say that.
+  score: 0
+  posted_at: '2026-11-18T15:00:12Z'
+- id: '50547449'
+  parent_id: '50529129'
+  author: netbioserror
+  text: Nim has opt-in RC using the `ref` keyword; the default is stack-managed single-owner
+    lifetimes, including for heap types. Passing is borrowing by default, while moving
+    must be explicit; the vice-versa to Rust&#x27;s approach. Data is technically
+    cleaned up by the RC&#x27;s procedures, but the destroy hooks are always called
+    at the end of scope. And like I said, `ref` or `ptr` short-circuits that.
+  score: 0
+  posted_at: '2026-11-18T15:26:44Z'
+- id: '50548475'
+  parent_id: '50537258'
+  author: llacane
+  text: |-
+    For 1) there is <a href="https:&#x2F;&#x2F;github.com&#x2F;nitely&#x2F;nim-regex" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;nitely&#x2F;nim-regex</a>
+    It is almost 10 years old and still maintained.
+  score: 0
+  posted_at: '2026-11-18T16:40:39Z'
 article:
   url: https://nimony.org/
   title: Nimony Manual
@@ -886,4 +1060,4 @@ article:
     Older entries, including the [0.2 release](version0_2.html), live on the [News](news.html) page.
   error:
   fetched_at: '2026-11-17T18:15:19Z'
-archived_at: '2026-11-18T02:45:44Z'
+archived_at: '2026-12-03T17:05:36Z'

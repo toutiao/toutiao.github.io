@@ -1,0 +1,125 @@
+---
+post:
+  id: lo-mvjmqo
+  source: lobsters
+  title: Post Quantum WireGuard, WireGuard v2, ongoing AI discoveries, and so forth
+  url: https://lists.zx2c4.com/pipermail/wireguard/2026-December/009817.html
+  hn_url: https://lobste.rs/s/mvjmqo
+  score: 66
+  author: giffengrabber
+  posted_at: '2026-12-02T22:25:01Z'
+  fetched_at: '2026-12-03T17:04:54Z'
+  article_url: https://lists.zx2c4.com/pipermail/wireguard/2026-December/009817.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-03T17:04:56Z'
+  raw_comment_count: 6
+  tags:
+  - cryptography
+  - security
+comments:
+- id: lo-lvmvo2
+  parent_id: '0'
+  author: dzwdz
+  text: |-
+    If you can't pre-share a key like that, you can run a variety of PQ key exchanges (which I suppose now has come to implicitly stand in for, "primitives that are not yet broken by AI"), or multiple of such key exchanges combined, through an established WireGuard tunnel, and then pop the result into the pre-shared key slot.
+
+    I wonder how feasible it would be to rig together a shell script to do that using nothing but openssl(1) (because you probably already have it installed).
+    edit: It seems like openssl-pkeyutl has everything needed for this - so, if you just want to temporarily update the current connection, I think something like the following should work (untested)?
+    server$ openssl genpkey -algorithm ML-KEM-768 -out server_priv.pem
+    server$ openssl pkey -in server_priv.pem -pubout -out server_pub.pem
+    # copy server_pub.pem to client...
+    client$ openssl pkeyutl -encap -inkey server_pub.pem -pubin -out ciphertext.bin -secret psk.bin
+    # copy ciphertext.bin to server...
+    server$ openssl pkeyutl -decap -inkey server_priv.pem -in ciphertext.bin -secret psk.bin
+    # on both ends
+    $ wg set $iface peer $peer preshared-key psk.bin
+
+    On the server-side you'd probably also want a timeout that restores the previous psk if you don't reconnect in time. But I think that's basically it? You could then probably use wg-quick save to persist the changes.
+  score: 7
+  posted_at: '2026-12-03T00:34:10Z'
+- id: lo-y0a1gs
+  parent_id: '0'
+  author: mk12
+  text: Good to know about PresharedKey! I just set it up right now since I only use
+    WireGuard on three devices (homelab, laptop, phone). It was very easy to do.
+  score: 4
+  posted_at: '2026-12-03T02:24:33Z'
+- id: lo-h3hhsc
+  parent_id: '0'
+  author: haakon
+  text: |-
+    I should be frank though - it is certainly challenging (though hopefully not impossible) to come up with something really elegant that preserves all the properties we know and love about WireGuard,
+    using the current crop of PQ crypto primitives. ECC was really in an ergonomic sweet spot, which we'll have to move on from.
+
+    So frustrating. ECC math is blazing fast, and keys are tiny. PQC keys are humongous, even compared to RSA. I'm sure the next decade will bring nice advances in PQC, but in the meantime we're losing something nice here.
+  score: 7
+  posted_at: '2026-12-03T07:13:43Z'
+- id: lo-td6gvm
+  parent_id: '0'
+  author: m_eiman
+  text: It really messes things up on low bandwidth connections, like we’re using
+    9600…
+  score: 2
+  posted_at: '2026-12-03T09:20:15Z'
+- id: lo-jhjvzx
+  parent_id: '0'
+  author: abbe
+  text: There is also Rosenpass
+  score: 11
+  posted_at: '2026-12-03T09:32:54Z'
+- id: lo-c4dvbo
+  parent_id: '0'
+  author: felixs
+  text: Rosenpass is the first thing I thought of when I heard about the NSA advisory
+    in combination with Wireguard. I wonder why it's not mentioned more often. It
+    looks like a robust project and has been around for a little while already. I
+    even have a sticker of them!
+  score: 4
+  posted_at: '2026-12-03T13:00:41Z'
+article:
+  url: https://lists.zx2c4.com/pipermail/wireguard/2026-December/009817.html
+  title: Post Quantum WireGuard, WireGuard v2, ongoing AI discoveries, and so forth
+  fetch_status: success
+  content: "# Post Quantum WireGuard, WireGuard v2, ongoing AI discoveries, and so
+    forth\n**Jason A. Donenfeld** [jason at zx2c4.com](mailto:wireguard%40lists.zx2c4.com?Subject=Re%3A%20Post%20Quantum%20WireGuard%2C%20WireGuard%20v2%2C%20ongoing%20AI%20discoveries%2C%0A%20and%20so%20forth&In-Reply-To=%3CCAHmME9q2tX3jgwndv3ky1QNqVrgP8FimK%2BoeHUVe6Wm_12iz6Q%40mail.gmail.com%3E
+    \"Post Quantum WireGuard, WireGuard v2, ongoing AI discoveries, and so forth\")
+    \ \n_Wed Dec 2 21:05:49 UTC 2026_\n\n- Previous message (by thread): [[PATCH net
+    v4] wireguard: drain per-peer queues with sentinels](009816.html)\n- **Messages
+    sorted by:** [[date]](date.html#9817)[[thread]](thread.html#9817)[[subject]](subject.html#9817)[[author]](author.html#9817)\n\n*
+    * *\n\n    Hey folks,\n    \n    If you've been following the Internet lately,
+    I'm sure you've noticed\n    the recent chatter [1] about mathematical advances
+    via AI that might\n    impact cryptographic security. I wanted to email you all
+    to let you\n    know that the WireGuard Project is aware of this, and is actively\n
+    \   charting a path forward.\n    \n    Firstly, it seems this is as good of a
+    time as any to mention that\n    WireGuard has a 256-bit pre-shared key option.
+    If you have the ability\n    to use this, and you're worried about the implications
+    of the various\n    advances being made, you might consider using it. If you can
+    actually\n    pre-share a key over a secure offline means, the security of the\n
+    \   WireGuard protocol comes down to breaking that 256-bit ChaCha20 key,\n    which
+    isn't going to happen, rather than any asymmetric primitive. If\n    you can't
+    pre-share a key like that, you can run a variety of PQ key\n    exchanges (which
+    I suppose now has come to implicitly stand in for,\n    \"primitives that are
+    not yet broken by AI\"), or multiple of such key\n    exchanges combined, through
+    an established WireGuard tunnel, and then\n    pop the result into the pre-shared
+    key slot. I believe some VPN\n    providers are already doing this. These are
+    both good solutions as\n    things stand now.\n    \n    Moving forward, I've
+    already begun investigating updating the protocol\n    for a WireGuard v2. This
+    is not an invitation to \"let's all design it\n    in a mailing list thread\"
+    or something. Rather, this is to inform you\n    that things are in the works.
+    As you know, WireGuard is designed\n    around \"versioned crypto.\" It seems
+    like as things are broken, and we\n    need to roll out new primitives and new
+    ideas, being able to increment\n    the version when needed is a good thing. When
+    things are broken (well,\n    hopefully before things are broken), we'll roll
+    out new software, just\n    like every other software issue that gets fixed.\n
+    \   \n    I should be frank though - it is certainly challenging (though\n    hopefully
+    not impossible) to come up with something really elegant\n    that preserves all
+    the properties we know and love about WireGuard,\n    using the current crop of
+    PQ crypto primitives. ECC was really in an\n    ergonomic sweet spot, which we'll
+    have to move on from. But so it\n    goes. Cryptanalytic progress moves forward,
+    and so will WireGuard.\n    \n    Jason\n    \n    [1][https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/)\n\n*
+    * *\n\n- Previous message (by thread): [[PATCH net v4] wireguard: drain per-peer
+    queues with sentinels](009816.html)\n- **Messages sorted by:** [[date]](date.html#9817)[[thread]](thread.html#9817)[[subject]](subject.html#9817)[[author]](author.html#9817)\n\n*
+    * *\n[More information about the WireGuard mailing list](https://lists.zx2c4.com/mailman/listinfo/wireguard)"
+  error:
+  fetched_at: '2026-12-03T17:04:56Z'
+archived_at: '2026-12-03T17:04:57Z'

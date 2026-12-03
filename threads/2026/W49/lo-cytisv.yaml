@@ -1,0 +1,128 @@
+---
+post:
+  id: lo-cytisv
+  source: lobsters
+  title: Solving the 1 Billion Concurrent Connections (C1B) Problem On My Laptop
+  url: https://kyle.cascade.family/posts/solving-the-1-billion-concurrent-connections-c1b-problem-on-my-laptop/
+  hn_url: https://lobste.rs/s/cytisv
+  score: 32
+  author: coxley
+  posted_at: '2026-12-03T03:49:09Z'
+  fetched_at: '2026-12-03T17:04:54Z'
+  article_url: https://kyle.cascade.family/posts/solving-the-1-billion-concurrent-connections-c1b-problem-on-my-laptop/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-03T17:04:57Z'
+  raw_comment_count: 1
+  tags:
+  - networking
+comments:
+- id: lo-alfhk5
+  parent_id: '0'
+  author: mxey
+  text: I did some measuring with HAProxy yesterday and TLS and HTTP/2 really put
+    a dent into how many connections you can keep open. The RAM can easily become
+    a problem.
+  score: 4
+  posted_at: '2026-12-03T08:37:10Z'
+article:
+  url: https://kyle.cascade.family/posts/solving-the-1-billion-concurrent-connections-c1b-problem-on-my-laptop/
+  title: Kyle Cascade - Solving the 1 Billion Concurrent Connections (C1B) Problem
+    On My Laptop
+  fetch_status: success
+  content: "# [Solving the 1 Billion Concurrent Connections (C1B) Problem On My Laptop](https://kyle.cascade.family/posts/solving-the-1-billion-concurrent-connections-c1b-problem-on-my-laptop/)\n\n##
+    Intro\n\nThe other day I was scraping the National Weather Service API so that
+    I could have emergency weather alerts on the e-ink dashboard on my wall, you know,
+    as you do.\n\nBut I got to thinking, how much additional load am I adding to this
+    free service? Not a lot of course, but why do I have to poll anyway?\n\nI Hate
+    Polling\n\nI hate polling. It is just so wasteful in the majority of cases. I
+    cringe when I think of the billions upon billions of things that are polling some
+    system, only because there is no convenient way to get a push.\n\nThe only polling
+    I can get behind is when NICs automatically transition from events to polling
+    in high frames-per-second situations. This is what Linux’s [NAPI](https://docs.kernel.org/networking/napi.html)
+    does. When the first interrupt under load masks further interrupts, the driver
+    starts polling the receive ring in batches. This _reduces_ load, but only because
+    in heavy traffic we know there will always be work to do. Otherwise it falls back
+    to interrupt mode.\n\nOther than that case, most polling is just wasteful and
+    sucks.\n\nHow To Turn Any HTTP Poller Into A Push\n\nI really like my friend Joey’s
+    solution to “getting rid of all the pollers”: [`vwatch`](https://github.com/jolynch/vwatch).`vwatch`
+    can sit in front of any versioned artifact (anything with an ETag, hash, or version:
+    a Docker registry, S3, a versioned API) and centralize the notifications (or polling)
+    in one place, so all the clients can do a normal blocking HTTP connection instead
+    of polling.\n\nIt takes the load off your main app by allowing you to infinitely
+    scale the number of watchers.\n\nWhy can’t every National Weather Service API
+    customer just keep an open connection and get a push/interrupt when there is bad
+    weather?\n\nOf course this is a hard problem. Keeping connections open is expensive.
+    State is bad, blah blah blah.\n\nBut actually, how hard would it be to hold, say,
+    1 BILLION connections open in 2026?\n\n## Background: The C10k, C1M, and C10M
+    Problems\n\n#### C10k\n\nIn 1999, Dan Kegel wrote [The C10k problem](http://www.kegel.com/c10k.html),
+    asking how a web server could handle ten thousand clients at once. This was very
+    hard at the time because of the traditional design of having one thread/process
+    per connection. The answer turned out to be non-blocking sockets and event notification
+    APIs like epoll on Linux and kqueue on BSD. These days [Wikipedia](https://en.wikipedia.org/wiki/C10k_problem)
+    describes it as “long solved”.\n\n#### C1M\n\nThe next milestone was a million
+    connections on one server (C1M). In 2012, WhatsApp wrote that they could [push
+    a single box to over 2 million TCP connections](https://blog.whatsapp.com/1-million-is-so-2011),
+    using Erlang on FreeBSD. In 2015, the Phoenix team got [2 million websocket connections](https://phoenixframework.org/blog/the-road-to-2-million-websocket-connections)
+    on one server. By now C1M is common enough that projects ship configs for it,
+    like [Pushpin’s](https://github.com/fanout/pushpin-c1m).\n\n#### C10M\n\nAfter
+    that came C10M. In 2013, Robert Graham argued that [the kernel is the problem,
+    not the solution](https://highscalability.com/the-secret-to-10-million-concurrent-connections-the-kernel-i/),
+    and that getting to 10 million means moving the network stack out of the kernel.
+    MigratoryData [reported 10 million concurrent connections](https://migratorydata.com/blog/migratorydata-solved-the-c10m-problem/)
+    on a single commodity server, with the Linux kernel using about 32 GB of memory
+    just to hold the sockets open.\n\nI couldn’t find anyone who has tried a billion.\n\nSo
+    here I am solving C1B on the cheap with my laptop?\n\n## Constraints\n\nEvery
+    good problem space has constraints. Here are mine:\n\n- Must literally run on
+    my laptop\n- 16 GB of RAM\n- 1 GbE NIC\n- Real, open TCP/IP connections\n- Real
+    HTTP server that can push\n- Pretend I don’t have Comcast\n- Must scale to 1 billion
+    connections\n- IPv4 only\n\n## Memory Math\n\nTo get to 1 billion TCP connections
+    on a single laptop, you’re going to have to bypass the kernel (“obviously”).\n\nThat’s
+    the easy part. The hard part is doing your own TCP/IP in such a way that it can
+    handle all these connections with my constraints.\n\nLet’s look at some napkin
+    math first to see what we’re up against.\n\nI opened 50,000 idle TCP connections
+    on my laptop (Linux kernel 6.8) and checked how much kernel memory each one costs.
+    It’s about 4 KB per connection on the server side. At that rate 1 billion connections
+    needs about **4 TB of RAM** , which is 250x what my laptop has!\n\n### Where Does
+    the Memory Go?\n\nHere’s the kernel memory for one idle server-side connection:\n\n|
+    What | Bytes |\n| --- | --- |\n| TCP socket (`struct tcp_sock`) | 2,368 |\n| Socket
+    inode | 832 |\n| Open file (`struct file`) | 256 |\n| dentry | 192 |\n| epoll
+    entry | 128 |\n| **Total** | **~4,000** |\n\nThat’s for a connection with no data
+    waiting yet. As soon as data arrives, the kernel allocates buffers on top of this,
+    at least a few KB more.\n\n### Our Budget\n\n16 GB divided by 1 billion connections
+    is 16 bytes per connection \U0001FAE0.\n\nThe absolute bare minimum TCP needs
+    to remember per-connection is already most of that budget:\n\n| What | Bytes |
+    Bits |\n| --- | --- | --- |\n| Client IPv4 address | 4 | 32 |\n| Client port |
+    2 | 16 |\n| Our sequence number | 4 | 32 |\n| Their sequence number | 4 | 32 |\n|
+    **Total** | **14** | **112** |\n\nThat leaves … 2 whole bytes for everything else!\n\nWhat
+    about all the other TCP stuff???\n\nTCP experts are getting antsy here. What about
+    timers? What about the window scaling? What about TCP options?\n\nI promise we
+    don’t need any of that stuff where we are going. See later in the post where I
+    explain how we can get away without that stuff.\n\n### Squeezing the Address\n\nThe
+    address is where the savings are. An IP and port is 48 bits, but the table holding
+    a billion of them doesn’t need to store all 48.\n\nWe are going to use one mega
+    hash table. Imagine if that hash table had two big buckets. Just put all the IPs
+    that start with `0` in the first bucket, and `1` in the second bucket. Now you
+    don’t need to store the leading bit at all, because we can extract that information
+    from which bucket it is in!\n\nJust keep doing that trick with more buckets!\n\nThere
+    is a slight problem in that IP addresses are “clumpy”. It would be sympathetic
+    to the hash table if they were all incoming random bits…\n\nWe can do that actually.
+    The trick is to scramble the address with a [reversible, keyed shuffle](https://github.com/solarkennedy/c1bhttpd/blob/main/src/perm.rs)
+    and use the top bits of the result to pick a bucket. Now the bucket’s position
+    already tells you most of the address, and each record only stores what’s left
+    over.\n\nFollow one address through it. Say `203.0.113.42:51201` connects:\n\n|
+    Step | Our example |\n| --- | --- |\n| A connection arrives | `203.0.113.42 :
+    51201` |\n| Pack the IP and port into 48 bits | `11001011 00000000 01110001 00101010`
+    + `11001000 00000001` |\n| Scramble with a keyed, reversible shuffle | `10110100101101001011010010`
+    `1101001010010110100101` |\n| Top 26 bits pick the bucket | bucket **#47,370,962**
+    (which we don’t need to bother storing) |\n| Low 22 bits are the remainder | `1101001010010110100101`
+    = **3,450,277** (_this we store_) |\n| +1 bit: which of two candidate buckets
+    | tag **0** or **1** |\n| **Written to memory** | **23 bits** : the 22-bit remainder
+    plus the 1-bit tag |\n\nThe top 26 bits never hit memory. They’re implied by _which_
+    bucket the record sits in: position is free storage. To find the connection again,
+    the bucket’s position hands back those top 26 bits, the record hands back the
+    low 22, you glue them into the scrambled 48 bits and run the shuffle backwards
+    to recover `203.0.113.42:51201` exactly.\n\n### Solving A Real Problem\n\nI didn’t
+    want just a “hello world” webserver. I wanted to [build something](https://github.c"
+  error:
+  fetched_at: '2026-12-03T17:04:57Z'
+archived_at: '2026-12-03T17:04:58Z'
