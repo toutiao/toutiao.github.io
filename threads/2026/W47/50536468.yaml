@@ -4,14 +4,11 @@ post:
   title: 'Launch HN: StarSling (YC P25) – Self-improving CI for agent-volume repos'
   url:
   hn_url: https://news.ycombinator.com/item?id=50536468
-  score: 87
-  author: ''
+  score: 89
+  author: yonasb
   posted_at: '2026-11-17T19:01:43Z'
-  fetched_at: '2026-11-18T20:06:47Z'
-  article_url:
-  article_fetch_status: skipped
-  article_fetched_at: '2026-11-18T20:06:47Z'
-  raw_comment_count: 42
+  fetched_at: '2026-12-04T09:32:57Z'
+  raw_comment_count: 54
 comments:
 - id: '50536781'
   parent_id: '50536468'
@@ -362,6 +359,146 @@ comments:
   text: Fair enough, brother. I am a fussy customer :) More power to you.
   score: 0
   posted_at: '2026-11-18T19:23:17Z'
+- id: '50551543'
+  parent_id: '50544169'
+  author: yonasb
+  text: Great question! We included some details on agent PR token usage and runner
+    minutes usage in the actual benchmark PRs (example <a href="https:&#x2F;&#x2F;github.com&#x2F;starsling-demo-org&#x2F;benchmark-chatwoot&#x2F;pull&#x2F;1"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;starsling-demo-org&#x2F;benchmark-chatwoot&#x2F;pul...</a>).
+    For that optimization, it cut merges to main time in half which is far more than
+    the inference cost us (based on their public usage <a href="https:&#x2F;&#x2F;github.com&#x2F;chatwoot&#x2F;chatwoot&#x2F;actions&#x2F;metrics&#x2F;usage?dateRangeType=DATE_RANGE_TYPE_PREVIOUS_MONTH"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;chatwoot&#x2F;chatwoot&#x2F;actions&#x2F;metrics&#x2F;usage?d...</a>).<p>So
+    short answer is that usually the CI min savings our agent loop finds far outweigh
+    our spend on the optimizations themselves on large repos. On smaller repos less
+    so (I don&#x27;t have a clear answer on exactly what size). But we also don&#x27;t
+    charge for optimizations (they&#x27;re included in runner minutes which are priced
+    the same as competitors) so it&#x27;s more of an internal question for us we&#x27;ll
+    figure out as our business matures.
+  score: 0
+  posted_at: '2026-11-18T20:15:18Z'
+- id: '50551720'
+  parent_id: '50543955'
+  author: yonasb
+  text: Ha! Agents keep making CI slower, so we figured agents should be the ones
+    making it faster again :)
+  score: 0
+  posted_at: '2026-11-18T20:30:16Z'
+- id: '50552815'
+  parent_id: '50536468'
+  author: codedrift_
+  text: In a former life, I ran platform teams and the CI speedups we fought for rarely
+    lasted. A few months later someone adds a sleep to a test or a new job skips the
+    cache, and the build is slow again.<p>How does StarSling handle that drift? Does
+    the loop keep watching a workflow after a PR merges, and will it catch a regression
+    on a win it already shipped?
+  score: 0
+  posted_at: '2026-11-18T22:00:43Z'
+- id: '50553358'
+  parent_id: '50552815'
+  author: yonasb
+  text: That constant battle you&#x27;re describing is exactly why having agents part
+    of your hosted runners is valuable. Our agents continuously watch your telemetry,
+    code changes, and runs to find more optimizations. When a PR merges, the agents
+    will catch any regressions and open a fix or revert.<p>Given your past experience,
+    is StarSling solving the drift issue the way you&#x27;d want it to be solved?
+    Would love to hear any ideas you have for what the ideal solution would look like.
+  score: 0
+  posted_at: '2026-11-18T22:39:40Z'
+- id: '50553411'
+  parent_id: '50550809'
+  author: yonasb
+  text: Ha, you&#x27;re just further along the CI journey :)
+  score: 0
+  posted_at: '2026-11-18T22:43:43Z'
+- id: '50554411'
+  parent_id: '50536468'
+  author: Shexfer
+  text: 'The parity check — same test IDs, same coverage — answers the &quot;re-sharding
+    vs deleting tests&quot; worry, but it still trusts the test set as the oracle.
+    The failure I&#x27;d want guarded is a change that keeps the same tests but makes
+    them faster by weakening what they assert: a looser timeout, a mocked dependency,
+    a skipped setup.<p>Is the agent diffing the test bodies as well as the run results?
+    A guard on test-file changes would make the speedup claim much easier to trust.'
+  score: 0
+  posted_at: '2026-11-19T00:34:06Z'
+- id: '50557949'
+  parent_id: '50536468'
+  author: ansh25lehri
+  text: |-
+    Interesting concept. Is there a plan to support Kubernetes-native CI like
+    Argo Workflows, or is GitHub Actions the focus for now?<p>Also, since some wins come from app code (like the better-auth fix), how do
+    you decide when a change outside the workflow&#x2F;test files is in scope? Beyond
+    the test-parity check, is there a guardrail on how much business code the
+    agent can touch?
+  score: 0
+  posted_at: '2026-11-19T09:38:13Z'
+- id: '50559125'
+  parent_id: '50536468'
+  author: devkumardev2001
+  text: 'Same test IDs on both runs is the right bar. I’d add one more check before
+    calling a re-shard a win: Playwright shards by file, not by individual test. So
+    equal file counts don’t mean equal workloads. One slow file can dominate a shard,
+    and once it moves, another may become the bottleneck. Track the longest shard’s
+    duration over time, not just the median.<p>On Bnjoroge’s question, compare the
+    total test count in the merged report with npx playwright test --list on the same
+    commit. That gives you a simple check that the expected tests are represented
+    in the results.<p>Two lessons from running Playwright in Kubernetes: CPU throttling
+    can cause timeouts that look like flaky tests, so monitor throttling before increasing
+    retries. And keep flaky tests in a separate, non-blocking job rather than letting
+    an optimizer remove them. Otherwise, you improve the metric without fixing the
+    underlying issue.<p>Disclosure: I work on TestDino, a Playwright reporting tool.'
+  score: 0
+  posted_at: '2026-11-19T12:15:46Z'
+- id: '50563509'
+  parent_id: '50553358'
+  author: codedrift_
+  text: I think it&#x27;s solving some of it, yeah. Most teams never catch it at all,
+    so something watching on merge is huge. About the only thing I&#x27;d really pine
+    for is StarSling to also add in regression prevention.<p>If the cause of slowdown
+    has a fix, we should be able to add pre-commit checks that prevent the bad behavior
+    going forward. Otherwise I&#x27;m afraid it&#x27;ll creep back in.<p>Good news
+    though, you can verify that a code check StarSling writes prevents the regression
+    since you&#x27;ve already got all the testing infra built. It&#x27;s just anything
+    that runs earlier in the process will be cheaper, predictable, and faster.
+  score: 0
+  posted_at: '2026-11-19T17:56:41Z'
+- id: '50570145'
+  parent_id: '50559125'
+  author: marcos0811258
+  text: 'You&#x27;re right that file-level sharding is the trap. Setting fullyParallel:
+    true makes Playwright shard individual tests instead of whole files. It balances
+    by test count, not runtime, so your longest-shard tracking still matters.<p>The
+    totals check gets easier with the blob reporter: run each shard with reporter:
+    &#x27;blob&#x27;, then npx playwright merge-reports --reporter html .&#x2F;all-blob-reports.
+    You get one report containing every shard&#x27;s tests, so a mismatch against
+    --list stands out.<p>On throttling, workers default to half the logical CPU cores,
+    and the workers option also accepts a percentage. If the count the runner picks
+    is above your CPU limit, timeouts follow. Set workers explicitly in the pod config.'
+  score: 0
+  posted_at: '2026-11-20T04:23:47Z'
+- id: '50573374'
+  parent_id: '50540574'
+  author: brunoarueira
+  text: If I recall correctly it wasn&#x27;t any rocket science, just reconfigured
+    the way docker multi stage was done and use github actions cache, to reuse it
+    better
+  score: 0
+  posted_at: '2026-11-20T11:45:13Z'
+- id: '50675566'
+  parent_id: '50536468'
+  author: ee-studio
+  text: Auto-improving CI suites in agent-heavy workflows solves a real pain point,
+    but the critical risk is eroding your test oracle. There is a sharp line between
+    repairing checks and improving testing.<p>If an AI agent automatically updates
+    a failing check to match whatever code another agent just generated, it risks
+    turning a real regression into a false pass. AI is brilliant at repairing low-level
+    maintenance plumbing—adjusting locators or API contract boilerplate after explicit
+    schema updates. But evaluating whether a changed behavior represents actual value
+    or a subtle bug requires human judgment.<p>How does StarSling distinguish between
+    repairing broken maintenance plumbing and silently accepting behavioral regressions
+    introduced by upstream coding agents?
+  score: 0
+  posted_at: '2026-11-28T07:37:00Z'
 article:
   url:
   title:
@@ -369,4 +506,4 @@ article:
   content:
   error:
   fetched_at: '2026-11-18T20:06:47Z'
-archived_at: '2026-11-18T20:06:48Z'
+archived_at: '2026-12-04T09:33:09Z'

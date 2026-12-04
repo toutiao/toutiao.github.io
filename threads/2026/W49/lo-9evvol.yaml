@@ -1,0 +1,167 @@
+---
+post:
+  id: lo-9evvol
+  source: lobsters
+  title: An interactive reading of the leaked Windows XP source code
+  url: https://lr0.org/blog/p/winxp/
+  hn_url: https://lobste.rs/s/9evvol
+  score: 29
+  author: dgv
+  posted_at: '2026-12-03T19:04:00Z'
+  fetched_at: '2026-12-04T09:32:51Z'
+  article_url: https://lr0.org/blog/p/winxp/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-04T09:32:52Z'
+  raw_comment_count: 6
+  tags:
+  - historical
+  - windows
+comments:
+- id: lo-il1djt
+  parent_id: '0'
+  author: hailey
+  text: Scrolling on this website is amazingly scuffed on iOS Safari. Haven’t tried
+    on desktop. Perhaps to do with the LLM-written JavaScript?
+  score: 8
+  posted_at: '2026-12-03T22:06:42Z'
+- id: lo-zgfx5j
+  parent_id: '0'
+  author: wrs
+  text: |-
+    Oh man, this is a trip down memory lane. I arrived at Microsoft in 1996, worked on Shell, IE, Redshark, System Restore, etc., and did a lot of personal spelunking much like this out of sheer curiosity. The Windows codebase was still relatively young and had a lot of places with this “small team” feel (especially the pre-NT code that was ported over from Win9x). And most of the people on the Shell team were continuous from those days, too.
+    The “lame button” is a thing I prototyped but somebody else turned it in the shipping code…I don’t think that name is my fault.
+  score: 10
+  posted_at: '2026-12-03T22:33:58Z'
+- id: lo-eddcuy
+  parent_id: '0'
+  author: joshka
+  text: on the desktop, when you scroll past a certain point, it flash loads stuff
+    on the right side. I was interested in what the article had to say, but the constant
+    flash of new stuff on the right side put me off early enough that I didn't read.
+    This feels like a stylistic choice that is regardless of LLM written js.
+  score: 4
+  posted_at: '2026-12-03T22:39:43Z'
+- id: lo-zerrrh
+  parent_id: '0'
+  author: bonaldi
+  text: that was quite an incredible presentation, easily doubled the nostalgia rush
+  score: 4
+  posted_at: '2026-12-04T01:23:51Z'
+- id: lo-1admkx
+  parent_id: '0'
+  author: wgx
+  text: It’s chopping up scrolled chunks into glitchy blocks for me. Unreadable. XD
+  score: 1
+  posted_at: '2026-12-04T06:11:23Z'
+- id: lo-gev6xd
+  parent_id: '0'
+  author: sanqui
+  text: The prose is sloppy in many places and the article is probably too long for
+    its own good.  I have to say I fought through it because I enjoyed learning the
+    facts (or more like trivia), but I was close to closing the tab multiple times
+    as the author's own voice faded into LLM prose. As for the entire fancy presentation,
+    it was a bit janky and jarring... the reconstructed UI is uncanny in so many places.  I
+    have mixed feelings on the piece.
+  score: 2
+  posted_at: '2026-12-04T08:53:57Z'
+article:
+  url: https://lr0.org/blog/p/winxp/
+  title: An interactive reading of the leaked Windows XP source code | La Vita Nouva
+  fetch_status: success
+  content: |-
+    Sep 26, 2026
+
+    # ¶
+
+    ※ ※ ※
+
+    # An interactive reading of the leaked Windows XP source code
+
+    Windows XP turns 25 very soon.Windows XP anniversaryI was writing this in Sept 2026, as of time of editing, XP is 25 and many weeks old It came out on the 25th of October 2001, a lot of people learned what a computer is on it, maybe not for the best as I [argued](/diary/2025-11-25/#qyuh7gs0ksk0) before.
+
+    Six years ago an image board user [leaked](https://web.archive.org/web/20210929071344/https://www.theverge.com/2020/9/25/21455655/microsoft-windows-xp-source-code-leak) Windows Server 2003 source code along with other older leaks and I was expecting to read some kind of analysis and people digging into it, perhaps someone finally validating claims about the NSA backdoor or some fun readings, kind of Computer History Museum stuff. I really enjoy reading historical code, especially now that most code I read is LLM generated, I was expecting someone doing something with that leak very soon, but so far all what I could find are low-quality videos showing funny comments in the source code and looking for curses.
+
+    I wanted to know what was going on, how they built it, because the development of Windows really predates a lot of the things I know about building software. So last month I started having inside looks into the source.
+
+    The demos in the blog post run the code visualized, with a great help of LLM free usage, I was able to port them to JavaScript, if I had to approximate something, the demo says so. A few of them load data that also shipped inside retail XP files (for example the boot bitmaps are resources in `ntoskrnl.exe`, and the compatibility entries end up in `sysmain.sdb`).
+
+    ## Abandoned projects
+
+    Windows XP shell has an unshipped alternative to the familiar Start menu, behind a build flag called `FEATURE_STARTPAGE`, a full-screen "Start page prototype", written in [DirectUI](https://betawiki.net/wiki/DirectUI). Press Start and, instead of a menu, the desktop rises over your open windows as a page with "Welcome" and your name in large Trebuchet, reminded me a bit of the beloved Windows 8 [Metro](https://en.wikipedia.org/wiki/Metro_(design_language)) Start Menu. It stays off unless a registry value called `FaultID` is set to 101. The comments say FaultID is a decoy. They picked 101 because it would be hard to guess.
+
+    shell/explorer/tray.cpp, lines 206 to 211
+
+        // FaultID is a decoy so that hackers won't think of trying to enable this feature.
+        LONG lRet = SHRegGetUSValue(REGSTR_PATH_EXPLORER, TEXT("FaultID"), &dwType, &dwData, &cbData, FALSE, &dwDefault, sizeof(dwDefault));
+        if (lRet == ERROR_SUCCESS && dwData == 101) // Some random value not easily guessed
+            s_fEnabled = TRUE;
+        else
+            s_fEnabled = FALSE;
+
+    One detail if you were thinking of trying this on a copy of XP. Explorer checks FaultID. It still needs a build with `FEATURE_STARTPAGE` defined for there to be anything to switch on. I don't see one in the tree, which as far as I can tell rules out the page in retail XP.
+
+    For the version on my blog I had the original artwork and the markup for the page. The rest is a browser putting it on the screen. I put the familiar XP panel next to the reconstructed page.
+
+     ![Source-backed reconstruction of Explorer's unshipped Start page.](/blog/i/winxp/startpage/still.png)
+
+    ![The unshipped Start page reconstructed from original artwork.](/blog/i/winxp/startpage/still.png)
+    _The unshipped Start page, reconstructed from its original artwork. The interactive reconstruction is available on a larger screen._
+
+    I was talking about alternative Start menus, but even the Start button could have looked quite different. There is a theme under `shell/themes/themedir/candy` where you get a rounded Start button, glassy little radio buttons and push buttons that look like shiny capsules. It looks an awful lot like early Mac OS X to me, especially beside the blue and green of XP. Apple [introduced Aqua in January 2000](https://www.apple.com/newsroom/2000/01/05Apple-Unveils-Mac-OS-X/). The date in Candy's metadata is July 13, 2000, for the last update.
+
+    shell/themes/themedir/candy/themes.ini, lines 5 to 14
+
+        [documentation]
+        DisplayName = Candy
+        LastUpdated = 07/13/00
+        ToolTip = Ryan's Candy Skeme (for internal use only)
+        Author = t-ryanb
+        Company = Microsoft Corporation
+        Copyright = Copyright © Microsoft Corporation, 2000
+        URL = http://www.microsoft.com
+        Version = .10
+        Description = Whistler skin with eye candy
+
+    In the blog demo the pictures are from Candy and Luna. I put together the controls I had images for, so you can hold the button down or move the mouse over it, tick the checkbox, etc. The browser still does the layout and the text (on a smaller screen it's just a picture). There's been [coverage of Candy since the 2020 leak](https://www.macrumors.com/2020/09/26/microsoft-macos-aqua-windows-xp/). The source gives little indication why work on Candy stopped.
+
+    _Selected Candy and Luna controls, reconstructed from the original bitmaps. Candy is incomplete. The interactive preview is available on a larger screen._
+
+    Inactive Window
+
+    Active Window
+    NormalDisabledSelected
+
+    Window text
+
+    Candy (internal)
+
+    There is actually a note of that kind in `shell/ext/neptune`, three lines somebody left to explain the continued existence of a whole directory. Even at the time they figured the code probably wouldn't compile. They hung on to it “if we ever want to pillage it”.
+
+    shell/ext/neptune/neptune.txt, lines 1 to 3
+
+        This directory is for long-term storage of old code from the Neptune project.
+        This code probably doesn't compile; it isn't intended to. It's here so that
+        the work we did then isn't lost if we ever want to pillage it.
+
+    One thing they might have wanted again was the bit that lets you take files and folders in the shell and copy them to a WebDAV server. You even get the address of somebody's test server, `http://aidanl:8088/dav/aidanl/`. The little driver gathers up the files and folders, makes a `DAVStorage` object for that address and copies them into it.
+
+    Suppose all your data lived on the server. What would you keep on the PC? [Ben Slivka](https://benslivka.com/about/), who did the RedShark prototype in 1998 with [Joe Belfiore](https://en.wikipedia.org/wiki/Joe_Belfiore) and [Steve Capps](https://en.wikipedia.org/wiki/Steve_Capps), [describes a secure cache](https://benslivka.com/2020/11/20/before-slack-and-teams-the-windows-service-1998/) you could work with even if the connection went down. In their Neptune service you'd organise your work into projects. Reading the [mail from February 1999](https://www.justice.gov/atr/media/758906/dl?inline=), I don't think the fight was really over the cache. Brad Schick opened the discussion by asking who Neptune should serve.
+
+    > … target AOL customers …
+
+    Schick circulated a memo proposing a shift away from the existing Windows market. [Brad Schick, February 7, 1999, page 4](https://www.justice.gov/atr/media/758906/dl?inline=#page=4).
+
+    Slivka thought they were going to lose if they tried to win the Internet through Windows.
+
+    > … win the Internet using Windows is a losing strategy.
+
+    He agreed with Schick and wanted separate mandates for the Windows and Internet teams. They could still work together where it helped both. [Ben Slivka, February 10, 1999, page 3](https://www.justice.gov/atr/media/758906/dl?inline=#page=3).
+
+    Brad Silverberg wanted the team to set its release schedule without taking on Windows's compatibility obligations.
+
+    > … compatible with existing apps […] windows release schedules …
+
+    Silverberg asked whether Neptune would have to run applications like Office. He thought the project needed a separate name and an independent team so it could address the needs of connected consumers and ship without waiting for the next Windows release. He pointed to Internet Explorer as a precedent for releasing separately. [Brad Silverberg, February 14, 1999, pages 2–3](https:/
+  error:
+  fetched_at: '2026-12-04T09:32:52Z'
+archived_at: '2026-12-04T09:32:52Z'

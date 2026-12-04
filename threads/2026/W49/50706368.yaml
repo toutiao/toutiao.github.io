@@ -1,0 +1,594 @@
+---
+post:
+  id: '50706368'
+  title: 'Show HN: ArchLang – floor plans as code, compiled to SVG/DXF/PDF'
+  url: https://playground.archlang.uk/
+  hn_url: https://news.ycombinator.com/item?id=50706368
+  score: 232
+  author: ''
+  posted_at: '2026-11-30T21:08:14Z'
+  fetched_at: '2026-12-04T09:32:31Z'
+  article_url: https://playground.archlang.uk/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-04T09:32:31Z'
+  raw_comment_count: 61
+comments:
+- id: '50706380'
+  parent_id: '50706368'
+  author: chanmeng
+  text: |-
+    Hi HN. I&#x27;m the solo maintainer of ArchLang, an open-source DSL and compiler for floor plans.<p>You write plain-text `.arch` source describing walls, rooms, doors, windows and furniture, and it compiles — deterministically — to SVG, DXF and PDF. Same source in, byte-identical bytes out. It isn&#x27;t a renderer that draws a nice picture: it&#x27;s a compiler with a linter and a geometric validator, and `compile()` never throws. Errors come back as data, each with a byte span and, where the fix is mechanical, the edit that fixes it. This is what the library&#x27;s `compile()` returns:<p><pre><code>  {
+        &quot;code&quot;: &quot;E_ATTACH_POS_RANGE&quot;,
+        &quot;severity&quot;: &quot;error&quot;,
+        &quot;message&quot;: &quot;Door \&quot;d1\&quot; attachment position 30000 mm is outside the wall run (0…18000)&quot;,
+        &quot;fixes&quot;: [{
+          &quot;title&quot;: &quot;clamp the attachment position to 18000&quot;,
+          &quot;applicability&quot;: &quot;machine-applicable&quot;,
+          &quot;edits&quot;: [{ &quot;span&quot;: { &quot;start&quot;: 170, &quot;end&quot;: 184 }, &quot;newText&quot;: &quot;on w1 at 18000&quot; }]
+        }]
+      }
+    </code></pre>
+    That&#x27;s what `arch fix` applies, and it&#x27;s why a model can correct its own source without a human in the loop.<p>The other half is that you can interrogate a plan without looking at it. `arch describe --json` gives rooms, exact areas, adjacency and an access graph; `arch lint --json` gives soundness warnings like `W_ROOM_DISCONNECTED` — <i>&quot;Room &quot;Kitchen&quot; has no door or opening — it can&#x27;t be entered.&quot;</i> A text-only model can check its own work.<p>The same source also gives a 3D preview. A separate package, archlang-3d, extrudes the compiled plan (walls, openings, floors, stairs, furniture, outdoor surfaces and fences in flat colours), checks it against the plan, and you can download it as a GLB from the playground or the CLI (the CLI validates it). It&#x27;s a preview of the plan, not a renderer: stairs are built from the plan&#x27;s own geometry, there are no pitched roofs or balcony railings yet, and no sections, elevations or BIM. It&#x27;s in the playground, and there&#x27;s a page with a few plans beside their 3D previews: <a href="https:&#x2F;&#x2F;archlang.uk&#x2F;3d" rel="nofollow">https:&#x2F;&#x2F;archlang.uk&#x2F;3d</a><p>Why a DSL, and why I think it matters right now. The thing that pushed me to build this is the way image-generating AI &quot;design&quot; tools output a picture you have to take on faith. When Adam launched its text-to-CAD tool here (<a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=48572553">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=48572553</a>), the sharpest criticism was that the demo models looked like the thing but weren&#x27;t manufacturable, and that natural language is a poor way to specify tolerances and constraints. A DSL is my answer to that. When a model writes ArchLang, its output isn&#x27;t a hallucinated picture — it&#x27;s source you can read, diff, version-control, and correct, and the compiler mechanically checks it. (I want to be honest: whether that auditability is worth paying for is a hypothesis I&#x27;m testing, not a settled fact.)<p>If the comparison helps: it&#x27;s the Typst-and-LaTeX bargain applied to a drawing. The source is the thing you keep; the drawing is what the compiler makes of it.<p>Honest limitations, up front:<p>- The language draws a plan, and only a plan. Heights, sills and heads exist in the language, but they draw nothing — a floor plan is a horizontal cut. No sections, no elevations: a plan-level `section` mark draws only the cut line and the look direction, not a section drawing. The 3D preview is a separate package that extrudes the compiled plan: flat colours, stairs from the plan&#x27;s own geometry, no pitched roofs or balcony railings yet, and you do not edit it.<p>- No BIM, no IFC, no round-trip. DXF export is one-way, for a draftsperson to open. Importing a building model back isn&#x27;t something it does today.<p>- No structural, no MEP, no code compliance — and that last one is a deliberate refusal, not a gap. Asserting standards compliance is a liability claim I won&#x27;t make.<p>- Three things are measured; the rest is advisory, and the code says so. Reachability (a real modeled access graph), areas (shoelace arithmetic), and byte-identical determinism are facts. Clear widths and walk distances are computed on a coarse grid and are explicitly advisory — the ADR calls them that. I&#x27;d rather tell you which numbers to trust than let you assume all of them.<p>- This is a concept&#x2F;schematic tool, not a permit set. The output is dimensioned, internally consistent and exports to real CAD, but it is not stamped construction documents and you can&#x27;t pull a permit from it. Anyone claiming their AI tool produces permit-ready drawings is overselling.<p>- Solo maintainer, MIT-licensed, 97 GitHub stars. Bus factor of one, and I&#x27;d rather say so than have you find out. The license is chosen precisely so the format outlives me if it&#x27;s worth keeping.<p>Touch it here (no signup, no waitlist):<p>- Playground (compiles in your browser, nothing sent to a server): <a href="https:&#x2F;&#x2F;playground.archlang.uk" rel="nofollow">https:&#x2F;&#x2F;playground.archlang.uk</a><p>- Docs: <a href="https:&#x2F;&#x2F;archlang.uk" rel="nofollow">https:&#x2F;&#x2F;archlang.uk</a><p>- Source (MIT): <a href="https:&#x2F;&#x2F;github.com&#x2F;ChanMeng666&#x2F;archlang" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;ChanMeng666&#x2F;archlang</a><p>- `npx @chanmeng666&#x2F;archlang compile plan.arch` — no required runtime dependencies (PNG and PDF use optional ones). There&#x27;s also a VS Code extension and an MCP server (`npx -y @chanmeng666&#x2F;archlang-mcp`, or hosted at `<a href="https:&#x2F;&#x2F;mcp.archlang.uk&#x2F;mcp" rel="nofollow">https:&#x2F;&#x2F;mcp.archlang.uk&#x2F;mcp</a>` with no sign-in; the hosted one returns SVG, text and Plan JSON, while DXF and PDF come from the CLI) so an agent can compile and lint against it directly.<p>I also built a commercial product on top of this (an AI tool that writes ArchLang for people planning a build) — happy to talk about it if asked, but ArchLang itself is the thing I&#x27;m showing today, and it stands alone. Ask me anything, especially the hard questions about what it can&#x27;t do.
+  score: 0
+  posted_at: '2026-11-30T21:08:50Z'
+- id: '50734144'
+  parent_id: '50706368'
+  author: brudgers
+  text: Landing page for archlang, <a href="https:&#x2F;&#x2F;archlang.uk&#x2F;" rel="nofollow">https:&#x2F;&#x2F;archlang.uk&#x2F;</a>
+  score: 0
+  posted_at: '2026-12-02T19:07:55Z'
+- id: '50746495'
+  parent_id: '50706368'
+  author: jstanley
+  text: FYI chanmeng I think the reason your comment is dead is because it is LLM-generated.
+  score: 0
+  posted_at: '2026-12-03T14:46:01Z'
+- id: '50746548'
+  parent_id: '50706368'
+  author: dolmen
+  text: Stairs?
+  score: 0
+  posted_at: '2026-12-03T14:49:41Z'
+- id: '50746641'
+  parent_id: '50706368'
+  author: jiggunjer
+  text: Interesting applications for game design too perhaps. I was looking for a
+    way to design terrain maps using a 2d plan language.
+  score: 0
+  posted_at: '2026-12-03T14:55:48Z'
+- id: '50746829'
+  parent_id: '50706368'
+  author: wm44821
+  text: would be nice if cursor placement in the source highlighted the respective
+    part of the rendering.
+  score: 0
+  posted_at: '2026-12-03T15:06:11Z'
+- id: '50746870'
+  parent_id: '50706368'
+  author: arendtio
+  text: Pretty cool! Is it possible to have multiple floors on top of each other?
+  score: 0
+  posted_at: '2026-12-03T15:09:05Z'
+- id: '50747038'
+  parent_id: '50746548'
+  author: anentropic
+  text: <a href="https:&#x2F;&#x2F;archlang.uk&#x2F;reference#vertical-circulation-%E2%80%94-stair-elevator-escalator-v1-21"
+    rel="nofollow">https:&#x2F;&#x2F;archlang.uk&#x2F;reference#vertical-circulation-%E2%80%94...</a>
+    ?
+  score: 0
+  posted_at: '2026-12-03T15:17:27Z'
+- id: '50747047'
+  parent_id: '50706368'
+  author: larodi
+  text: Love it, hope it gets good adoption!
+  score: 0
+  posted_at: '2026-12-03T15:18:07Z'
+- id: '50747091'
+  parent_id: '50706368'
+  author: Hasz
+  text: |-
+    This is cool.<p>A couple thoughts:<p>- 3d render seems borked, windows&#x2F;doors show as flat void floating in space.<p>- I am personally much more interested in the mechanicals and structural design than things like rugs. US standards are going to be quite different than the UK, eg cavity walls frammed 24-16&quot; OC vs whatever the UK uses.<p>- units :)<p>- it would be cool to have your integrated ide highlight the render, eg if I click on<p>```
+    furniture sofa in r_live anchor bottom-left flush inset 250 size 900x2000 label &quot;Sofa&quot;
+    ```<p>I see that object highlighted.<p>- electrical, plumbing, hvac penetrations planning is imo quite important, along with a DRC system to check you comply with xyz code.<p>- multiple floors would be cool<p>Anyways, 2c driveby comments, cool project.
+  score: 0
+  posted_at: '2026-12-03T15:20:42Z'
+- id: '50747095'
+  parent_id: '50706368'
+  author: hard_times
+  text: Can it do something like an auditorium with concentric seat arrangement, I
+    wonder?
+  score: 0
+  posted_at: '2026-12-03T15:21:00Z'
+- id: '50747152'
+  parent_id: '50706368'
+  author: bttf
+  text: Why isn&#x27;t IKEA using this? For instance, I could convert my empty house
+    into code and then have IKEA send me suggestions.
+  score: 0
+  posted_at: '2026-12-03T15:24:44Z'
+- id: '50747352'
+  parent_id: '50706368'
+  author: sondr3
+  text: Huh, this seems very cool indeed. I&#x27;ve used Sweet Home 3D to model the
+    house we bought last year but that was an exercise in frustration trying to make
+    things line up properly. This looks like something that&#x27;d be fun to try to
+    use to replicate the full layout of the house in.
+  score: 0
+  posted_at: '2026-12-03T15:36:56Z'
+- id: '50747481'
+  parent_id: '50706368'
+  author: Code__Block
+  text: huh, very cool indeed !
+  score: 0
+  posted_at: '2026-12-03T15:44:18Z'
+- id: '50747519'
+  parent_id: '50706368'
+  author: CyLith
+  text: This is great if you are designing a house, but less useful for reconstructing
+    an as-built. The main frustration I have is that it&#x27;s not easy to translate
+    physical measurements into the quantities needed. It&#x27;s odd to me that rooms
+    are measured from the centerline of the wall, rather than edge to edge, which
+    is what you&#x27;d measure with a tape measure or a laser ruler.<p>I have been
+    trying to vibe code a proof of concept house-to-cad system where you feed it measurements
+    and it uses a SLAM-like process to reconcile your measurements into a coherent
+    house model. If anyone knows of something, let me know. Or please make it!
+  score: 0
+  posted_at: '2026-12-03T15:46:44Z'
+- id: '50747559'
+  parent_id: '50747352'
+  author: zdc1
+  text: I went through a few 3D options when planning my kitchen rennovation before
+    realising I&#x27;d need bite the bullet and learn QCAD. (This was more for planning
+    placements and cabinets to the millimetre rather than mockups&#x2F;aesthetics
+    though.)
+  score: 0
+  posted_at: '2026-12-03T15:48:48Z'
+- id: '50747721'
+  parent_id: '50706368'
+  author: origini
+  text: 'Very nice.<p>I will check it out for my current project:<p>Personal digital
+    twin.<p>Designing and building a virtual twin of my flat and my future house i
+    want to be able to plan my dream farm before i can afford it and it will allow
+    me to priotize things like a greenhouse over a forge etc.<p>And depending if i
+    will ever have the money or have to rebuild something: it should be possible to
+    autogenerate random layouts of a perfect house. Like if your test case is waking
+    up, dressing then going outside and coming in dirty for lunch, all of them have
+    pathes and costs etc. and depending on how often you do, you might be able to
+    plan and get a bauhaus style idea out of it.'
+  score: 0
+  posted_at: '2026-12-03T15:58:00Z'
+- id: '50747756'
+  parent_id: '50706368'
+  author: gwt4life
+  text: Cool. I just wish Claude wouldnt make all websites default to looking like
+    he Anthropic website.
+  score: 0
+  posted_at: '2026-12-03T15:59:45Z'
+- id: '50747874'
+  parent_id: '50706368'
+  author: pwarner
+  text: |-
+    I presume an LLM can write this code? I&#x27;ve got similar ideas for adjacent domains.I think you is the path to LLMs helping in more domains.
+    Message me if you are also thinking of this.
+  score: 0
+  posted_at: '2026-12-03T16:06:19Z'
+- id: '50748137'
+  parent_id: '50747519'
+  author: taylorfinley
+  text: I&#x27;ve been working on adding a feature like that to my carpentry simulator
+    sawdust.diy (woodworker-native SketchUp, use actual carpentry tools and a global
+    material library instead of extruding rectangles). I&#x27;ve got a feature now
+    where you upload a picture of your scrap wood pile and it solves for the closest
+    match in your materials region and adds all the wood to your scene. I&#x27;m trying
+    to extend that to already-built geometry so you can plan a build in your existing
+    space or create a digital twin of your house. I set a constraint on myself of
+    trying to do it without a fancy lidar phone, but the SFM&#x2F;metric depth models
+    I&#x27;ve tried so far really struggle at the task.
+  score: 0
+  posted_at: '2026-12-03T16:21:22Z'
+- id: '50748153'
+  parent_id: '50747874'
+  author: darccio
+  text: It looks like it (and it&#x27;s fine). I&#x27;d dare to say it looks generated
+    with Codex&#x2F;OpenAI models. It&#x27;s very close to my own attempt to build
+    the same using the same stack.<p>I think it&#x27;s a really cool execution.
+  score: 0
+  posted_at: '2026-12-03T16:22:07Z'
+- id: '50748415'
+  parent_id: '50706368'
+  author: asibahi
+  text: I expected this to be a bit more substantial than it is.<p>I expected some
+    sort of solver where you list the rooms and their sizes and their requirements
+    (window&#x2F;no window) and it would give you a floor plan.<p>This is just good
+    old drawing by text.
+  score: 0
+  posted_at: '2026-12-03T16:37:00Z'
+- id: '50748449'
+  parent_id: '50706368'
+  author: js8
+  text: Funny, like half of my coworkers vibecoded their own home planning application;
+    must be the most popular use case.
+  score: 0
+  posted_at: '2026-12-03T16:38:34Z'
+- id: '50748458'
+  parent_id: '50706368'
+  author: DrNosferatu
+  text: So now LLMs will be able design floor plans!
+  score: 0
+  posted_at: '2026-12-03T16:39:02Z'
+- id: '50748467'
+  parent_id: '50706368'
+  author: hk1337
+  text: This would be nice in collaboration with an app that can create floor plans
+    from images. Looks like there’s an mcp ability so that is likely.
+  score: 0
+  posted_at: '2026-12-03T16:40:01Z'
+- id: '50748474'
+  parent_id: '50747519'
+  author: roel_v
+  text: What is the problem you&#x27;re having? I walked around my house with my phone,
+    videoing everything, took a few reference measurements, Codex then derived a 3d
+    model of my house in Blender, and wrote Blender plugins to export per room pdfs
+    with floor layouts. It has layers for my furniture and decorations, detects light
+    switches and lights, etc. It also made hvac and electricity schematics, I had
+    to feed it a bit more info of course, can&#x27;t derive that only from video.
+  score: 0
+  posted_at: '2026-12-03T16:40:45Z'
+- id: '50748647'
+  parent_id: '50706368'
+  author: anentropic
+  text: I have used SketchUp MCP&#x2F;Claude connector before<p>and the other week
+    here there was a vibecoded open clone of SketchUp<p>this looks worth a try
+  score: 0
+  posted_at: '2026-12-03T16:52:56Z'
+- id: '50748916'
+  parent_id: '50706368'
+  author: tomaytotomato
+  text: If you could apply this to Blender and remove the need for BPY (Blender Python
+    scripting) this would be awesome
+  score: 0
+  posted_at: '2026-12-03T17:08:36Z'
+- id: '50748973'
+  parent_id: '50706380'
+  author: speps
+  text: In the &quot;Riverside House&quot; showcase, when you switch between L1 and
+    L2, the floor plan doesn&#x27;t match between the two. How hard would it be make
+    it match? There&#x27;s a slight offset which makes it hard to visual match when
+    switching.
+  score: 0
+  posted_at: '2026-12-03T17:11:12Z'
+- id: '50749302'
+  parent_id: '50706380'
+  author: bklyn11201
+  text: Very cool!<p>What needs to be done to make this USA friendly (e.g., measurements
+    and code compliance)? Are you looking for PRs or issues?<p>What is your take on
+    other recent projects in the space like MutinyBIM or OpenTakeoff?
+  score: 0
+  posted_at: '2026-12-03T17:28:55Z'
+- id: '50749323'
+  parent_id: '50706368'
+  author: sheepscreek
+  text: 'Coolest thing that I&#x27;ve seen in a few days. Great for testing different
+    ideas around the house and visualizing the end result. A sort of whiteboard for
+    reorganizing furniture or interior decoration.<p>I might hack away at it - add
+    drag drop items on the 2D chart (such as from Nvidia&#x27;s vast 3D items collection
+    on Hugging Face[1]), or just have LLM write it in code, then adding a 3D walkthrough
+    becomes trivial. You&#x27;ve already done 95% of the work for it!<p>[1]: <a href="https:&#x2F;&#x2F;huggingface.co&#x2F;datasets&#x2F;nvidia&#x2F;simready-assets"
+    rel="nofollow">https:&#x2F;&#x2F;huggingface.co&#x2F;datasets&#x2F;nvidia&#x2F;simready-assets</a>'
+  score: 0
+  posted_at: '2026-12-03T17:30:25Z'
+- id: '50749650'
+  parent_id: '50748474'
+  author: bloopernova
+  text: This is such a good idea, did you follow an existing workflow and if so may
+    I have a link?
+  score: 0
+  posted_at: '2026-12-03T17:48:49Z'
+- id: '50749674'
+  parent_id: '50706368'
+  author: exabrial
+  text: I love it, one nit:<p>Can we please not do infinite scroll in all dimensions
+    anymore? Apple can&#x27;t even make it not suck. It was terrible then, and it
+    was even worse when we all endured Figma.<p>Normal books have pages. If you print,
+    you&#x27;ll have pages. Pages are great!
+  score: 0
+  posted_at: '2026-12-03T17:50:23Z'
+- id: '50750031'
+  parent_id: '50748137'
+  author: loveiswork
+  text: Sawdust rules, thank you for building it!
+  score: 0
+  posted_at: '2026-12-03T18:12:48Z'
+- id: '50750134'
+  parent_id: '50749650'
+  author: roel_v
+  text: No I just made it up as I went along. I didn&#x27;t think this would be anything
+    special that anyone else would be interested in. Quite frankly I just speak a
+    half-assed idea into Codex and it filters through my braindump. It corrects the
+    things where I skipped over certain details, and then it comes up with better
+    ways to do it.<p>If you want you can email me and I&#x27;ll send you the Blender
+    file and you can have a look. It did things like program parts of the Blender
+    user interface so that I could have  predefined views, and checkboxes or dropdowns
+    (so that I can turn off the front wall or the side wall, so that I could have
+    cutaways through my house, that sort of stuff).<p>I wish I could say that I thought
+    of it myself to have it program this sort of stuff into Blender but it actually
+    came up with that itself so I can&#x27;t even take credit for that.<p>One thing
+    that I did do is tell it, &quot;Hey, some of the furniture that you found in these
+    videos is from IKEA. If you recognize those, look on the IKEA website and you
+    can use the dimensions for reference for measurements of the other things.&quot;
+    It actually worked quite well even. Amazing.
+  score: 0
+  posted_at: '2026-12-03T18:18:52Z'
+- id: '50750684'
+  parent_id: '50750134'
+  author: veverkap
+  text: Did you have Codex process the video or did you take stills?
+  score: 0
+  posted_at: '2026-12-03T18:56:50Z'
+- id: '50750812'
+  parent_id: '50750031'
+  author: taylorfinley
+  text: Aw man, you made me smile! Thanks for using it.
+  score: 0
+  posted_at: '2026-12-03T19:06:13Z'
+- id: '50750869'
+  parent_id: '50750684'
+  author: roel_v
+  text: Codex took stills. I told it &#x27;analyse the video&#x27;, it will bisect
+    it with ffmpeg to find cutovers between &#x27;scenes&#x27; (in my case, rooms,
+    and specific angles of rooms) so that it has representative stills of everything.
+    Unless I tell it &#x27;go back to this and this door&#x27; or whatever, and then
+    it will find specifically that part.<p>In fact what I did was even more low-effort.
+    I just took a video with my phone. I have Dropbox on my phone. It automatically
+    uploads and synchronizes with my desktop so I just told Codex, &quot;Look on my
+    camera uploads on my local Dropbox and analyze the latest video I took 10 minutes
+    ago.&quot; I use that workflow often nowadays, with photis and videos.
+  score: 0
+  posted_at: '2026-12-03T19:10:50Z'
+- id: '50751154'
+  parent_id: '50750869'
+  author: bloopernova
+  text: That&#x27;s not low effort, it&#x27;s great!
+  score: 0
+  posted_at: '2026-12-03T19:29:35Z'
+- id: '50751294'
+  parent_id: '50706368'
+  author: cauterize
+  text: Possible to add Doom map as a compile output?
+  score: 0
+  posted_at: '2026-12-03T19:38:43Z'
+- id: '50751336'
+  parent_id: '50706368'
+  author: Multicomp
+  text: very cool! i would love to see this as a battlemaps as code tool, then an
+    extension where one can have world state like treasure chests, but thats just
+    me wanting to build out a ttrpg metaverse for my own personal gaming group. image
+    diffusion and procedual drawing works-ish but determinism via something like code
+    seems necessary.
+  score: 0
+  posted_at: '2026-12-03T19:42:17Z'
+- id: '50751369'
+  parent_id: '50706368'
+  author: 0fflineuser
+  text: |-
+    I am currently making the floorplan of my home for a better home assistant dashboard.<p>I used sweethome3d to design the plan of my house.
+    I used blender to add the lights and to generate the renders for each light when on&#x2F;off and gimp to add buttons that I can click once the floor plan is imported in home assistant.<p>Each of these has app have mcp that are available, blender is a first party one but not the other 2 but they still work great and it did speed up the process quite a bit.<p>I guess this could have been a good alternative to sweethome3d even though sweethome3d really is very very simple to use.
+  score: 0
+  posted_at: '2026-12-03T19:46:11Z'
+- id: '50751522'
+  parent_id: '50747519'
+  author: sterlinm
+  text: |-
+    I&#x27;ve been working on the exact same thing! Nothing to share yet, but if you find anything great please let me know. If my side project ever succeeds I&#x27;ll share it.<p>I&#x27;ve got blueprints and 3d models from the original design of the house, but there are many discrepancies and I want a system for reconciling things using some sort of probabilistic framework.<p>Two semi-relevant projects that caught my eye when researching this:<p><a href="https:&#x2F;&#x2F;github.com&#x2F;pascalorg&#x2F;editor&#x2F;tree&#x2F;main" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;pascalorg&#x2F;editor&#x2F;tree&#x2F;main</a>
+    <a href="https:&#x2F;&#x2F;arxiv.org&#x2F;html&#x2F;2611.34932v1" rel="nofollow">https:&#x2F;&#x2F;arxiv.org&#x2F;html&#x2F;2611.34932v1</a>
+  score: 0
+  posted_at: '2026-12-03T19:57:51Z'
+- id: '50751634'
+  parent_id: '50746829'
+  author: globular-toast
+  text: I was actually surprised it didn&#x27;t have this. Too much time spent in
+    browser dev tools maybe...
+  score: 0
+  posted_at: '2026-12-03T20:06:16Z'
+- id: '50752041'
+  parent_id: '50706380'
+  author: jgord
+  text: nice work, and appreciate the intro writeup here.
+  score: 0
+  posted_at: '2026-12-03T20:35:23Z'
+- id: '50752113'
+  parent_id: '50748474'
+  author: sneak
+  text: What did you&#x2F;Codex use to convert the video to a 3d model, or at least
+    3d data?
+  score: 0
+  posted_at: '2026-12-03T20:40:04Z'
+- id: '50752230'
+  parent_id: '50748137'
+  author: davedigerati
+  text: this is freaking genius!  is it one of the old Ruby-based plugins? (circa
+    2018 user here, refused to go to the cloud)
+  score: 0
+  posted_at: '2026-12-03T20:47:49Z'
+- id: '50752254'
+  parent_id: '50748474'
+  author: davedigerati
+  text: how intensive was the work for Codex, do you think the $20&#x2F;MO plan can
+    do this or would it need the Pro?
+  score: 0
+  posted_at: '2026-12-03T20:49:28Z'
+- id: '50752540'
+  parent_id: '50706380'
+  author: RonanSoleste
+  text: I was just starting with a complete house makeover. This will help me a lot
+    in having good measurements for everything
+  score: 0
+  posted_at: '2026-12-03T21:12:03Z'
+- id: '50752748'
+  parent_id: '50751369'
+  author: rpastuszak
+  text: 'This just reminded me of my little brother who made a hyperrealistic visualisation
+    of his new flat using three.js + Claude. I don&#x27;t think he even touched Blender.<p>And
+    it looks really well: exact shape&#x2F;dimensions, materials, light, raytraced
+    rendering for screenshots. You can walk around (FPP), control the environment
+    incl. the lights, and even grab a beer from the fridge (and you have to put it
+    in a recycling bin). It&#x27;s honestly quite impressive given that he doesn&#x27;t
+    code. (He is a designer, however, and he used SH3D before.)<p>Personally, I would
+    lean towards keeping the plans in dsl because it&#x27;s easier for me to tweak,
+    but I don&#x27;t think he&#x27;s regretting his technical choice. And I think
+    I overcomplicate things.<p>Regarding rendering: I also noticed that Opus is quite
+    decent at reconstructing plans from a screenshots and then cleaning them up, turning
+    into whatever presentation later.<p>Btw, did you try using image generation to
+    control lighting instead of Blender? I noticed that the new nano banana does a
+    really good job at this (i.e. in my case, the generated lighting  was weirdly
+    realistic).'
+  score: 0
+  posted_at: '2026-12-03T21:30:56Z'
+- id: '50752778'
+  parent_id: '50749650'
+  author: maxdo
+  text: i had similar experience except i sent to codex an ugly 20y.o. floor plan
+    with writings i barely can read myself, as an output i had 3d model, shopping
+    list with prices. all just plain english do me this and that. yeah, ai is that
+    good.
+  score: 0
+  posted_at: '2026-12-03T21:34:09Z'
+- id: '50752820'
+  parent_id: '50752254'
+  author: roel_v
+  text: I don&#x27;t think I could have done this on the $20 plan, I don&#x27;t really
+    have experience with it. I&#x27;m on the $200 and back when I did this (this was
+    with 6 Astra), I only very rarely used up my quota, although with this I may have
+    and used resets, as it&#x27;s the type of work for which it&#x27;s very easy to
+    spin up multiple agents (one per room, each working on separate files). Now with
+    6.2 Astra and heavy use, although coding and not so much 3d the last few weeks,
+    I do tend to hit the limit early if I don&#x27;t keep an eye on it. I have a little
+    desktop monitor for that though, check out my github :) <a href="https:&#x2F;&#x2F;github.com&#x2F;roel-v&#x2F;CodexMeter-Companion"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;roel-v&#x2F;CodexMeter-Companion</a>
+    (fully coded by Codex of course)
+  score: 0
+  posted_at: '2026-12-03T21:37:56Z'
+- id: '50752866'
+  parent_id: '50752113'
+  author: roel_v
+  text: Codex did the conversion. I told it &#x27;look at the video&#x27; and it then
+    drove Blender through a Blender extension I also wrote (which also lets you annotate
+    Blender models in a way so you can have your agents access those annotations,
+    I haven&#x27;t written up or published that part yet, maybe I should). So Codex
+    basically generates pyblender code which it then executes inside Blender over
+    HTTP.
+  score: 0
+  posted_at: '2026-12-03T21:42:00Z'
+- id: '50753156'
+  parent_id: '50752230'
+  author: taylorfinley
+  text: Thank you! It&#x27;s a full top-to-bottom replacement, inspired by all of
+    the frustration I experienced using SketchUp to design and build my house.<p>It&#x27;s
+    designed with full human&#x2F;agent parity, so every tool has a human UI and an
+    agent UI that can be driven over MCP.<p>It&#x27;s also user extensible, we have
+    a bunch of tool types supported. You can link your agent to your tool&#x27;s user
+    manual and your agent will create a tool definition for your particular model&#x27;s
+    specifications&#x2F;constraints, and you&#x27;ll never be shown a cut you can&#x27;t
+    actually make.<p>You can also submit a tool definition for a tool type we don&#x27;t
+    yet support and I&#x27;ll get it modeled and rigged and build the ui and animations
+    for it (my target SLA is 48h from me getting the &quot;unsupported tool type definition
+    submitted&quot; page to &quot;tool is live in app&quot;). This is how I discovered
+    people wanted planers and jointers and belt sanders.
+  score: 0
+  posted_at: '2026-12-03T22:07:56Z'
+- id: '50753980'
+  parent_id: '50749323'
+  author: owenpalmer
+  text: 'What am I looking at? xD [1]<p>[1]: <a href="https:&#x2F;&#x2F;huggingface.co&#x2F;datasets&#x2F;nvidia&#x2F;simready-assets&#x2F;blob&#x2F;main&#x2F;food_prepared_cake_c01&#x2F;simready_usd&#x2F;sm_food_prepared_cake_c01_01.usd"
+    rel="nofollow">https:&#x2F;&#x2F;huggingface.co&#x2F;datasets&#x2F;nvidia&#x2F;simready-assets&#x2F;blob&#x2F;...</a>'
+  score: 0
+  posted_at: '2026-12-03T23:26:45Z'
+- id: '50754154'
+  parent_id: '50706368'
+  author: owenpalmer
+  text: I&#x27;ve been thinking of an idea along these lines recently. I&#x27;d love
+    to see a version of this that can:<p>1. Verify regulatory compliance based on
+    the parcel where the house is intended to be built.<p>2. Generate the plan down
+    to the materials, where each piece of wood goes, where each nail goes.<p>3. Generate
+    plans for electrical, pluming, HVAC, etc.<p>Could we get to the point where you
+    input your floor plan, heck -- outputs from your diffusion model, and get a book
+    of LEGO-like instructions for how to DIY build your dream cabin?<p>Let me dream
+    a little. Will engineering and design become a game of seamlessly traversing across
+    your preferred level of abstraction to specify your intended result? We seem to
+    be almost there, the &quot;seamlessly&quot; part is what appears to be missing.
+  score: 0
+  posted_at: '2026-12-03T23:43:11Z'
+- id: '50754257'
+  parent_id: '50748474'
+  author: sobellian
+  text: The reference measurements are an interesting addition. Generally phone AR
+    positioning is not good enough for many applications (let&#x27;s say you want
+    to size up various areas throughout your house for cabinetry &#x2F; vanities -
+    you will not get a great fit this way). I&#x27;m curious how well the reference
+    measurements improve accuracy. Walls can be crooked, floors aren&#x27;t level,
+    etc. What&#x27;s the true &quot;dimension&quot; of a building? Maybe some sort
+    of compressed sensing can work, IDK.<p>My employer does prefab steel wall framing.
+    We take laser scans of the as-built to ensure proper fit among other things.
+  score: 0
+  posted_at: '2026-12-03T23:51:56Z'
+- id: '50757084'
+  parent_id: '50754154'
+  author: sa46
+  text: 1. Building code compliance is a big industry in construction. See CodeComply
+    or UpCodes.<p>2. See “takeoffs software” to find a gazillion new SaaS offerings
+    for material takeoffs. Notably, Fable does a pretty good job all by itself if
+    you feed it the plans. That will get you a bill of materials.<p>3. I’m not familiar
+    with a way to get step-by-step instructions.
+  score: 0
+  posted_at: '2026-12-04T06:15:57Z'
+- id: '50757334'
+  parent_id: '50752041'
+  author: mllev15
+  text: Can you not spot AI copy at this point?
+  score: 0
+  posted_at: '2026-12-04T06:55:05Z'
+- id: '50757663'
+  parent_id: '50747519'
+  author: ademarre
+  text: <a href="https:&#x2F;&#x2F;www.chiefarchitect.com&#x2F;products&#x2F;as-built&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;www.chiefarchitect.com&#x2F;products&#x2F;as-built&#x2F;</a>
+  score: 0
+  posted_at: '2026-12-04T07:46:44Z'
+- id: '50758469'
+  parent_id: '50752748'
+  author: 0fflineuser
+  text: No, I haven&#x27;t tried using image generation as there is no image generation
+    in the ai subscription that I use.<p>As I never really used image gen It didn&#x27;t
+    even occur to me that I could use it just for that.<p>It sounds like it could
+    be really usefull to quickly experiment on stuff, like quickly add&#x2F;remove&#x2F;edit
+    stuff from an image to see what it could look eventually like.<p>Do you have any
+    recommandations on what to use for this (I don&#x27;t want to selfhost)? I found
+    comfy.org which is the cloud option that comfyui offers which looks good but I
+    am not very familiar and up to date with all the image&#x2F;video gen stuff.
+  score: 0
+  posted_at: '2026-12-04T09:26:09Z'
+article:
+  url: https://playground.archlang.uk/
+  title: ArchLang Playground — code to floor plans
+  fetch_status: success
+  content: |-
+    ## SOURCE.ARCH
+
+    No problems — the plan compiles clean.
+
+    ## Plan 3D Facts Checks
+
+    ### Describe
+
+    ### Takeoff
+
+    ### Lint
+
+    ### Intent
+
+    Write the brief down as data, then gate the plan on it — the same contract arch validate --intent and arch score --brief use.
+
+    Floor plans as code. Your AI writes ArchLang; the compiler draws a precise, dimensioned plan and tells it what's wrong.
+  error:
+  fetched_at: '2026-12-04T09:32:31Z'
+archived_at: '2026-12-04T09:32:50Z'

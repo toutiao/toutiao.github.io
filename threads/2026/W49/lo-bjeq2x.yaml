@@ -1,0 +1,123 @@
+---
+post:
+  id: lo-bjeq2x
+  source: lobsters
+  title: WebGPU - Futhark on your GPU in your browser
+  url: https://futhark-lang.org/blog/2026-12-04-webgpu.html
+  hn_url: https://lobste.rs/s/bjeq2x
+  score: 13
+  author: fanf
+  posted_at: '2026-12-03T17:57:20Z'
+  fetched_at: '2026-12-04T09:32:51Z'
+  article_url: https://futhark-lang.org/blog/2026-12-04-webgpu.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-04T09:32:56Z'
+  raw_comment_count: 0
+  tags:
+  - plt
+  - wasm
+comments: []
+article:
+  url: https://futhark-lang.org/blog/2026-12-04-webgpu.html
+  title: WebGPU - Futhark on your GPU in your browser
+  fetch_status: success
+  content: "# [WebGPU - Futhark on your GPU in your browser](#)\n\n Posted on December
+    4, 2026 \n\nPart of the Futhark dream is the ability to run high-level array programs
+    on any parallel machine. We are still pretty far from that dream entering the
+    waking world, but after merging [an experimental WebGPU backend](https://github.com/diku-dk/futhark/pull/2140),
+    we can at least run Futhark code in browsers whilst taking advantage of the GPU,
+    and since browsers seem reasonably popular these days, that seems worth noting.
+    This post describes the development history behind this new WebGPU backend, goes
+    into the reasons why WebGPU is a challenging target for Futhark, discusses which
+    restrictions remain for Futhark programs that intend to run in a browser (they
+    are pretty severe, and some are not clearly solvable), and argues for why I decided
+    to merge a fragile and experimental backend.\n\n### [Background](#background \"background\")\n\nI
+    am not an experienced web developer at all, nor do I particularly like the web
+    platform on its technical merits, but it is hard to dispute the fact that it is
+    prevalent. For this reason, we have long been interested in running Futhark in
+    the browser. This has actually been possible since [a WebAssembly backend was
+    implemented by Philip Lassen](2021-08-26-futhark-in-the-browser.html), although
+    I don’t think many people actually used it. The backend worked (and still works)
+    by taking Futhark’s generated C code and compiling it to[WebAssembly](https://webassembly.org/)
+    through[Emscripten](https://emscripten.org/), along with a bit of glue JavaScript
+    to present a more friendly interface. Due to the efforts of the Emscripten developers,
+    and the fact that Futhark produces pretty straightforward and portable C code,
+    this backend actually supports the entire Futhark language. Through Emscripten’s
+    support for POSIX threads, even multithreaded execution is possible through the
+    `wasm-multicore` backend.\n\nYet while Futhark is intended to run everywhere,
+    and a CPU is certainly part of everywhere, it is pretty clear that our main focus
+    has always been GPU execution. Browsers have supported various GPU programming
+    APIs over the years, but [WebGPU](https://webgpu.org/) is the newest and by far
+    the nicest. Although mostly intended for graphics, it also has decent support
+    for pure computation, which is the niche that Futhark is interested in. Therefore,
+    in 2024 [Sebastian Paarman](https://github.com/spaarmann) implemented the beginnings
+    of a WebGPU backend for Futhark as part of [his MSc thesis](https://futhark-lang.org/student-projects/sebastian-msc-thesis.pdf).
+    Apart from laying the foundations of the backend, Sebastian also focused on how
+    to test it, in particular by creating a rather elaborate setup for how our`futhark
+    test` tool could talk to code running within a browser. At the conclusion of Sebastian’s
+    project, the bones were in place, but only a very small part of Futhark could
+    be handled, and it was not usable for most interesting programs.\n\nThe following
+    year, [Caleb Andreasen continued the work in his BSc thesis](https://futhark-lang.org/student-projects/caleb-bsc-thesis.pdf),
+    which mainly consisted of addressing a rather ad-hoc list of limitations. Among
+    the more interesting things, Caleb worked on proper floating-point support (such
+    as infinities and NaNs) and atomic updates.\n\nThis year, I then spent some time
+    working on it myself, mostly by trying to systematically determine the limitations
+    and setting up some reliable testing. In particular, I set up reliable non-browser
+    testing using Node.js and CPU-based implementation of WebGPU. Despite many remaining
+    limitations, discussed below, I think it is good enough for light use.\n\nThe
+    basic idea of the WebGPU backend is similar to the WASM backends: generate some
+    C code with calls to the WebGPU API, and compile it with Emscripten, which turns
+    the CPU code into WebAssembly, but does not touch any embedded GPU code. Interacting
+    with WebGPU from C is surprisingly well documented, and while there are some challenges
+    related to mapping between C’s synchronous APIs and the asynchronous execution
+    environment of the browser, all of this is papered over quite nicely by Emscripten
+    through its[Asyncify](https://emscripten.org/docs/porting/asyncify.html) facility.
+    The real challenge we encounter is actually expressing the GPU code itself (the
+    “kernels”, which WebGPU calls “shaders”), which is done through the [WebGPU Shading
+    Language](https://www.w3.org/TR/WGSL/) (WGSL), which is embedded as strings in
+    the generated C code. _That_ posed some difficulties, and required us to implement
+    a completely new and custom code generator that uses a [new Haskell library for
+    representing WGSL programs](https://hackage.haskell.org/package/language-wgsl-0.1.0.0).\n\n###
+    [Why WebGPU is such a difficult target for Futhark](#why-webgpu-is-such-a-difficult-target-for-futhark
+    \"why-webgpu-is-such-a-difficult-target-for-futhark\")\n\nFuthark does not make
+    particularly harsh demands of the GPU, and we even put[significant effort into
+    doing clever things without requiring new GPU features](2020-07-13-bounds-checking.html).
+    Yet even our modest requirements (or so I thought) exceed in some cases what WebGPU
+    can provide, relative to what we are used to in OpenCL, CUDA, or HIP. I suspect
+    the restrictions are rooted both in the incredibly hostile environment that browsers
+    have to run in, as well as a desire for WebGPU to run even on terrible mobile
+    GPUs.\n\nSome of the limitations are fundamental to WebGPU or WGSL, some can be
+    worked around by Futhark programmers, and some can be avoided by changing how
+    the compiler optimises code to avoid unsupported constructs. Unfortunately, there
+    are cases where a Futhark program will not work with WebGPU, and where it is very
+    hard for a programmer to understand the reason. Let me go through some of the
+    cases.\n\n#### [The simple issues](#the-simple-issues \"the-simple-issues\")\n\nThe
+    simplest limitation is that double precision floating-point numbers are not supported
+    in WebGPU. This can be avoided by not using the `f64` type in your Futhark programs.
+    When Futhark’s OpenCL backend was first developed, the GPU on my laptop also had
+    this restriction, so there was some vestigial code in our code generators for
+    conditionally including `f64`-specific code, which we used to also handle this
+    in WebGPU. I had actually planned to remove this facility, but I suppose we’ll
+    keep it around for a little while.\n\nA sibling problem is that Futhark _always_
+    requires the browser to support half-precision floating point numbers (Futhark’s
+    `f16` type), whether they are used by the program or not. As of this writing,
+    Firefox’s WebGPU implementation does not support this type, and so Futhark’s WGSL
+    shaders do not work in Firefox. There is no deep reason for this except we never
+    had to include [`f16`runtime code](2021-08-05-half-precision-floats.html) conditionally
+    before, and I strongly suspect this can be solved using similar conditional compilation
+    as we do with `f64` support, but I have not had time to try it out. **Update:**
+    I decided to try it, and it works fine. This is no longer an issue.\n\nWGSL does
+    not directly support 64-bit integers. For programs that use Futhark’s`i64` or
+    `u64` types, we emulate these using 32-bit arithmetic. This works (no comment
+    on performance…), but not when we want to perform 64-bit _atomic_operations. As
+    a result, programs that compute for example[histograms](../examples/histograms.html)
+    with 64-bit integers will fail to compile with the WebGPU backend. These are easy
+    enough to avoid on their own (_just don’t do them_), but there are also some more
+    exotic cases where the Futhark compiler may produce 64-bit atomic operations for
+    internal reasons, and these will also fail to compile, for reasons that are somewhat
+    opaque to the user.\n\nFuthark’s [mechanism for bounds checking in GPU code](2020-07-13-bounds-checking.html)
+    relies on `goto` (structured `goto`, but still `goto`), which WGSL does not provide,
+    a"
+  error:
+  fetched_at: '2026-12-04T09:32:56Z'
+archived_at: '2026-12-04T09:32:56Z'

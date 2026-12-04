@@ -1,0 +1,130 @@
+---
+post:
+  id: lo-qdmolf
+  source: lobsters
+  title: 'Wax: A User-Friendly Syntax for WebAssembly'
+  url: https://tarides.com/blog/2026-11-26-wax/
+  hn_url: https://lobste.rs/s/qdmolf
+  score: 14
+  author: rs86
+  posted_at: '2026-12-03T22:42:18Z'
+  fetched_at: '2026-12-04T09:32:51Z'
+  article_url: https://tarides.com/blog/2026-11-26-wax/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-04T09:32:54Z'
+  raw_comment_count: 2
+  tags:
+  - wasm
+comments:
+- id: lo-0x5wsp
+  parent_id: '0'
+  author: crmsnbleyd
+  text: Other than the more rust-like syntax, what would cause one to use this over
+    AssemblyScript?
+  score: 2
+  posted_at: '2026-12-04T08:12:09Z'
+- id: lo-7utiob
+  parent_id: '0'
+  author: robey
+  text: |-
+    I tried AssemblyScript a few years ago, and like it, but I think the goal there is a one-way compilation: the javascript-like syntax compiles down to wasm bytecode.
+    It looks like the intent of wax is to be a replacement for "wat" (the lisp-like assembly syntax with all the parens) that removes a lot of the boilerplate, but is still bidirectional: you can generate wax from wasm bytecode, and you can generate wasm bytecode from wax, losslessly one-to-one.
+  score: 1
+  posted_at: '2026-12-04T08:58:06Z'
+article:
+  url: https://tarides.com/blog/2026-11-26-wax/
+  title: 'Wax: A User-Friendly Syntax for WebAssembly | Tarides'
+  fetch_status: success
+  content: |-
+    Wax: A User-Friendly Syntax for WebAssembly
+
+    Jérôme Vouillon
+
+    Principal Software Engineer
+
+    The runtime of wasm_of_ocaml, the OCaml-to-WebAssembly compiler developed alongside js_of_ocaml, is nearly 27,000 lines of WebAssembly written by hand. It is the library of primitives that compiled OCaml code calls into for strings, polymorphic comparison, hashing, marshalling and effect handlers. Our 2025 work on making wasm_of_ocaml faster is described in an earlier post.
+
+    I wrote Wax to offer another way to write that code: a Rust-like syntax for WebAssembly that compiles to exactly the same instructions. It comes with a toolchain, written in OCaml, that converts between Wax and WebAssembly's text and binary formats in every direction. Although it grew out of wasm_of_ocaml, Wax is meant for anyone who writes WebAssembly by hand.
+
+    ## One function, three forms
+
+    WebAssembly (Wasm) is a compact binary instruction format for a stack machine: instructions take their operands from a stack and push their results back onto it. Every major browser ships a Wasm engine, and standalone engines such as Wasmtime run it outside the browser. A compiled program is called a module. The binary is not meant for human eyes, so the standard also defines a text format, WAT.
+
+    Here is a function that adds two numbers. As it ships in the binary, its body is seven bytes:
+
+    Parameters count as local variables (locals): local.get 0 and local.get 1 read the two arguments, and the leading 00 says the function declares no locals beyond them.
+
+    In the text format, as a disassembler prints it, the same function reads:
+
+    (func $add (export "add") (param $x i32) (param $y i32) (result i32) (i32.add (local.get $x) (local.get $y)))
+
+    This is the folded form of the text format: each instruction wraps its operands, so the stack mostly stays out of sight. But each parenthesised form is still one instruction. Reading a local takes a local.get, and every operator carries its type: i32.add adds two 32-bit integers. The (export "add") makes the function callable from outside the module, from JavaScript for instance, under the name add.
+
+    And here it is in Wax:
+
+    #[export = "add"] fn add(x: i32, y: i32) -> i32 { x + y; }
+
+    The #[export = "add"] attribute is how Wax writes that export. Compiling the Wax version gives the seven bytes above, byte for byte.
+
+    ## The trouble with 27,000 lines of WAT
+
+    The text format was designed so that a tool could print a binary and a human could check what the tool did. It was never meant for someone to sit down and write twenty-seven thousand lines of it.
+
+    Yet that is how the wasm_of_ocaml runtime is written: about fifty .wat files, all by hand, for reasons we explain at the end. Its maintainers, me included, work in S-expressions where every variable read is a local.get and every loop is a loop with a branch (br) back to its start.
+
+    The WebAssembly GC proposal, now part of the standard, added structs, arrays, nullable references, subtyping and downcasts, all managed by the engine's garbage collector. They let wasm_of_ocaml represent OCaml values directly, rather than as bytes in a linear memory, the single flat array of bytes that Wasm programs otherwise manage themselves. They also make the text format wordier. Reading a field looks like this:
+
+    (struct.get $list $value (local.get $l))
+
+    And in Wax:
+
+    l.value
+
+    Both are the same two instructions, a local.get and a struct.get, and Wax can convert between the two syntaxes in either direction.
+
+    ## What you write is what runs
+
+    Here is a complete function that walks a linked list and sums its values:
+
+    type list = { value: i32, next: &?list }; #[export = "sum"] fn sum(l: &?list) -> i32 { let total: i32 = 0; while l is &list { total += l.value; l = l.next; } total; }
+
+    Three bits of notation cover most of what you will meet in Wax code:
+
+    - &t is a reference to t that cannot be null, and &?t one that may be.
+
+    - e is &t is a type test, and e as &t a cast.
+
+    - Types are those of Wasm: i32, i64, f32, f64, and references.
+
+    wax sum.wax -f wat compiles it to the text format:
+
+    (type $list (struct (field $value i32) (field $next (ref null $list)))) (func $sum (export "sum") (param $l (ref null $list)) (result i32) (local $total i32) (local.set $total (i32.const 0)) (loop $loop (if (ref.test (ref $list) (local.get $l)) (then (local.set $total (i32.add (local.get $total) (struct.get $list $value (local.get $l)))) (local.set $l (struct.get $list $next (local.get $l))) (br $loop)))) (local.get $total) )
+
+    Each Wax construct maps directly onto Wasm instructions and types. The while is a loop with a br back to its start, the += is an i32.add followed by a local.set, and the type declaration is the struct definition.
+
+    The loop condition is a null test. l is &list becomes a ref.test against &list, a type that excludes null. Since l is declared as a &?list, the test fails only when l is null. Wasm also has an instruction that is true when a reference is null, ref.is_null, written !l in Wax, but the loop needs the opposite test.
+
+    ## Three formats, every direction
+
+    Wax converts between any two formats, in both directions, and its formatter rewrites .wax and .wat files in place. Converting between the two text formats keeps comments and lays the code out the way the formatter does. It is all one binary:
+
+    wax input.wax -o output.wasm # compile to binary wax input.wax -f wat # compile to text wax program.wasm # decompile a binary to Wax wax input.wat # convert WAT to Wax wax format -i input.wax # reformat in place wax check input.wax # type-check only
+
+    ## Running the compiler backwards
+
+    Compilers usually run one way. The most interesting engineering in Wax is in the reverse arrow. To show it at work, this is caml_string_equal from the wasm_of_ocaml runtime, as I wrote it. It implements OCaml's String.equal:
+
+    (func $caml_string_equal (export "caml_string_equal") (param $p1 (ref eq)) (param $p2 (ref eq)) (result (ref eq)) (local $s1 (ref $bytes)) (local $s2 (ref $bytes)) (local $len i32) (local $i i32) (if (ref.eq (local.get $p1) (local.get $p2)) (then (return (ref.i31 (i32.const 1))))) (local.set $s1 (ref.cast (ref $bytes) (local.get $p1))) (local.set $s2 (ref.cast (ref $bytes) (local.get $p2))) (local.set $len (array.len (local.get $s1))) (if (i32.ne (local.get $len) (array.len (local.get $s2))) (then (return (ref.i31 (i32.const 0))))) (local.set $i (i32.const 0)) (loop $loop (if (i32.lt_s (local.get $i) (local.get $len)) (then (if (i32.ne (array.get_u $bytes (local.get $s1) (local.get $i)) (array.get_u $bytes (local.get $s2) (local.get $i))) (then (return (ref.i31 (i32.const 0))))) (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $loop)))) (ref.i31 (i32.const 1)))
+
+    Running it through wax gives:
+
+    #[export] fn caml_string_equal(p1: &eq, p2: &eq) -> &eq { if p1 == p2 { return 1 as &i31; } let s1 = p1 as &bytes; let s2 = p2 as &bytes; let len = s1.length(); if len != s2.length() { return 0 as &i31; } let i = 0; while i <s len : (i += 1) { if s1[i] as i32_u != s2[i] as i32_u { return 0 as &i31; } } 1 as &i31; }
+
+    A bare #[export] exports the function under its own name. In wasm_of_ocaml, &eq is the type of any OCaml value. Values that are not allocated, such as integers and booleans, are &i31: 31-bit integers packed into a reference, so 1 as &i31 is OCaml's true. A string is a &bytes, an array of 8-bit integers.
+
+    Some of the notation comes from Wasm itself. A Wasm i32 is just 32 bits, which can be read either as an unsigned integer or as a signed one in two's complement. Operations whose result depends on the reading come in two versions: <s is signed less-than (i32.lt_s), and <u its unsigned counterpart (i32.lt_u).
+
+    Wasm has no 8-bit values either: an array can store bytes, but reading one widens it to an i32, and the read must say how to interpret the byte. s1[i] as i32_u reads it as unsigned, between 0 and 255, which fills the upper 24 bits with zeros (zero extension, array.get_u). s1[i] as i32_s would read it as signed, between −128 and 127, which copies
+  error:
+  fetched_at: '2026-12-04T09:32:54Z'
+archived_at: '2026-12-04T09:32:54Z'

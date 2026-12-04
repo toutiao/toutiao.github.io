@@ -1,0 +1,690 @@
+---
+post:
+  id: '50750276'
+  title: Post-quantum key exchange in Tailscale v1.106
+  url: https://tailscale.com/blog/pqc-key-exchange
+  hn_url: https://news.ycombinator.com/item?id=50750276
+  score: 426
+  author: ''
+  posted_at: '2026-12-03T18:29:02Z'
+  fetched_at: '2026-12-04T09:32:21Z'
+  article_url: https://tailscale.com/blog/pqc-key-exchange
+  article_fetch_status: success
+  article_fetched_at: '2026-12-04T09:32:21Z'
+  raw_comment_count: 72
+comments:
+- id: '50750610'
+  parent_id: '50750276'
+  author: pants2
+  text: This really feels like Y2K
+  score: 0
+  posted_at: '2026-12-03T18:51:30Z'
+- id: '50750704'
+  parent_id: '50750276'
+  author: tptacek
+  text: Interesting, I was wondering how people would handle this in protocols like
+    WireGuard. So you&#x27;re not getting quantum resistance across all the security
+    properties provided by WireGuard&#x27;s Noise handshake, but you are getting a
+    quantum-resistant ephemeral key exchange; that exchange is theoretically MITM-vulnerable,
+    but MITM is outside the scope of HNDL attacks.
+  score: 0
+  posted_at: '2026-12-03T18:58:34Z'
+- id: '50750842'
+  parent_id: '50750276'
+  author: thadt
+  text: Nice, guess it&#x27;s time to upgrade.<p>But it sounds like we&#x27;re still
+    in for a period of change for a while as everyone works out authentication without
+    curves, right? IIUC even Signal&#x27;s PQXDH is relying on X25519 for auth.
+  score: 0
+  posted_at: '2026-12-03T19:08:12Z'
+- id: '50750957'
+  parent_id: '50750704'
+  author: xinayder
+  text: AFAIK WireGuard is working on a v2 that adds PQC to the protocol.<p><a href="https:&#x2F;&#x2F;lists.zx2c4.com&#x2F;pipermail&#x2F;wireguard&#x2F;2026-December&#x2F;009817.html"
+    rel="nofollow">https:&#x2F;&#x2F;lists.zx2c4.com&#x2F;pipermail&#x2F;wireguard&#x2F;2026-December&#x2F;00...</a>
+  score: 0
+  posted_at: '2026-12-03T19:17:02Z'
+- id: '50751019'
+  parent_id: '50750957'
+  author: tptacek
+  text: 'Yes, this was always the plan. The tricky thing is that the shape of key
+    establishment with mainstream quantum-resistant algorithms is different from the
+    one Noise wants.<p>This is why supersingular isogenies were briefly so interesting:
+    they promised constructions you could just drop in to things like Noise.'
+  score: 0
+  posted_at: '2026-12-03T19:20:17Z'
+- id: '50751149'
+  parent_id: '50751019'
+  author: dist-epoch
+  text: But if you already change the code to add a new algorithm, is it really that
+    hard to also change the shape of the key exch? Code needs to be upgraded either
+    way on both sides.
+  score: 0
+  posted_at: '2026-12-03T19:29:09Z'
+- id: '50751156'
+  parent_id: '50750610'
+  author: dist-epoch
+  text: Warmup for Y2K38
+  score: 0
+  posted_at: '2026-12-03T19:29:35Z'
+- id: '50751209'
+  parent_id: '50751149'
+  author: tptacek
+  text: No, the deployment story is the same, but the design process is more complicated,
+    because you have to make departures from Noise. Remember, Jason didn&#x27;t freelance
+    the WireGuard key exchange; he built it on a formally modeled foundation.
+  score: 0
+  posted_at: '2026-12-03T19:33:02Z'
+- id: '50751318'
+  parent_id: '50750276'
+  author: teekert
+  text: Finally! We&#x27;ve been waiting for like 16 hours. &#x2F;s
+  score: 0
+  posted_at: '2026-12-03T19:40:48Z'
+- id: '50751337'
+  parent_id: '50750276'
+  author: coldstartops
+  text: It feels to me that everyone postponed until the last moment with this transition
+  score: 0
+  posted_at: '2026-12-03T19:42:21Z'
+- id: '50751353'
+  parent_id: '50751209'
+  author: dist-epoch
+  text: "&gt; he built it on a formally modeled foundation.<p>Interesting, sounds
+    like something today&#x27;s agents can help a lot with."
+  score: 0
+  posted_at: '2026-12-03T19:43:48Z'
+- id: '50751383'
+  parent_id: '50751337'
+  author: bradfitz
+  text: "(Tailscale employee here)<p>FWIW, this work was well underway for quite some
+    time. Our v1.106 release machinery was already rolling a week or two before the
+    latest news; the timing here was just a coincidence. Probably a fortunate coincidence."
+  score: 0
+  posted_at: '2026-12-03T19:47:15Z'
+- id: '50751423'
+  parent_id: '50751353'
+  author: 0c3ca83
+  text: Only if you don&#x27;t care about understanding it. Understanding things someone
+    else wrote is slower than writing it yourself.<p>And nobody wants to yolo crypto,
+    or put their names on things they don&#x27;t understand.
+  score: 0
+  posted_at: '2026-12-03T19:50:33Z'
+- id: '50751434'
+  parent_id: '50750610'
+  author: jsLavaGoat
+  text: Yes! Glad I&#x27;m not the only one thinking this!
+  score: 0
+  posted_at: '2026-12-03T19:51:27Z'
+- id: '50751560'
+  parent_id: '50750704'
+  author: dave_universetf
+  text: "(tailscale employee here) Yes, this addresses strictly HNDL attacks, and
+    brings the p2p tunnels roughly on par with the security level of TLS 1.3 with
+    hybrid ML-KEM kex and classical certs&#x2F;signatures (i.e. the best widely rolled
+    out thing webpki has right now).<p>The plan was to do more technical writeups
+    of what we did in the days following release. It ended up being trickier than
+    just &quot;bolt ML-KEM into the Noise handshake&quot; due to increased packet
+    sizes, so there&#x27;s some complexity there for anyone wanting to follow in this
+    path. But for obvious reasons those writeups are a &quot;later&quot; thing now."
+  score: 0
+  posted_at: '2026-12-03T20:00:38Z'
+- id: '50751575'
+  parent_id: '50750704'
+  author: cyberax
+  text: WireGuard also supports symmetric pre-shared keys, and PQC can be plugged
+    in there to mix in the negotiated secret into that key. This will also protect
+    against active MITM.
+  score: 0
+  posted_at: '2026-12-03T20:02:33Z'
+- id: '50751588'
+  parent_id: '50751209'
+  author: amluto
+  text: There’s a paper called PQNoise that is more or less a KEM-based Noise adaptation,
+    and if I put all the pieces together right, Wireguard’s use of Noise could switch
+    to PQNoise without adding rounds.<p><a href="https:&#x2F;&#x2F;eprint.iacr.org&#x2F;2022&#x2F;539"
+    rel="nofollow">https:&#x2F;&#x2F;eprint.iacr.org&#x2F;2022&#x2F;539</a>
+  score: 0
+  posted_at: '2026-12-03T20:03:44Z'
+- id: '50751618'
+  parent_id: '50751337'
+  author: bigfatkitten
+  text: Vendors (as a whole, I’m not pointing any fingers at Tailscale) have mostly
+    been sitting on their hands.
+  score: 0
+  posted_at: '2026-12-03T20:05:15Z'
+- id: '50751641'
+  parent_id: '50750276'
+  author: pseudosavant
+  text: How great is Tailscale? I still use vanilla Wireguard here and there, but
+    I usually use Tailscale because it just makes things easy. One of the very underrated
+    tools out there.
+  score: 0
+  posted_at: '2026-12-03T20:06:37Z'
+- id: '50751654'
+  parent_id: '50751337'
+  author: lxgr
+  text: Depends on what you mean by &quot;everyone&quot;. --Sent from my X25519MLKEM768
+  score: 0
+  posted_at: '2026-12-03T20:07:36Z'
+- id: '50751687'
+  parent_id: '50750842'
+  author: lxgr
+  text: Signatures are a bit less critical since there&#x27;s no &quot;harvest now,
+    decrypt later&quot; for signing&#x2F;authentication, i.e., you can consider contacts
+    established before the cryptocalypse (or switching to a safe algorithm) safe,
+    while you have to consider all communication protected by an unsafe algorithm
+    at <i>any</i> time compromised.
+  score: 0
+  posted_at: '2026-12-03T20:09:44Z'
+- id: '50751880'
+  parent_id: '50751588'
+  author: dave_universetf
+  text: Unfortunately pqnoise makes each handshake message exceed typical internet
+    MTUs by a big margin. So it&#x27;s not a drop-in replacement in UDP-based contexts.
+  score: 0
+  posted_at: '2026-12-03T20:23:15Z'
+- id: '50752038'
+  parent_id: '50751383'
+  author: raggi
+  text: Another Tailscale employee here.<p>Yeah, I think this doesn&#x27;t take away
+    from current or future blogs, but a minor bit of inside info here, we earlier
+    on had some discussions about doing bigger more all-encompassing moves alongside
+    &#x2F; as part of PQC transitions. Following earlier industry pressure from our
+    advisors we started this more incremental strategy. This is the first piece of
+    so that we could ensure prompt delivery of the most important pieces, HNDL resistance
+    being the first one.
+  score: 0
+  posted_at: '2026-12-03T20:35:11Z'
+- id: '50752150'
+  parent_id: '50751156'
+  author: bdamm
+  text: I used to think that Y2K38 was going to power my retirement but now I think
+    prompt engineering our way through 2038 fixes will take most of the chrome out
+    of that plan.
+  score: 0
+  posted_at: '2026-12-03T20:42:30Z'
+- id: '50752392'
+  parent_id: '50751423'
+  author: athrowaway3z
+  text: Crypto can and will be created &amp; formalized by LLMs - with some experts
+    prompting during design and testing - and they will be more secure for it.<p>If
+    you&#x27;re clinging into the belief that understanding is a requirement you must
+    have been living under a rock the past month. Especially in a field like crypto
+    where the securing and breaking are the end goals unlike with proving the RH or
+    the thousand of other math proofs for open questions.
+  score: 0
+  posted_at: '2026-12-03T20:59:32Z'
+- id: '50752468'
+  parent_id: '50751434'
+  author: edbaskerville
+  text: but much more sudden. Hopefully it ends up having a similar outcome, where
+    things are OK because people fix the important things.
+  score: 0
+  posted_at: '2026-12-03T21:04:31Z'
+- id: '50752558'
+  parent_id: '50751641'
+  author: bazmattaz
+  text: Im not very technical and I absolutely love it. I have multiple devices connecting
+    back to my home network and my homelab on the network but each devices has different
+    levels of access to avoid users getting access to my entire network. It’s so powerful.
+    I love it
+  score: 0
+  posted_at: '2026-12-03T21:13:57Z'
+- id: '50752591'
+  parent_id: '50752392'
+  author: 0c3ca83
+  text: This must be a troll. The human is still legally on the hook. Until Anthropic
+    is legally on the hook, nothing changes.
+  score: 0
+  posted_at: '2026-12-03T21:17:52Z'
+- id: '50752733'
+  parent_id: '50751337'
+  author: cogman10
+  text: IMO, it&#x27;s because PQC requires slower more complex algorithms that will
+    end up bloating network traffic.  But also, there doesn&#x27;t appear to be (AFAIK)
+    a defacto PQC algorithm to go for.<p>I don&#x27;t think it&#x27;s unreasonable
+    to put it off, particularly because up until now breaking the non-quantum resilient
+    algorithms seemed more like fantasy.  It&#x27;s not like QC is even really viable,
+    even for state level actors.  Instead what people are really worried about is
+    that there are cryptographic flaws, potentially known by the likes of the NSA,
+    which are about to get exposed by LLMs.  Not something I think anyone expected
+    even a year ago.
+  score: 0
+  posted_at: '2026-12-03T21:29:12Z'
+- id: '50752756'
+  parent_id: '50751641'
+  author: Juvination
+  text: One of the biggest selling points of Tailscale is it just works. I downloaded
+    it on my server and home PC, then got the app on my phone. I&#x27;ve signed into
+    it and I can connect to my home server when not at home. It&#x27;s about as complicated
+    as downloading any program or app.
+  score: 0
+  posted_at: '2026-12-03T21:31:32Z'
+- id: '50752986'
+  parent_id: '50752591'
+  author: tptacek
+  text: There&#x27;s no coherent resolution for this cursed subthread. Humans will
+    still legally be on the hook. Jason is almost certainly not going to vibecode
+    a new WireGuard version (I talk to him a bit and don&#x27;t get a very agent-pilled
+    read from him; if he was going to do that, v2 would already exist). But cryptography
+    absolutely is going to be generated, implemented, and formally verified by AI
+    models in the coming year. For fixed, easily-verifiable tasks like this, models
+    already outperform humans --- not at designing new algorithms (who knows when
+    that will happen, I sure don&#x27;t) but at implementing, optimizing, and verifying
+    pre-specified cryptography.
+  score: 0
+  posted_at: '2026-12-03T21:52:30Z'
+- id: '50753028'
+  parent_id: '50750276'
+  author: 0gs
+  text: this is great and so fast. tailscale rules!
+  score: 0
+  posted_at: '2026-12-03T21:56:22Z'
+- id: '50753230'
+  parent_id: '50752591'
+  author: athrowaway3z
+  text: "&gt; The human is still legally on the hook.<p>What? Who? Where? How?<p>This
+    must be a widespread practice for you to bring this up.<p>Best i&#x27;ve ever
+    gotten is certificates of tests and reviews, and the disclaimer that they&#x27;re
+    specifically not on the hook.<p>Please tell me more about my options of the humans
+    &#x2F; companies that are willing to be legally on the hook."
+  score: 0
+  posted_at: '2026-12-03T22:14:58Z'
+- id: '50753290'
+  parent_id: '50753230'
+  author: 0c3ca83
+  text: Ask your agent. Or don&#x27;t, understanding isn&#x27;t important anymore.
+  score: 0
+  posted_at: '2026-12-03T22:19:45Z'
+- id: '50753456'
+  parent_id: '50751641'
+  author: plorntus
+  text: I like it too, especially now that AI exists. Just been setting up a bunch
+    of household apps and shared my main pc with my partner so we have the ability
+    to connect to a server (without exposing the vibe coded mess to the internet).<p>On
+    an unrelated side note, I feel like this is the most hacker news reply I have
+    ever written. So far.
+  score: 0
+  posted_at: '2026-12-03T22:34:18Z'
+- id: '50753471'
+  parent_id: '50751641'
+  author: devilbunny
+  text: "&gt; very underrated<p>I&#x27;m not that &quot;underrated&quot; is the word
+    I would use. Maybe &quot;underknown&quot;.<p>I don&#x27;t work in tech. I can
+    say that most people I know don&#x27;t have any idea what Tailscale is, but also
+    that nearly every one of them who would ever want secure access into their LAN
+    immediately jumps on the bandwagon when I tell them about it."
+  score: 0
+  posted_at: '2026-12-03T22:35:40Z'
+- id: '50753632'
+  parent_id: '50751641'
+  author: ZeWaka
+  text: It Just Works<p>I spent way too much time faffing around with a reverse wireguard
+    proxy not working to expose my home server just to have Tailscale fit my needs
+    perfectly.
+  score: 0
+  posted_at: '2026-12-03T22:52:13Z'
+- id: '50753694'
+  parent_id: '50751687'
+  author: pishpash
+  text: How can you consider them safe if someone can sign as someone else? Unless
+    you mean for now, as far as we know.
+  score: 0
+  posted_at: '2026-12-03T22:57:43Z'
+- id: '50753817'
+  parent_id: '50750610'
+  author: stefan_
+  text: In the sense that nothing actually happens?
+  score: 0
+  posted_at: '2026-12-03T23:11:21Z'
+- id: '50754188'
+  parent_id: '50751641'
+  author: e12e
+  text: I&#x27;ve been quite happy with it, but thought it was slow - when tunneling
+    through a small vm as exit node.<p>But then I got fiber installed finally and
+    did some tests, and realized I&#x27;d locked down both sides (vm in cloud, my
+    laptop trapped behind double Nat) - that I was using derp (try tailscale ping).
+    A single udp opening in fw - and overhead became insignificant.
+  score: 0
+  posted_at: '2026-12-03T23:46:12Z'
+- id: '50754304'
+  parent_id: '50751641'
+  author: rainsford
+  text: Maybe the biggest missing feature for me to completely replace my vanilla
+    Wireguard setup is conditional exit node configuration especially on iOS.<p>Both
+    Wireguard and Tailscale can connect or not based on whether they&#x27;re connected
+    to wifi or cellular and what wifi network they&#x27;re connected to.  With traditional
+    Wireguard, this means you can setup your iphone to work normally without Wireguard
+    on your home wifi and then connect back home with Wireguard when you&#x27;re anywhere
+    else, routing home and Internet traffic through the Wireguard tunnel.<p>With Tailscale
+    though, this doesn&#x27;t quite work.  You could have Tailscale setup the same
+    as vanilla Wireguard, only connecting when you aren&#x27;t on your home wifi.  But
+    Tailscale has enough other benefits and features even at home (e.g. Taildrop)
+    that it makes sense to be connected even on your home wifi.  What you don&#x27;t
+    need to do is route your iphone&#x27;s internet traffic through an exit node on
+    your home network when you&#x27;re sitting at home.<p>There is unfortunately no
+    way to set this conditional exit node usage scenario up in Tailscale today.  Other
+    than that, I could turn off my vanilla Wireguard setup tomorrow.
+  score: 0
+  posted_at: '2026-12-03T23:56:35Z'
+- id: '50754319'
+  parent_id: '50751880'
+  author: amluto
+  text: An LLM calculates that pqnoise-KK using ML-KEM for some keys and Classic McEliece
+    for the others easily fits in the standard Ethernet&#x2F;Internet MTU.<p>There
+    are tradeoffs, of course.  The key table would be orders of magnitude larger than
+    now, and unknown peers would need to send over a key before they could connect.
+  score: 0
+  posted_at: '2026-12-03T23:58:02Z'
+- id: '50754380'
+  parent_id: '50753817'
+  author: throooooo
+  text: Nothing actually happened because of all the work that went into fixing up
+    systems ahead of midnight year 2000. I&#x27;m guessing you weren&#x27;t around
+    for that.
+  score: 0
+  posted_at: '2026-12-04T00:05:07Z'
+- id: '50754430'
+  parent_id: '50751337'
+  author: zamadatix
+  text: Well, nobody really knew when the last moment was going to be until (seemingly)
+    relatively recently once things started coming out as future proof requirements
+    in the coming years and, extrtremely recently, nebulous messages to get there
+    ASAP. There was certainly opportunity to do it earlier though.
+  score: 0
+  posted_at: '2026-12-04T00:10:51Z'
+- id: '50754576'
+  parent_id: '50750610'
+  author: jiggawatts
+  text: Except that in Y2K everyone knew <i>exactly</i> what the issue was and whether
+    they were affected or not. You could simply <i>look</i> at a date field. If it
+    was two digits, you were affected. Four digits? Unaffected. Easy!<p>In this case
+    vendors are ringing the alarm bells.<p>What&#x27;s the alarm about?<p>&quot;We
+    can&#x27;t tell you.&quot;<p>Can we simply use longer RSA keys?<p>&quot;Maybe.&quot;
+  score: 0
+  posted_at: '2026-12-04T00:26:05Z'
+- id: '50754614'
+  parent_id: '50753694'
+  author: kccqzy
+  text: If you have a trustworthy timestamp of that signature happening (i.e. a timestamp
+    created by you) and that timestamp predates say mid 2026.
+  score: 0
+  posted_at: '2026-12-04T00:29:36Z'
+- id: '50754624'
+  parent_id: '50751337'
+  author: kccqzy
+  text: I’m pretty sure Google had transitioned to post-quantum for their internal
+    network traffic by 2022 or so.
+  score: 0
+  posted_at: '2026-12-04T00:30:44Z'
+- id: '50754692'
+  parent_id: '50750276'
+  author: gz5
+  text: for those not in enterprise and similar situations, the importance is beyond
+    ts itself. use ts to tunnel a non-pqc ready app across non-pqc ready infra...and
+    get protection against &#x27;harvest now, decrypt later&#x27; while in the tunnel.<p>still
+    need to take care of the segments outside of the tunnel and data at rest, but
+    above is important mitigation.<p>(or use OpenZiti or NetBird if you need fully
+    self-hostable or full open source)
+  score: 0
+  posted_at: '2026-12-04T00:37:40Z'
+- id: '50755333'
+  parent_id: '50750276'
+  author: cube00
+  text: 'Surprised a company trading on privacy would automatically opt you in  to
+    analytics and advertising, include no buttons on the banner and require you to
+    scroll to the end of the page and click a link just to opt out.<p>&gt; Your Privacy
+    Choices: We and our third-party partners use cookies and similar technologies
+    to enhance site functionality, analyze performance, and support advertising and
+    analytics, and for the purposes described in our Privacy Policy. You can opt out
+    at any time through the Your Privacy Choices link at the bottom of any page.<p>I
+    checked the choices link and I&#x27;m indeed automatically opted-in for Analytics
+    and Targeted Advertising.'
+  score: 0
+  posted_at: '2026-12-04T01:54:25Z'
+- id: '50755423'
+  parent_id: '50753230'
+  author: dabinat
+  text: Perhaps not WireGuard themselves, but if you deploy this to production and
+    customer data gets hacked, there are potential legal consequences to that, especially
+    if you’re in Europe and subject to GDPR. It also just looks bad from a reputational
+    point of view.
+  score: 0
+  posted_at: '2026-12-04T02:09:23Z'
+- id: '50755541'
+  parent_id: '50754304'
+  author: devilbunny
+  text: You can set up iOS Shortcuts that will activate exit node when you disconnect
+    home wifi and deactivate it when you join home wifi. Does that not meet your needs?
+  score: 0
+  posted_at: '2026-12-04T02:24:10Z'
+- id: '50755627'
+  parent_id: '50751423'
+  author: Grimburger
+  text: "&gt; Understanding things someone else wrote is slower than writing it yourself<p>This
+    is a hard sell.<p>So everyone could have understood the Special Theory of Relativity
+    and e=mc^2 better had they written it themselves?"
+  score: 0
+  posted_at: '2026-12-04T02:35:52Z'
+- id: '50755665'
+  parent_id: '50754319'
+  author: dave_universetf
+  text: Classic McEliece should not be used in any new designs. Severe weaknesses
+    have been published, and standards orgs that used to recommend it have pulled
+    that recommendation.<p>The KK handshake pattern is also not terribly useful in
+    practice, because it&#x27;s rare that you can know with no context who just connected
+    to you in order to authenticate them. The internet runs on IK and a smattering
+    of XX.<p>The limit is also not the standard ethernet&#x2F;internet MTUs. The IKhfs+psk2
+    handshake we deployed yesterday needs just shy of 1400b MTU, which is comfortably
+    below all common internet MTUs. Despite that, our analysis suggested that without
+    further engineering, a few percent of our users would not be able to sustain that
+    size of handshake over UDP.<p>Realistically, for a protocol that wants to be a
+    universal drop-in replacement, the limit per packet is 1280b, ideally less to
+    catch more of the long tail. You _can_ construct a protocol using PQC primitives
+    and fit under that limit, but there is no obvious off the shelf choice you can
+    reach for right now to make that happen, you&#x27;re doing custom protocol and
+    cryptographic engineering.
+  score: 0
+  posted_at: '2026-12-04T02:40:32Z'
+- id: '50755848'
+  parent_id: '50755665'
+  author: jcims
+  text: Crypto layman here, what’s the relevance of MTU?  The only thing that comes
+    to mind for me is latency.
+  score: 0
+  posted_at: '2026-12-04T03:03:03Z'
+- id: '50755929'
+  parent_id: '50755665'
+  author: amluto
+  text: "&gt; The KK handshake pattern is also not terribly useful in practice, because
+    it&#x27;s rare that you can know with no context who just connected to you in
+    order to authenticate them.<p>What’s wrong with the client sending their identity
+    in the clear as part of the connection request? Metadata leakage?"
+  score: 0
+  posted_at: '2026-12-04T03:13:28Z'
+- id: '50756010'
+  parent_id: '50755627'
+  author: slacknatcher12
+  text: It is pretty common for math and physics majors to learn a theory by trying
+    to re-derive the theorems. So yeah
+  score: 0
+  posted_at: '2026-12-04T03:24:21Z'
+- id: '50756018'
+  parent_id: '50750276'
+  author: DarkmSparks
+  text: Far more likely and far more damaging imho is viable AES and other symmetric
+    key recovery than breaking key exchange.<p>There&#x27;s been rumours of backdoor
+    AES for years, in fact iirc one was already found in the rng.
+  score: 0
+  posted_at: '2026-12-04T03:25:04Z'
+- id: '50756028'
+  parent_id: '50755665'
+  author: vlovich123
+  text: Why not have a “knock knock” mechanism where you send the entire hello multiple
+    times (with delays of the one-way latency)? That way you handle packet loss without
+    the peer needing to say anything to clients that don’t know it’s there.<p>Then
+    the size of the handshake doesn’t matter so much at the cost of longer connection
+    times for UDP loss.
+  score: 0
+  posted_at: '2026-12-04T03:26:39Z'
+- id: '50756064'
+  parent_id: '50755848'
+  author: tptacek
+  text: WireGuard runs over UDP. If you exceed the MTU, you&#x27;ll fragment. Fragmentation
+    is <i>death</i> on the Internet.
+  score: 0
+  posted_at: '2026-12-04T03:30:39Z'
+- id: '50756091'
+  parent_id: '50754380'
+  author: throw0101d
+  text: '* <a href="https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Preparedness_paradox"
+    rel="nofollow">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Preparedness_paradox</a>'
+  score: 0
+  posted_at: '2026-12-04T03:34:10Z'
+- id: '50756343'
+  parent_id: '50754614'
+  author: pishpash
+  text: There is no trustworthy timestamp if anyone can sign a faked timestamp with
+    your key. The only way would be to log the signing event to a trusted third-party
+    service. However, no one routinely timestamps their signatures today with a third-party
+    service, so there is effectively no timestamped signature predating mid-2026.
+  score: 0
+  posted_at: '2026-12-04T04:11:06Z'
+- id: '50756505'
+  parent_id: '50756018'
+  author: petesergeant
+  text: Far more damaging, sure, far more likely feels like a big stretch?
+  score: 0
+  posted_at: '2026-12-04T04:38:34Z'
+- id: '50756549'
+  parent_id: '50753694'
+  author: petesergeant
+  text: "“For now” is good enough for most signing applications. Hell, “only the NSA,
+    CSF, and European security seniors can do this” is good enough for most people’s
+    needs, although I imagine by then we’ll have switched anyway."
+  score: 0
+  posted_at: '2026-12-04T04:43:29Z'
+- id: '50756665'
+  parent_id: '50756091'
+  author: jkahrs595
+  text: thanks that article has a great paragraph about y2k<p>&gt; Historical perspective
+    can also contribute to the preparedness paradox. From the point of view of historians
+    after the Year 2000 problem, the preventative action taken has been described
+    as an &quot;overreaction&quot;, instead of a successful effort to prepare for
+    an upcoming problem.
+  score: 0
+  posted_at: '2026-12-04T05:04:04Z'
+- id: '50756758'
+  parent_id: '50751641'
+  author: joshstrange
+  text: I avoided it for years, thinking I didn’t need it, I had my reverse proxy
+    for self-hosted stuff behind SSO, SSH port forwards so I could connect to any
+    “site” I had servers at. What did I need another network for?<p>Turns out, having
+    every device on Tailscale is massively useful. No matter where I am, my laptop
+    and phone IP’s are the same, they don’t change. Tailscale gives every device an
+    IPv4 and IPv6 address that never changes. I have my homelab split between 2 locations
+    currently and I’ve reverse-proxy-ing over Tailscale for some servers in the other
+    location. It works just as if the server was local, and once I relocate all the
+    servers to 1 place, nothing has to change, the IP it was proxying doesn’t change.<p>I
+    hear you! “But Josh! Every device in my house has a static&#x2F;assigned IP, they
+    don’t change!” Yes, but now take your phone and laptop to a friend&#x2F;family
+    member’s house. Now have devices on 2 networks. You don’t think it matters, till
+    you try it.<p>It’s on my servers, laptops, phone, tablets, 3D printer, Kindle
+    (jailbroken), Steam Deck, Synology, KVMs, Unifi UDM, and more I’m probably forgetting.
+    Everything can talk to everything (or setup rules only let some things talk to
+    other things). It’s really nice when you can pretend your entire constellation
+    of devices and servers is flat&#x2F;local.<p>There is a LOT of power in having
+    every device have the same IP and be reachable by it no matter what network it’s
+    connected to.
+  score: 0
+  posted_at: '2026-12-04T05:22:40Z'
+- id: '50756797'
+  parent_id: '50751156'
+  author: nektro
+  text: Y2K38 has been solved for a long time for the things that can upgrade
+  score: 0
+  posted_at: '2026-12-04T05:31:00Z'
+- id: '50757170'
+  parent_id: '50752468'
+  author: FabHK
+  text: Indeed. If something ever happened on a predictable timeline, it was Y2K.
+  score: 0
+  posted_at: '2026-12-04T06:30:06Z'
+- id: '50757369'
+  parent_id: '50756758'
+  author: dannyw
+  text: I’ve been using Tailscale for years on the free personal plan.<p>The product
+    has never been enshittified, and it makes my home network very convenient across
+    locations and devices.<p>I couldn’t be more happy with the product; zero gripes.
+    Actually I wish there was a Personal+ plan with some perks; just so I can pay
+    them and get something valuable in exchange; but it’s a very generous service
+    that just works.
+  score: 0
+  posted_at: '2026-12-04T06:58:47Z'
+- id: '50757414'
+  parent_id: '50756343'
+  author: lxgr
+  text: "&gt; There is no trustworthy timestamp if anyone can sign a faked timestamp
+    with your key.<p>Sure there is, e.g. if I trust local (unsigned) file metadata.<p>&gt;
+    no one routinely timestamps their signatures today with a third-party service<p>This
+    is actually quite common in code signing. Blockchains can also be used as secure
+    timestamping services."
+  score: 0
+  posted_at: '2026-12-04T07:06:41Z'
+- id: '50757607'
+  parent_id: '50755333'
+  author: jiveturkey
+  text: how is tailscale trading on privacy? i never got any such implication? it&#x27;s
+    not signal.
+  score: 0
+  posted_at: '2026-12-04T07:38:07Z'
+- id: '50757939'
+  parent_id: '50755929'
+  author: justincormack
+  text: Yes exactly, anyone can see who it is.
+  score: 0
+  posted_at: '2026-12-04T08:18:42Z'
+- id: '50758355'
+  parent_id: '50756758'
+  author: iririririr
+  text: meh. if you have roaming needs, hire a cheap server to centralize the traffic.<p>nothing
+    justify having a 3rd party daemon with power to authenticate and compromise your
+    devices remotely. all it takes is some employee with a grunge on their side.
+  score: 0
+  posted_at: '2026-12-04T09:12:05Z'
+article:
+  url: https://tailscale.com/blog/pqc-key-exchange
+  title: Post-quantum key exchange in Tailscale v1.106
+  fetch_status: success
+  content: |-
+    # Post-quantum key exchange in Tailscale v1.106
+
+    Author
+
+    Contributor
+
+    On Dec. 2, 2026, the National Security Agency (NSA) advised operators and vendors of US national security systems to accelerate their transition to post-quantum cryptography (PQC). The NSA stated that frontier AI labs privately disclosed “recent discoveries that impact the security of some cryptographic systems currently in use.” The release did not say which cryptography is affected.
+
+    The NSA’s statement builds on a general recommendation that has been in place for at least a decade: transition away from RSA and elliptic-curve cryptography and toward PQC, by the end of 2030.
+
+    Tailscale began executing a transition to PQC earlier this year, and it remains a top priority.
+
+    ## Hybrid handshakes, starting with v1.106
+
+    This week’s Tailscale client release (v1.106) introduces the first step of that transition: a protocol change that protects our users’ traffic against “harvest now, decrypt later” attacks. We have worked with cryptographer Deirdre Connolly to review this protocol change.
+
+    Two devices that run version 1.106 or later automatically use a hybrid handshake when establishing a tunnel between them. In addition to the cryptographic operations done in standard WireGuard®, the handshake adds an ephemeral ML-KEM-768 key agreement step. This hybrid approach is similar to the strategy taken by major web browsers and service providers to provide PQC protection within the context of Transport Layer Security (TLS). The resulting encryption keys remain safe as long as either WireGuard or ML-KEM-768 is immune to cryptographic attack. If either device runs an earlier version, the connection falls back to the standard WireGuard handshake.
+
+    The goal is to protect past traffic from future attacks against WireGuard’s cryptography. Any attacker would have to break both WireGuard and ML-KEM-768 to recover keys from traffic recorded from updated Tailscale clients.
+
+    ## More PQC work to follow
+
+    This is the first concrete step of our PQC transition, which will continue into the next year.
+
+    Author
+
+    Contributor
+  error:
+  fetched_at: '2026-12-04T09:32:21Z'
+archived_at: '2026-12-04T09:32:50Z'
