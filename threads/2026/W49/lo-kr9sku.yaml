@@ -1,0 +1,196 @@
+---
+post:
+  id: lo-kr9sku
+  source: lobsters
+  title: An OS with no threads - The Actor Model
+  url: https://www.timdbg.com/posts/dbgos-actor-model/
+  hn_url: https://lobste.rs/s/kr9sku
+  score: 23
+  author: xyproto
+  posted_at: '2026-12-04T12:13:36Z'
+  fetched_at: '2026-12-04T20:27:22Z'
+  article_url: https://www.timdbg.com/posts/dbgos-actor-model/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-04T20:27:23Z'
+  raw_comment_count: 8
+  tags:
+  - compsci
+  - osdev
+  - rust
+comments:
+- id: lo-q2rvuy
+  parent_id: '0'
+  author: alandekok
+  text: |-
+    Other OS's have done message passing before, e.g. QNX.  IIRC, they were much slower than monolithic kernels on the same hardware.
+    I'd also be concerned about the lack of preemption.  Cooperative scheduling doesn't have a good track record.  There are many work items which can consume large amounts of CPU and memory without needing to wait for external input.
+    I would suspect that it's relatively easy to add preemption to this OS, but more difficult to make it safe for dependency loops.  Perhaps it would help if the actors had declared statically what kind of messages they sent, and to who.  That would let the OS order the dependencies better.
+    If the actor model is taken to the extreme, it could become a lot easier to embed apps within apps, which was a promise of various systems long ago.
+  score: 8
+  posted_at: '2026-12-04T14:42:40Z'
+- id: lo-1brg0c
+  parent_id: '0'
+  author: kevinc
+  text: It's funny to see "No preemption" because the best known actor model implementation,
+    the BEAM, is a preemptive VM.
+  score: 9
+  posted_at: '2026-12-04T15:09:23Z'
+- id: lo-sbcm5x
+  parent_id: '0'
+  author: masklinn
+  text: |-
+    IIRC modern microkernels are pretty competitive, and the safety properties keep getting more valuable.
+    And that’s throughput, but a microkernel tends to be more reactive (it’s harder to bog it down because one task goes off the rails as most others should be able to continue independently) which is also a useful property for interactive OS.
+  score: 6
+  posted_at: '2026-12-04T15:14:10Z'
+- id: lo-st49cu
+  parent_id: '0'
+  author: tonyg
+  text: |-
+    I would suspect that it's relatively easy to add preemption to this OS, but more difficult to make it safe for dependency loops.
+
+    So long as the system honours the Isolated Turn Principle, which depends upon "liveness" in the sense that there's no blocking while handling a message, just blocking waiting for the next message, then preemption cannot cause any issues that weren't reachable by a nonpreemptive system.
+  score: 2
+  posted_at: '2026-12-04T16:02:21Z'
+- id: lo-25oyf8
+  parent_id: '0'
+  author: darth-cheney
+  text: Check out uFork! https://ufork.org/
+  score: 1
+  posted_at: '2026-12-04T17:19:14Z'
+- id: lo-2ywxei
+  parent_id: '0'
+  author: marcecoll
+  text: |-
+    I did build something very similar[1] a few months ago.
+    For me the core idea was that I wanted two things:
+
+    Simple persistence by default, not bolted on (files, sqlite, postgres). Each actor is an Elm-like init/update/view set of functions and a storage type. That storage type is saved after every update and can be offloaded to disk while the app doesn't receive new messages. So building durable state is very simple (there are some mechanisms for ephemeral state as well).
+    Actor based capabilities, an actor has access to other actors that provide capabilities. Because actors can also be created ad-hoc with custom code (the language is a lisp-like language) you can narrow down capabilities as much as you'd like. For example if you have access to make arbitrary HTTP requests, you can create an ad-hoc actor that delegates making HTTP requests only to a certain domain and pass it. A capability is just the address of another actor.
+
+    With these two primitives (+ a content-addressable store underneath) a very capable and interesting system emerged IMO. You can have thousands and even millions of applications running, they hibernate automatically and only consume CPU when they receive a message. Clicks, typing, etc is all events on applications that receive it.
+    Most OS stuff can be hidden behind special actors, and you can give capabilities by providing those addresses.
+    THere's a pic and some more explanations at BlueSky[2]
+    [1] https://tangled.org/dzi-ban.bsky.social/KokoroOS/tree/master
+    [2] https://bsky.app/profile/dzi-ban.bsky.social/post/3murg4lhmt..
+  score: 1
+  posted_at: '2026-12-04T18:11:15Z'
+- id: lo-zcftcu
+  parent_id: '0'
+  author: thomas536
+  text: Love the non goals! Second link is broken...
+  score: 1
+  posted_at: '2026-12-04T19:39:55Z'
+- id: lo-qpf5jn
+  parent_id: '0'
+  author: dprkh
+  text: Why do people love Erlang so much?
+  score: 1
+  posted_at: '2026-12-04T20:06:06Z'
+article:
+  url: https://www.timdbg.com/posts/dbgos-actor-model/
+  title: An OS with no threads - The Actor Model // TimDbg
+  fetch_status: success
+  content: "If you read my [last post](/posts/dbgos), you know that I’m making my
+    own OS, **DbgOS**. If you haven’t read that, the short version is that I’m making
+    an OS from scratch in Rust so I can try different ideas in OS design and learn
+    new things by making strange choices. This time I want to talk about the decisions
+    around how the OS deals with concurrency. Long the bane of our existence, concurrency
+    bugs are hard to find, hard to analyze, and very easy to make. Over the past 50+
+    years, we’ve invented many schemes to completely avoid this class of bugs, and
+    many of them revolve around eliminating shared state. One such model is the [actor
+    model](https://en.wikipedia.org/wiki/Actor_model), which originated in a [1973
+    paper](https://ijcai.org/proceedings/1973/0031.pdf) by Carl Hewitt, Peter Bishop,
+    and Richard Steiger. The unit of concurrency here is (unsurprisingly) an “actor”.
+    Each actor operates independently, has its own mailbox, and can send messages
+    to other actors, but cannot share data any other way. The actor model is often
+    associated with [Erlang](https://en.wikipedia.org/wiki/Erlang_(programming_language)),
+    although the Erlang designers weren’t explicitly drawing on this paper as a reference.
+    But it did show that large scale systems could work in an actor style of concurrency.\n\nI
+    really like the idea of completely avoiding shared state. Message passing always
+    felt like a much easier way to think about large scale systems. I can think about
+    a single actor and the messages it sends and receives in isolation, without thinking
+    about any other part of the system. A user types on the keyboard, and a keyboard
+    actor sends a message to a window manager actor, which sends a message to a terminal
+    window actor, which sends a message to an actor for a console app. An actor for
+    a network card sends a message to the network stack actor, which sends a message
+    to an http server actor. Each deals with its own slice of functionality, and we
+    can reason about and test each actor in isolation. I started with the idea of
+    “everything is an actor”, and followed that to see where it led. Ultimately, it
+    led to a system with a **powerful threadless concurrency model without locks,
+    strong data partitioning, and the ability to hot swap any module without losing
+    state**. Before we can talk about how all of that follows from the use of the
+    actor model, we should first talk a bit about how the actor model is used in this
+    OS.\n\n# Actors, types, and modules\n\nI won’t throw too much code at you, but
+    I think it’s useful to start with a concrete example. In DbgOS, modules are ELF
+    binaries with metadata describing the data types and actors in the module. The
+    type metadata gives us a serialization format so every described type can be serialized
+    and deserialized and can also be migrated to newer versions of the type using
+    metadata (more on that later, because it gets us some very nice properties). These
+    types have IDs, and get used as part of the definitions for actors. An actor is
+    just a name, the `Args` type it uses for creation, the `Msg` type it uses for
+    messages, and the type it uses for state. Luckily, none of the metadata needs
+    to be written by hand because Rust has a great macro system for metaprogramming.
+    All of the metadata is generated by a single `module!` macro.\n\n    use module_sdk::{Actor,
+    Cx, Schema, log};\n    \n    module_sdk::module!(name: \"counter\", version: 1,
+    actors: [Counter]);\n\nThe `module!` macro here takes the module name and version,
+    and a set of actor definitions. Every actor has a single `Msg` type it accepts
+    in its “handle” function, and we can use a sum type (rust enum) to give us the
+    ability of handling different types of messages. The `#[derive(Schema)]` on both
+    of these types is what lets the `module!` macro generate the type metadata for
+    the module.\n\n    #[derive(Schema)]\n    struct Counter {\n        count: u64,\n
+    \   }\n    \n    #[derive(Schema)]\n    enum Msg {\n        Tick,\n        Reset,\n
+    \   }\n\nWhen an actor is instantiated, it has an init function that gets called.
+    After that, all execution comes from handling messages. The `Cx<>` type is the
+    main way to interact with the rest of the system. It provides a way of finding
+    and sending messages to other actors, creating new actor instances, and a few
+    primitives like setting a timer.\n\n    impl Actor for Counter {\n        const
+    NAME: &'static str = \"Counter\";\n        type Args = ();\n        type Msg =
+    Msg;\n    \n        fn init((): (), cx: &mut Cx<Self>) -> Self {\n            cx.set_timer(TICK,
+    PERIOD_MS, Msg::Tick);\n            Counter { count: 0 }\n        }\n    \n        fn
+    handle(&mut self, msg: Msg, cx: &mut Cx<Self>) {\n            match msg {\n                Msg::Tick
+    => {\n                    self.count += 1;\n                    log!(\"counter:
+    {}\", self.count);\n                    cx.set_timer(TICK, PERIOD_MS, Msg::Tick);\n
+    \               }\n                Msg::Reset => self.count = 0,\n            }\n
+    \       }\n    }\n\nThere’s one last piece that makes this message communication
+    a bit more useful. We need a way to send a request to another actor, and provide
+    it a way to send back a response that can be connected to the original request.
+    For that, we have a “reply slot”, represented as a `ReplyTo<R>` in the code for
+    actors. That gives us the primitives we need to build a state machine for requests.
+    While an explicit state machine might be cumbersome, we can use this to execute
+    a Rust future with the response, letting us write async/await style code where
+    the compiler builds the state machine for us. Something like this becomes possible:\n\n
+    \   #[derive(Schema)]\n    enum Msg {\n        Counted(Result<u64, String>),\n
+    \   }\n    \n    impl Actor for Fetcher {\n        // ...\n        fn init(():
+    (), cx: &mut Cx<Self>) -> Self {\n            cx.task(count_lines(URL.to_string()),
+    Msg::Counted); // When the task is done, the result comes back as Msg::Counted\n
+    \           // ...\n        }\n    }\n    \n    async fn count_lines(url: String)
+    -> Result<u64, String> {\n        let mut error = String::new();\n        for
+    attempt in 0..TRIES {\n            if attempt > 0 {\n                sleep(RETRY_MS).await;\n
+    \           }\n            match fetch_lines(&url).await {\n                Ok(lines)
+    => return Ok(lines),\n                Err(e) => error = e,\n            }\n        }\n
+    \       Err(error)\n    }\n\nBeyond these definitions, we have a few more rules
+    enforced by the OS:\n\n1. No writable segments. The loader enforces this.\n2.
+    No blocking. None of the kernel or sdk functions provided will ever block. All
+    messages are sent without blocking. There’s no way to directly wait for a response.\n3.
+    A single actor instance will never be handling more than one message at a time.
+    We never have simultaneous execution of code with access to the same writable
+    data.\n4. A single handler execution has a limited time window and must run to
+    completion in a small time window. The kernel enforces this by killing any instance
+    that exceeds the limit.\n\nA few things fall out of this:\n\n## No preemption\n\nA
+    handler always runs to completion in a bounded amount of time, so we can just
+    wait for it to finish. We never need to save/restore an execution context. That
+    means any CPU-intensive work has to be manually structured as async code that
+    can be paused and resumed, essentially via cooperative multitasking. Not ideal,
+    but realistically the places this is needed are small. So far in the OS the main
+    places this has been needed are processing large files - decompression, image
+    loading, and checksums. Fortunately, processing large chunks of memory like this
+    are essentially the easiest things to break into chunks.\n\nI’ll note that _technically_
+    we do have a form of preemption to handle interrupts, but these have small handlers
+    in the kernel that [always return directly](#interrupt-return) to the code that
+    was interrupted, and never execute code for another instance.\n\n## No re-entrancy\n\nEvery
+    handler runs to completion. Tasks execute in isolated contexts that don’t have
+    access t"
+  error:
+  fetched_at: '2026-12-04T20:27:23Z'
+archived_at: '2026-12-04T20:27:23Z'

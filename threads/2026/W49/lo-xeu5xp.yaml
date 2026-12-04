@@ -1,0 +1,132 @@
+---
+post:
+  id: lo-xeu5xp
+  source: lobsters
+  title: Formally verifying Erlang/Elixir programs with embedded Lean proofs
+  url: https://dashbit.co/blog/formally-verifying-erlang-elixir-programs-with-lean
+  hn_url: https://lobste.rs/s/xeu5xp
+  score: 11
+  author: bratsche
+  posted_at: '2026-12-04T04:33:51Z'
+  fetched_at: '2026-12-04T20:27:22Z'
+  article_url: https://dashbit.co/blog/formally-verifying-erlang-elixir-programs-with-lean
+  article_fetch_status: success
+  article_fetched_at: '2026-12-04T20:27:28Z'
+  raw_comment_count: 1
+  tags:
+  - elixir
+  - erlang
+  - formalmethods
+comments:
+- id: lo-vko2yw
+  parent_id: '0'
+  author: Zurga
+  text: Probably impressive from an engineering standpoint but the level of abstraction
+    probably makes it unusable for most people/companies.
+  score: 2
+  posted_at: '2026-12-04T08:11:13Z'
+article:
+  url: https://dashbit.co/blog/formally-verifying-erlang-elixir-programs-with-lean
+  title: Formally verifying Erlang/Elixir programs with embedded Lean proofs - Dashbit
+    Blog
+  fetch_status: success
+  content: "# Formally verifying Erlang/Elixir programs with embedded Lean proofs\n\n-
+    José Valim \n- December 1st, 2026 \n- [elixir](/blog/tags/elixir) , [erlang](/blog/tags/erlang)
+    , [lean](/blog/tags/lean) , [formal verification](/blog/tags/formal%20verification)\n\nThis
+    article introduces [Lynx](https://github.com/josevalim/lynx), a project that allows
+    us to formally verify Erlang/Elixir programs using Lean.\n\nYou write laws in
+    Erlang/Elixir, which are automatically translated to Lean, and you write proofs
+    in Lean. The laws and proofs are combined and verified by Lean’s kernel. In other
+    words, laws state the properties you expect from your code, and the proofs are
+    written about the actual Erlang/Elixir code, instead of a model (which may drift)
+    or a compilation artifact (which typically checks lower-level guarantees).\n\nWe
+    have used Lynx [to validate that Erlang’s `json` implementation roundtrips](https://github.com/josevalim/lynx/blob/main/examples/otp/json.exs),
+    [to guarantee functions in Elixir’s Task module do not leave trailing messages
+    in your inbox](https://github.com/josevalim/lynx/blob/main/examples/elixir/task.exs),
+    to uncover bugs and gaps in Elixir’s type system (more on this soon), and more.\n\n>
+    At Dashbit, we help startups and enterprises adopt and grow their Elixir teams.
+    We work with a limited number of clients and use our shared experiences to improve
+    the Elixir ecosystem. [Get in touch](https://dashbit.co/#contact) to learn how
+    our team of experts can take your use of Elixir to the next level.\n\n## Why proof
+    assistants?\n\nDevelopers use different techniques daily to verify their software
+    is correct: code review, automated tests, fuzzing, type systems, and more. Some
+    of these techniques fall under formal verification: they provide mathematical
+    guarantees about the behavior of a program. Arguably, the most widespread form
+    of formal verification is the use of static type checking with sound type systems.\n\nType
+    systems do encode some guarantees about our programs, but they are often not expressive
+    enough to encode properties we care about. For example, let’s take a function
+    that receives a list of integers and returns a sorted list of integers. Most type
+    systems would allow us to type this function as `List[Int] -> List[Int]`. However,
+    an implementation that simply returns the empty list would satisfy the type above.\n\nIn
+    order to guarantee our sorting algorithm is actually behaving as expected, we
+    may think of additional properties beyond its type signature, such as:\n\n- Ordering:
+    Every element in the output list is less than or equal to the element that follows
+    it (except for the last one) \n\n- Preservation: Every element in the input list
+    appears in the output list the same number of times, and no new elements are introduced
+    \n\n- Idempotence: Sorting a list twice gives the same result as sorting it once
+    \n\nSome techniques, such as [property-based testing](https://propertesting.com),
+    allow us to test these properties by generating many input values, often at random,
+    and executing our code looking for counterexamples. However, since they can only
+    finitely check many inputs from infinitely many options, they cannot ensure the
+    absence of errors. Also note the exact inputs generated are an important part
+    of the specification: a property that only generates empty lists as inputs would
+    most likely accept a sorting implementation that always returns an empty list.\n\nOn
+    the other hand, formal verification can guarantee a property holds _for all_ possible
+    specified input values. Proof assistants, in particular, allow us to write those
+    proofs in an expressive logic, with every step checked by a small trusted kernel.
+    This is precisely what Lynx enables. In practice, Lynx doesn’t replace the techniques
+    mentioned here, but rather augments them.\n\n## A quick example\n\nYou can install
+    [Lynx as a Hex package](https://github.com/josevalim/lynx#installation). The quickest
+    way to get started is by using Lynx with ExUnit to run proofs using the built-in
+    test runner.\n\nSave this example as `test/laws/sum_test.exs`. It defines a recursive
+    sum and proves that the empty list sums to zero and that, for integer lists, summing
+    each list and adding the results equals summing their concatenation:\n\n    defmodule
+    SumProofsTest do\n      use ExUnit.Case, async: true\n      use Lynx.Case\n    \n
+    \     def sum([]), do: 0\n      def sum([x | xs]), do: x + sum(xs)\n    \n      laws
+    \"sum\" do\n        law sum_empty,\n          expects: sum([]) == 0,\n          proof:
+    ~LEAN\"\"\"\n          simp [«sum_empty:ensures/0», «sum/1», Erlang.erlang.«==/2»]\n
+    \         \"\"\"\n    \n        law sum_append(l, r),\n          requires: is_integer_list(l)
+    and is_integer_list(r),\n          expects: sum(l) + sum(r) == sum(l ++ r),\n
+    \         proof: ~LEAN\"\"\"\n          have sums (input : Lynx.Term)\n              (valid
+    : «is_integer_list/1» input = .ok Lynx.Term.true) :\n              ∃ value, «sum/1»
+    input = .ok (.integer value) ∧\n                ∀ right total, «sum/1» right =
+    .ok (.integer total) →\n                  ∃ joined, Erlang.erlang.«++/2» input
+    right = .ok joined ∧\n                    «sum/1» joined = .ok (.integer (value
+    + total)) := by\n            induction input using «sum/1».induct with\n            |
+    case1 => exact ⟨0, rfl, fun right total returned => ⟨right, rfl, by simpa using
+    returned⟩⟩\n            | case2 head tail ih =>\n              cases head <;>
+    simp [«is_integer_list/1», Erlang.erlang.«is_integer/1»] at valid\n              rename_i
+    value\n              obtain ⟨subtotal, returned, append⟩ := ih valid\n              refine
+    ⟨value + subtotal, by simp [«sum/1», returned], ?_⟩\n              intro right
+    total rightReturned\n              obtain ⟨joined, appended, combined⟩ := append
+    right total rightReturned\n              exact ⟨.cons (.integer value) joined,
+    by simp [Erlang.erlang.«++/2», appended],\n                by simp [«sum/1», combined,
+    Int.add_assoc]⟩\n            | case3 input notNil notCons => simp_all [«is_integer_list/1»]\n
+    \         have validity : «is_integer_list/1» l = .ok Lynx.Term.true ∧\n              «is_integer_list/1»
+    r = .ok Lynx.Term.true := by\n            simpa [«sum_append:requires/2»] using
+    requires\n          obtain ⟨leftSum, leftReturned, append⟩ := sums l validity.1\n
+    \         obtain ⟨rightSum, rightReturned, _⟩ := sums r validity.2\n          obtain
+    ⟨joined, appended, combined⟩ := append r rightSum rightReturned\n          simp
+    [«sum_append:ensures/2», leftReturned, rightReturned, appended, combined,\n            Erlang.erlang.«==/2»]\n
+    \         \"\"\"\n      end\n    \n      defp is_integer_list([h | t]), do: is_integer(h)
+    and is_integer_list(t)\n      defp is_integer_list([]), do: true\n      defp is_integer_list(_),
+    do: false\n    end\n\n`requires:` states the input assumptions and `expects:`
+    must evaluate to `true` under those assumptions. Each `laws` block registers one
+    ExUnit test and Lynx verifies all its laws together. The `~LEAN` sigils contain
+    the proofs checked by Lean. Laws also remain callable from ordinary tests, which
+    can be used for fuzzing and validation.\n\nNow run the example or all law groups
+    with:\n\n    mix test test/laws/sum_test.exs\n    mix test --only laws\n\n## The
+    translation process\n\nLynx implements a model of the Erlang runtime in Lean,
+    including all of its data types (except ports and the newly added native records).
+    Once you state a law, it automatically translates the Erlang/Elixir which is part
+    of the law to Lynx’ runtime, which is then proof checked.\n\nThis technique is
+    known as _mixed embedding_: your Erlang/Elixir functions become Lean functions
+    (shallow embedding), which proofs reason about directly, while processes are modeled
+    explicitly as a transition system over their states (deep embedding). If there
+    are no bugs during translation, in the model of the Erlang runtime, or in Lean’s
+    kernel, then the proofs are correct. Given the early nature of this project, you
+    should expect bugs and limitations (for example, we do not yet implement all of
+    Erlang’s built-in functions). Please file b"
+  error:
+  fetched_at: '2026-12-04T20:27:28Z'
+archived_at: '2026-12-04T20:27:28Z'

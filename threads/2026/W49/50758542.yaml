@@ -1,0 +1,1261 @@
+---
+post:
+  id: '50758542'
+  title: 'An OS with no threads: The Actor Model'
+  url: https://www.timdbg.com/posts/dbgos-actor-model/
+  hn_url: https://news.ycombinator.com/item?id=50758542
+  score: 256
+  author: ''
+  posted_at: '2026-12-04T09:34:13Z'
+  fetched_at: '2026-12-04T20:27:19Z'
+  article_url: https://www.timdbg.com/posts/dbgos-actor-model/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-04T20:27:19Z'
+  raw_comment_count: 137
+comments:
+- id: '50758886'
+  parent_id: '50758542'
+  author: signa11
+  text: perhaps it is time to discuss the torvalds-vs-tannenbaum debate once again
+    in $CURRENT era ?
+  score: 0
+  posted_at: '2026-12-04T10:15:02Z'
+- id: '50758950'
+  parent_id: '50758886'
+  author: hnlmorg
+  text: Were they talking about actor models too?<p>I remember the debates about monolithic
+    vs microkernel designs. But it was so long ago that I can’t remember any of the
+    specifics.
+  score: 0
+  posted_at: '2026-12-04T10:25:17Z'
+- id: '50758976'
+  parent_id: '50758950'
+  author: mrkeen
+  text: Yeah, the thrust of the pushback was something along the lines of &quot;great,
+    your individual modules are small enough to reason about individually, but now
+    you&#x27;ve dumped too much complexity into the communication channels instead&quot;
+  score: 0
+  posted_at: '2026-12-04T10:28:51Z'
+- id: '50758980'
+  parent_id: '50758950'
+  author: signa11
+  text: "&gt; ... debates about monolithic vs microkernel designs<p>message passing
+    was the mechanism underneath the debate, and not the headline afaik."
+  score: 0
+  posted_at: '2026-12-04T10:29:06Z'
+- id: '50759081'
+  parent_id: '50758542'
+  author: frumiousirc
+  text: An interesting project, I say as a fan of actor pattern at the application
+    level.<p>&gt; A single handler execution has a limited time window and must run
+    to completion in a small time window. The kernel enforces this by killing any
+    instance that exceeds the limit.<p>And then what?  If the actor was in the process
+    of writing a file, what is left of the bytes on disk?  Does another or the same
+    actor get restarted to complete the write without introducing corruption?<p>Also,
+    how does this system handle multi-threading inside an actor?  The prior post says
+    Linux apps are supported so it&#x27;s not just actors all the way down.  Do multi-threaded
+    Linux programs starve the OS?<p>And what is the shape of the OS kernel?  Presumably
+    there is a core monolith that handles message passing and execution.  Is it ignorant
+    of the hardware?  &quot;I can change out a graphics driver, storage driver, or
+    an application all without a reboot&quot; implies the answer is &quot;yes&quot;.  But,
+    that can&#x27;t be the whole answer because the core must know about hardware
+    resources in order to know how to execute and kill actors.<p>Maybe a follow up
+    post covering these core OS issues?
+  score: 0
+  posted_at: '2026-12-04T10:44:23Z'
+- id: '50759109'
+  parent_id: '50758542'
+  author: objectforlife
+  text: So.. message passing? Alan Kay was right all along?
+  score: 0
+  posted_at: '2026-12-04T10:48:35Z'
+- id: '50759189'
+  parent_id: '50758542'
+  author: MarceColl
+  text: |-
+    I did build something very similar[1] a few months ago.<p>For me the core idea was that I wanted two things:<p>* Simple persistence by default, not bolted on (files, sqlite, postgres). Each actor is an Elm-like init&#x2F;update&#x2F;view set of functions and a storage type. That storage type is saved after every update and can be offloaded to disk while the app doesn&#x27;t receive new messages. So building durable state is very simple (there are some mechanisms for ephemeral state as well).<p>* Actor based capabilities, an actor has access to other actors that provide capabilities. Because actors can also be created ad-hoc with custom code (the language is a lisp-like language) you can narrow down capabilities as much as you&#x27;d like. For example if you have access to make arbitrary HTTP requests, you can create an ad-hoc actor that delegates making HTTP requests only to a certain domain and pass it. A capability is just the address of another actor.<p>With these two primitives (+ a content-addressable store underneath) a very capable and interesting system emerged IMO. You can have thousands and even millions of applications running, they hibernate automatically and only consume CPU when they receive a message. Clicks, typing, etc is all events on applications that receive it.<p>Most OS stuff can be hidden behind special actors, and you can give capabilities by providing those addresses.<p>THere&#x27;s a pic and some more explanations at BlueSky[2]<p>[1] <a href="https:&#x2F;&#x2F;tangled.org&#x2F;dzi-ban.bsky.social&#x2F;KokoroOS&#x2F;tree&#x2F;master" rel="nofollow">https:&#x2F;&#x2F;tangled.org&#x2F;dzi-ban.bsky.social&#x2F;KokoroOS&#x2F;tree&#x2F;master</a>
+    [2] <a href="https:&#x2F;&#x2F;bsky.app&#x2F;profile&#x2F;dzi-ban.bsky.social&#x2F;post&#x2F;3murg4lhmt22o" rel="nofollow">https:&#x2F;&#x2F;bsky.app&#x2F;profile&#x2F;dzi-ban.bsky.social&#x2F;post&#x2F;3murg4lhmt...</a>
+  score: 0
+  posted_at: '2026-12-04T11:02:36Z'
+- id: '50759193'
+  parent_id: '50758976'
+  author: hnlmorg
+  text: Ahhh yes. Thanks for sharing.
+  score: 0
+  posted_at: '2026-12-04T11:03:09Z'
+- id: '50759254'
+  parent_id: '50758542'
+  author: tancop
+  text: You can extend this with &quot;linear type&quot; message passing where you
+    transfer ownership of an object. That avoids physically copying memory and the
+    sender loses write access to enforce the one writer at a time constraint.<p>It
+    means a pipeline of actors can process a file with the same memory usage and only
+    a tiny bit more CPU than a monolithic program, but it stays isolated and hot swappable.<p>This
+    might already be implemented in the OS but the post doesn&#x27;t mention it.
+  score: 0
+  posted_at: '2026-12-04T11:10:10Z'
+- id: '50759257'
+  parent_id: '50758886'
+  author: pjmlp
+  text: That has already been won, outside BSD&#x2F;Linux universe, most OSes are
+    hybrid, with tons of userspace processes and drivers, also microkernels have won
+    on the embedded RTOS space.<p>Also running cloud software, serverless runtimes,
+    or distroless containers, on top of type 1 hypervisors, is pretty much a microkernel
+    like architecture.
+  score: 0
+  posted_at: '2026-12-04T11:10:46Z'
+- id: '50759340'
+  parent_id: '50758542'
+  author: thornjm
+  text: Im familiar with the actor pattern but completely naive to their implementation.
+    I’m having trouble imagining a few things and might be way off the mark. A few
+    questions that might help others resolve my confusion:<p>1. Are there as many
+    processes as there are cores on the CPU?<p>2. Is there a single message queue
+    shared across cores?<p>3. Presumably two networking actors or two filesystem actors
+    could be processing different messages on different cores and hardware resources
+    can still be contested?
+  score: 0
+  posted_at: '2026-12-04T11:22:45Z'
+- id: '50759467'
+  parent_id: '50758542'
+  author: cess11
+  text: "&quot;We need a way to send a request to another actor, and provide it a
+    way to send back a response that can be connected to the original request. For
+    that, we have a “reply slot”, represented as a ReplyTo&lt;R&gt; in the code for
+    actors.&quot;<p>It&#x27;s probably partly due to habit but I like the BEAM solution
+    to this, i.e. provide your sender ID and let the receiver figure it out. Oftentimes
+    you don&#x27;t care about a response, you just want to flick a switch at a distance
+    or throw some garbage into a bucket.<p>For me it makes the basic model simpler
+    to hold in my mind and it&#x27;s been a nice learning experience to look at how
+    stuff on the BEAM gets from there to state machines and generic servers and supervisors
+    and so on.<p>One of the nicest things with the BEAM is that it feels like I have
+    an OS available when programming. I don&#x27;t get that with threading in e.g.
+    Java, and I don&#x27;t think I&#x27;d get it from Golang either.<p>Does Rust have
+    pattern matching on function declarations? I.e. could the match-block be switched
+    for several handle-functions instead in the example? If not, then I think I prefer
+    the BEAM way there too, it&#x27;s quite nice to break out the message handlers
+    into functions matching on the message instead of going through a match&#x2F;case
+    and then into the actual handlers.<p>The preemptive multitasking on the BEAM is
+    convenient too, it almost always gives the result I want.<p>I don&#x27;t see an
+    example in TFA of how the actors are addressed, do they get a number when instantiated
+    or somesuch and then one does like a send-syscall with that number?"
+  score: 0
+  posted_at: '2026-12-04T11:38:52Z'
+- id: '50759588'
+  parent_id: '50759340'
+  author: monocasa
+  text: 1) Typically the number of actors and hardware threads are disconnected and
+    it uses some MxN scheduler.  There&#x27;s a lot of related techniques here, green
+    threads, user threads, coroutines, fibers, etc.  Though the implementation under
+    discussion here only uses one hardware thread, and looks a lot like the single
+    threaded models like how node wraps libuv.<p>2) It can be thought of as at least
+    one message queue per actor.<p>3) Yep.
+  score: 0
+  posted_at: '2026-12-04T11:52:17Z'
+- id: '50759613'
+  parent_id: '50758542'
+  author: vbezhenar
+  text: UNIX had no threads originally. Processes are similar to actor model. You
+    create pipe and you exchange bytes between processes.<p>Of course there are more
+    ways to exchange data between processes, like explicitly allocating shared memory.
+    But &quot;idiomatic&quot; way seems to me pretty much similar to actors.
+  score: 0
+  posted_at: '2026-12-04T11:55:27Z'
+- id: '50759618'
+  parent_id: '50759467'
+  author: kibwen
+  text: "<i>&gt; Does Rust have pattern matching on function declarations?</i><p>Rust
+    supports patterns in function declarations, but not for the purposes you&#x27;re
+    thinking of. In function arguments, patterns are required to be irrefutable, so
+    no redeclaring a function with different refutable patterns each time. Rust only
+    wants a single source of truth for each function (possibly attributable to an
+    allergy of anything that could be mistaken for C++-style function overloading),
+    and since Rust pointedly declines interprocedural type inference, redeclaring
+    your function multiple times with full type annotations every time would just
+    be more verbose anyway (in contrast to something like Haskell, which supports
+    what you&#x27;re asking for but allows type inference in function signatures)."
+  score: 0
+  posted_at: '2026-12-04T11:55:39Z'
+- id: '50759648'
+  parent_id: '50759613'
+  author: monocasa
+  text: Yep, and poll(2) (or later select(2)) to coalesce all possible events into
+    one logical event queue.
+  score: 0
+  posted_at: '2026-12-04T12:00:22Z'
+- id: '50759673'
+  parent_id: '50759613'
+  author: signa11
+  text: this is talking about the <i>kernel</i> not the userland.
+  score: 0
+  posted_at: '2026-12-04T12:03:08Z'
+- id: '50759674'
+  parent_id: '50758542'
+  author: Panzerschrek
+  text: "&gt; A handler always runs to completion in a bounded amount of time<p>What
+    if I want to start a computation and I can&#x27;t reason how long it takes, so
+    that the OS kills my program, because it spent too much time? In a traditional
+    OS it&#x27;s not a problem, it can interrupt my program at any moment and resume
+    it later.<p>&gt; An idle actor instance has no stack, and no register context
+    to save<p>If I have no stack, what can I use to save program state? Do I need
+    to mess with global variables for this?"
+  score: 0
+  posted_at: '2026-12-04T12:03:29Z'
+- id: '50759721'
+  parent_id: '50759340'
+  author: RossBencina
+  text: I&#x27;m only familiar with implementing run-to-completion actors. If a message
+    is sent to an actor, the actor&#x27;s behavior needs to run to process the message.
+    You could have a message queue per thread (physical or logical core), or a message
+    queue per actor, with a separate scheduler to decide when each actor should get
+    a chance to run. There are obvious performance benefits to keeping communication
+    local to a core, so hierarchical architecture where there are core-local actor
+    networks and cross-core networks can make sense.<p>As to your final question,
+    actors processing messages is a computation, i&#x2F;o of any kind would involve
+    sending messages to other lower-level i&#x2F;o actors that multiplex or coordinate
+    access to individual hardware resources.
+  score: 0
+  posted_at: '2026-12-04T12:10:05Z'
+- id: '50759726'
+  parent_id: '50758542'
+  author: YesThatTom2
+  text: Sounds like a great follow-on project to Amoeba OS by Andrew Tanenbaum.
+  score: 0
+  posted_at: '2026-12-04T12:11:12Z'
+- id: '50759794'
+  parent_id: '50758542'
+  author: zoom6628
+  text: OLd(er) person here. If you want look at earliest Actor models then look at
+    COBOL programs from 70s that used queues (it&#x27;s part of COBOL standard).<p>Programs
+    would read from specific queues for input data, transform that data and then write
+    some to data stores and some to downstream queues. This created DAG  environments
+    for data and transaction flow.<p>Scaling in these environments was done by monitoring
+    load and back pressure in the queues and firing multiple readers. Transaction
+    Processing Monitors like VRX and CICS managed this at OS level and the COBOL programs
+    managed at unit level.<p>COncurrency was running multiple units reading from same
+    queue to do same function.<p>this is one reason why a ton of these older systems
+    still running.<p>DAG workflow, automatic balancing, queue based actor models with
+    transactions.<p>Seems like what is old is new again.
+  score: 0
+  posted_at: '2026-12-04T12:18:40Z'
+- id: '50759803'
+  parent_id: '50758542'
+  author: brcmthrowaway
+  text: What if someone wanted to do multicore number crunching??
+  score: 0
+  posted_at: '2026-12-04T12:20:01Z'
+- id: '50759821'
+  parent_id: '50758542'
+  author: rbanffy
+  text: I would love to see a Smalltalk implementation on top of this.
+  score: 0
+  posted_at: '2026-12-04T12:21:49Z'
+- id: '50759850'
+  parent_id: '50759803'
+  author: pjmlp
+  text: See Connection Machine, talking across CPUs via Pvars.
+  score: 0
+  posted_at: '2026-12-04T12:25:47Z'
+- id: '50759857'
+  parent_id: '50759109'
+  author: InsidiousWombat
+  text: "&quot;right&quot; is one dimensional. It was always a good tool from reasoning
+    perspective. Just not always from performance perspective"
+  score: 0
+  posted_at: '2026-12-04T12:27:07Z'
+- id: '50759864'
+  parent_id: '50759467'
+  author: pjmlp
+  text: "&gt; One of the nicest things with the BEAM is that it feels like I have
+    an OS available when programming. I don&#x27;t get that with threading in e.g.
+    Java, and I don&#x27;t think I&#x27;d get it from Golang either.<p>I certainly
+    feel like that when doing Java and .NET runtimes, Java especially is what made
+    me stop caring about POSIX.<p>Both are the closest I have been able to do in mainstream
+    to the OS abstraction layers, past my Smalltalk and Lisp experiences."
+  score: 0
+  posted_at: '2026-12-04T12:27:39Z'
+- id: '50759893'
+  parent_id: '50758542'
+  author: torginus
+  text: The headline advertises &#x27;no threads&#x27;, but in the article, it mentions
+    all actor methods are non-blocking, and async. Not blocking <i>what</i>?<p>The
+    whole purpose of async is to have a message pump thread, and allow concurrency
+    by yielding the timeslice. It&#x27;s also needed because many async runtimes interact
+    with APIs that need to be called from a single main OS thread.<p>I would presume
+    an OS designed to be all actors, all the way down would do away with the need
+    for a message pump thread, and single threaded APIs. In this case, cross-actor
+    calls might as well be sync, with required preemption handled on the OS level.<p>Having
+    to pay the async overhead over 100% of cross-actor calls is very expensive.
+  score: 0
+  posted_at: '2026-12-04T12:31:03Z'
+- id: '50759901'
+  parent_id: '50758542'
+  author: peter_retief
+  text: Interesting concept Tim, I borrowed some ideas from you<p><a href="https:&#x2F;&#x2F;peterretief.org&#x2F;posts&#x2F;actors-with-mailboxes&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;peterretief.org&#x2F;posts&#x2F;actors-with-mailboxes&#x2F;</a>
+  score: 0
+  posted_at: '2026-12-04T12:31:58Z'
+- id: '50759963'
+  parent_id: '50758542'
+  author: mosura
+  text: Is it possible this guy never ran into a UI event loop? Like winmain or the
+    Android Handler . . .<p>Android actually works an awful lot like this, without
+    calling it actors.
+  score: 0
+  posted_at: '2026-12-04T12:38:30Z'
+- id: '50760028'
+  parent_id: '50759893'
+  author: imtringued
+  text: 'Threads are an OS level concept introduced by a kernel, e.g. the Linux kernel.
+    If you do not have an OS at all, you do not have threads (lets ignore hardware
+    threading for the sake of the argument). You just have the core itself be occupied
+    by the actor scheduler, but no thread scheduler.<p>Blocking is not a threading
+    or even OS concept. Blocking is a CPU core and programming language concept derived
+    from sequential processing. Blocking means that instructions behind the block
+    are not being executed while the block is in progress.<p>In the actor model, sending
+    a message must never prevent the execution of instructions that follow after sending
+    the message. The continued execution of further instructions must be guaranteed
+    until the actor has processed the message. Responses must be received through
+    the actor&#x27;s mailbox.<p>Since blocking as an absolute concept may not make
+    much sense, because all sequential processes (e.g. execution of an instruction)
+    are blocking temporarily, the author decided instead to define a time bound, so
+    if mail box processing takes too long, simply because the algorithm is CPU intensive,
+    the author considers it blocked as well and schedules the next actor.<p>Edit:
+    I guess the confusion comes from the fact that Rust&#x27;s async facility automatically
+    converts the code into a state machine that is compatible with actor execution
+    semantics, but technically violates the spirit of actors.'
+  score: 0
+  posted_at: '2026-12-04T12:45:44Z'
+- id: '50760111'
+  parent_id: '50759893'
+  author: Asmod4n
+  text: |-
+    There are two schools of thought for this.<p>One is the poll model, you ask the OS when you can use something.<p>The other one is the completion model, where you ask the OS to do something on your behalf and ask it when it’s done.<p>In the former you are the mailbox yourself, in the latter the OS is the mailbox.<p>When you are the mailbox yourself threads are kind of needed. When the OS is the mailbox it can implement them however it wants to.<p>I’d guess this OS is doing
+    Mailbox duty itself instead of letting userspace handle it.
+  score: 0
+  posted_at: '2026-12-04T12:56:27Z'
+- id: '50760122'
+  parent_id: '50760028'
+  author: majke
+  text: I look at it differntly. There is no fundamental difference between async
+    paradigm and threads. The only difference is where the call stack is.<p>It just
+    happens that in threads, there is this magical place called stack that you can
+    SUPER fast allocate memory for new function frame. If you have a complex program
+    that uses many deep very deep calls to functions withing functions within functions,
+    you dont need to deal with register allocation or even &quot;local stack frame&quot;
+    for local variables allocations. You just zip in and zip out of the &quot;thread&quot;
+    stack all the time, millions times per second.<p>The disadvantage is that if for
+    whatever reason a deeply nested thing needs to do _something_, typically I&#x2F;O,
+    then there is no easy way to yield and allow someone else to use ALU. One option
+    is to change stack register to some other stack and continue other stream of compute.
+    This done by OS is called a context switch.<p>However, for certain problems, there
+    is an alternative - async. In async the &quot;stack&quot; for local variables
+    is more explicit, very often on the heap, and is managed differently. Every time
+    you are calling a nested function it also needs to store the local variables somewhere,
+    so either you emulate stack somehow (in which case this is not much differnet
+    than normal thread) or allocate the nested function local variables space using
+    memory allocator on heap or special memory.<p>This is great beause it allows you
+    to reduce the cost of a context switch - now you don&#x27;t need to change the
+    stack pointer and save context, becasue context is by definition saved in the
+    async block. Asnc also allows you to NOT overcommit on stack size for some future
+    deep deep nested fucntion calls that might never happen. In async you know exactly
+    where you can yield and can plan for it.<p>However it&#x27;s not like these two
+    models are fundamentally different. It&#x27;s the same problem of &quot;where
+    the local variables live&quot; and &quot;how to allocate this memory&quot;. We
+    have far bigger problem - due to historical reasons &quot;blocking&quot; is a
+    thing, but this is is only because we made mistakes designing operating systems
+    (I&#x27;m looking at you fsync, open, close, or even bpf() syscalls).
+  score: 0
+  posted_at: '2026-12-04T12:57:16Z'
+- id: '50760156'
+  parent_id: '50758542'
+  author: flossly
+  text: 'Next: async&#x2F;evented model? Just one giant event loop (per CPU)? &#x2F;joke'
+  score: 0
+  posted_at: '2026-12-04T13:00:12Z'
+- id: '50760174'
+  parent_id: '50758542'
+  author: nvarsj
+  text: Ime with Akka and Beam, the main drawback of actor systems is debugging. Because
+    you’ve now forced your problem into a distributed problem always. Beam is much
+    better at least since you can execute commands in the runtime to check things.
+    Akka is almost impossible and I don’t miss working with it at all. Unclear here
+    if the author has thought about it as they focus on concurrency bugs which imo
+    are generally easier to reason about in a traditional threaded system.
+  score: 0
+  posted_at: '2026-12-04T13:02:52Z'
+- id: '50760180'
+  parent_id: '50759893'
+  author: inkyoto
+  text: "«Threads» imply «shared state» within the confines of the same process, hence
+    the need for locking primitives, mutexes, and alike.<p>«Actors» imply «no shared
+    state» – there is a message inbox and a message outbox, but the state is private
+    to the actor.<p>Both can be asynchronous."
+  score: 0
+  posted_at: '2026-12-04T13:03:34Z'
+- id: '50760187'
+  parent_id: '50759254'
+  author: dugmartin
+  text: The BEAM on Erlang sort of does this with its global binary heap so you can
+    have multiple readers.  The binary must be larger than 64 bytes so it&#x27;s stored
+    on the global binary heap instead of copied onto process heaps.   Its not really
+    linear type though as there is no transfer since all data is immutable.
+  score: 0
+  posted_at: '2026-12-04T13:03:56Z'
+- id: '50760191'
+  parent_id: '50759963'
+  author: nottorp
+  text: Well most async enthusiasts haven&#x27;t either :)
+  score: 0
+  posted_at: '2026-12-04T13:04:35Z'
+- id: '50760246'
+  parent_id: '50759254'
+  author: ch4s3
+  text: Implementing linear messages at the OS level is a cool idea. I’ve loved building
+    linear types in my language, they’re super nice to work with and give you some
+    good tooling and compiler options. I’ll bet an OS could do a lot with the idea.
+  score: 0
+  posted_at: '2026-12-04T13:10:18Z'
+- id: '50760255'
+  parent_id: '50760180'
+  author: zbentley
+  text: I think this taxonomy is not good. It’s comparing apples to oranges, or apples
+    to fruit sugars or something.<p>Threads are not a programming paradigm or style,
+    any more than a CPU is a programming paradigm or style. They’re a tool, an existential
+    piece of the landscape which can be <i>used</i> to perform paradigms&#x2F;styles.
+    Like CPUs, they do have affinity for certain use cases, but the car is not the
+    road trip.
+  score: 0
+  posted_at: '2026-12-04T13:10:59Z'
+- id: '50760262'
+  parent_id: '50760174'
+  author: ch4s3
+  text: I’ve never worked with Akka but I’ve always found GenServers on the BEAM pretty
+    easy to debug. You outline all of your state transitions and you can usually see
+    why something is going wrong.
+  score: 0
+  posted_at: '2026-12-04T13:12:00Z'
+- id: '50760274'
+  parent_id: '50759081'
+  author: nrdvana
+  text: "&gt; If the actor was in the process of writing a file, what is left of the
+    bytes on disk? Does another or the same actor get restarted to complete the write
+    without introducing corruption?<p>It wasn&#x27;t spelled out, but my reading is
+    that an actor is never &quot;in the process of writing a file&quot; because that
+    would be a blocking operation.  It probably has to start with a message which
+    requires data to be written and then copies data into a buffer and generates a
+    message to the kernel that the buffer needs flushed along with a message to its
+    future self about what to write next, then exits.  If it wrote everything it needed
+    into the available buffer, it would emit a different message saying the file needs
+    closed.  AFAIK it all boils down to the same coding style as Node.js where every
+    blocking file operation becomes an async re-entry point."
+  score: 0
+  posted_at: '2026-12-04T13:13:19Z'
+- id: '50760276'
+  parent_id: '50759893'
+  author: zelphirkalt
+  text: "&gt; The headline advertises &#x27;no threads&#x27;, but in the article,
+    it mentions all actor methods are non-blocking, and async. Not blocking what?<p>I
+    think the very brief answer to that is: &quot;Processes.&quot; as in the general
+    concept of communicating processes. How those are actually implemented on another
+    layer depends on the platform. You can also run an actor system on a machine,
+    that can only do one thing at a time, using a single CPU core. The work the process
+    does is not blocking, but the platform might not have the capability to do more
+    than one thing at a time. But this is different from work being inherently sequential."
+  score: 0
+  posted_at: '2026-12-04T13:13:31Z'
+- id: '50760277'
+  parent_id: '50759081'
+  author: tgv
+  text: This is cooperative multi-tasking all over again. I don&#x27;t think it&#x27;s
+    for a real, widely used OS.<p>Not only would the file get cut off, but tasks will
+    run faster on one machine than on another, meaning that your program may run fine
+    on your computer, but what it&#x27;ll do on another is anybody&#x27;s guess.<p>It
+    also uses one thread on one processor, so it basically throws a lot of performance
+    out of the window. Perhaps it works on embedded, although the idea of a time limit
+    on every message seems rather harsh.
+  score: 0
+  posted_at: '2026-12-04T13:13:37Z'
+- id: '50760335'
+  parent_id: '50760122'
+  author: zbentley
+  text: I do think they’re fundamentally different, for two reasons:<p>1. The decision
+    of <i>when</i> to switch routines is more consequential than the cost of stack
+    or context switching. Letting the OS decide results in behavior that is consistently
+    fair for all programs, caveat scheduler bugs. Letting user code decide results
+    in behavior that is only as fair as a given program. Writing code in the latter
+    environment entails wrestling with the reality that it may not run to completion
+    unless other code in the environment lets it. That applies in async programming
+    to a much wider range of situations than kill signals&#x2F;aborts, which are the
+    only even slightly analogous things in threaded programming.<p>2. Async is a subset
+    of threaded programming (it has a hardware stack, and can call typical context-switchful
+    code if it wants to block).
+  score: 0
+  posted_at: '2026-12-04T13:18:04Z'
+- id: '50760372'
+  parent_id: '50759794'
+  author: DonHopkins
+  text: So Factorio.
+  score: 0
+  posted_at: '2026-12-04T13:21:56Z'
+- id: '50760388'
+  parent_id: '50760274'
+  author: zbentley
+  text: Hmm. Then the GP’s question ends up being about transactions (interrelated
+    series of messages sent by an actor). What happens if an actor is killed by timeout
+    in the midst of sending and waiting for responses from a bunch of “append bytes
+    to file” messages?
+  score: 0
+  posted_at: '2026-12-04T13:22:49Z'
+- id: '50760402'
+  parent_id: '50760156'
+  author: zbentley
+  text: You joke, but that’s … almost kinda-sorta just what a hardware interrupt controller
+    is.
+  score: 0
+  posted_at: '2026-12-04T13:24:19Z'
+- id: '50760404'
+  parent_id: '50759340'
+  author: mightyham
+  text: "&gt; 3. Presumably two networking actors or two filesystem actors could be
+    processing different messages on different cores and hardware resources can still
+    be contested?<p>I won&#x27;t presume this is how DbgOS works, but considering
+    that the author mentions writing drivers as actors, I would imagine that two actors
+    would not be allowed to represent the same underlying resource. You would have
+    one actor for each device, then and only then can any number of other concurrent
+    actors build functionality on top of it through message passing."
+  score: 0
+  posted_at: '2026-12-04T13:24:23Z'
+- id: '50760474'
+  parent_id: '50760262'
+  author: zelphirkalt
+  text: What do you mean by &quot;outline all of your state transitions&quot;? How
+    do you outline them? Where? Is that something you do in the code? In the documentation?
+    In your debugging setup?
+  score: 0
+  posted_at: '2026-12-04T13:31:05Z'
+- id: '50760490'
+  parent_id: '50760111'
+  author: adrian_b
+  text: There is an extra step after &quot;you ask the OS to do something on your
+    behalf and ask it when it’s done&quot;.<p>That is &quot;you ask the OS to do something
+    on your behalf and you do not have to check when it is done&quot;, because you
+    have a unique queue where you receive notifications about everything that is of
+    interest for you, including the completions of I&#x2F;O activities that you have
+    requested previously.<p>&quot;You ask the OS to do something on your behalf and
+    ask it when it’s done&quot; was an ancient method to perform asynchronous I&#x2F;O,
+    which survived in many operating systems much more years than it should. Continuing
+    to use such a method today is a mistake.<p>The best method for asynchronous I&#x2F;O
+    is with a unique input queue, like in the Linux io_uring. The second best method,
+    because it can be used to implement a unique input queue, is with what in DEC
+    RSX-11M was called &quot;Asynchronous System Trap Service Routine&quot;, i.e.
+    a callback function to be invoked upon I&#x2F;O completion, which was inherited
+    from DEC RSX-11M into DEC VMS, from where it was inherited into Microsoft Windows
+    NT, and then in 1994 MS Windows NT 3.5 introduced the &quot;I&#x2F;O Completion
+    Ports&quot;, which was AFAIK the first improvement in asynchronous I&#x2F;O handling
+    after what DEC RSX-11M did 20 years earlier, in 1974 (which was again the first
+    improvement over what IBM PL&#x2F;I already had in 1964, when it had the equivalent
+    of WaitForMultipleEvents, but in a more powerful variant than in Windows NT).
+  score: 0
+  posted_at: '2026-12-04T13:32:55Z'
+- id: '50760507'
+  parent_id: '50760174'
+  author: fpoling
+  text: With actor systems with no shared memory and explicit state implementing time
+    traveling debug support is rather straightforward and gives you a record of all
+    state transitions not just a call stack. This is vastly more useful.<p>The drawback
+    is that one can have stack trace in prod but no time-traveling debugging. But
+    then a typical workaround is to log explicitly state transitions. Depending on
+    how it is done it can be sufficiently ergonomic and still gives more information
+    than stack traces.
+  score: 0
+  posted_at: '2026-12-04T13:34:29Z'
+- id: '50760638'
+  parent_id: '50760255'
+  author: layer8
+  text: If threads don’t share state, they are effectively the same as processes.
+    The whole purpose of having threads in addition to processes is to share state.
+    If you don’t share state, you don’t need threads. That’s what the blog post means
+    by “an OS with no threads”.
+  score: 0
+  posted_at: '2026-12-04T13:45:56Z'
+- id: '50760645'
+  parent_id: '50759794'
+  author: speed_spread
+  text: Message queues never went away but were certainly set aside during the personal
+    computer revolution. One thing that changed is that users now expect timely if
+    not immediate results; Actor models like Erlang&#x27;s bring a notion of realtime
+    constraints that AFAIK didn&#x27;t exist in previous batch processing architectures.
+  score: 0
+  posted_at: '2026-12-04T13:46:28Z'
+- id: '50760742'
+  parent_id: '50760255'
+  author: nmcfarl
+  text: It’s pre-coffee, and I totally disagree “threads are not a programming paradigm”.
+    But the best way to do that is to say that the car IS the road trip and it’s a
+    fundamentally different thing if you use a train.
+  score: 0
+  posted_at: '2026-12-04T13:53:25Z'
+- id: '50760779'
+  parent_id: '50759794'
+  author: antonvs
+  text: COBOL did not implement the actor model. There are several devils in the details
+    here which distinguish the actor model from the similarities to COBOL systems.<p>One
+    of the biggest differences is that in actor systems, there&#x27;s no intermediate
+    queue-like channel that messages are sent to. Messages are sent directly between
+    actors, peer-to-peer. Each actor manages its own private message queue. Similarly,
+    each actor has logically isolated state, so actors can&#x27;t affect each other
+    except by sending messages.<p>To achieve the kind of queue-based concurrency you
+    mentioned, the idiomatic actor pattern is to spawn a new actor per request. In
+    the Erlang BEAM VM for example, an actor (Erlang calls them processes) typically
+    spawns within a few hundred nanoseconds.<p>If you want a shared queue, you can
+    implement an actor to serve that purpose, and there are standard implementations
+    of this. This is kind of the opposite of what COBOL does. The actor and its peer
+    to peer communication are the primitives, and things like shared queues are implemented
+    at the application level. This alone means COBOL does not follow the actor model.<p>Another
+    big difference is how OS process and thread management are used. No COBOL system
+    ever implemented what Erlang does, which is a single, reliable OS process that
+    manages multiple strongly isolated actors with preemptive scheduling.<p>CICS came
+    the closest in its early versions, running multiple tasks&#x2F;units in a single
+    address space on a single thread. But it used cooperative multitasking, not preemptive,
+    and isolation between tasks was fragile - it was quite common for unhandled exceptions
+    or memory overwrites to bring down the the entire CICS address space, terminating
+    all active users. The logical isolation of actors solves for the latter issue.  In
+    Erlang, each actor has its own garbage-collected memory pool, and actors can crash
+    without affecting the rest of the system.<p>The way that was solved in the COBOL
+    world was to move to relying on OS-level concurrency. Tandem NonStop, designed
+    for high availability, was a good example of this. In fact, Erlang inventor Joe
+    Armstrong was influenced by it, but he took advantage of the actor model to implement
+    a much more reliable version of what early CICS systems had - a single OS process
+    running multiple tasks, but with preemptive scheduling and strong task isolation.<p>You
+    don&#x27;t have to squint too hard to see resemblances between COBOL and the actor
+    model, but key features of actors, including peer-to-peer task messaging and either
+    (1) strong task isolation or (2) no dependence on OS-level concurrency mechanisms
+    like processes or threads, were never implemented in COBOL systems (afaik).<p>Actor
+    model systems like Erlang allow for the possibility of running without an OS,
+    because they already handle their own process scheduling, memory isolation, and
+    IPC, so all that&#x27;s left is drivers, networking, and a bootloader.<p>Several
+    projects have done this, and the OP article is describing a non-Erlang system
+    in that vein.<p>Examples of Erlang&#x2F;BEAM as OS include LING (runs directly
+    on the Xen hypervisor), GRiSP (runs on bare metal embedded systems), AtomVM (for
+    microcontrollers with only kilobytes of RAM), and Nerves (runs on a bare minimum
+    Linux kernel with BEAM as PID 1, to take advantage of hardware drivers.)
+  score: 0
+  posted_at: '2026-12-04T13:56:33Z'
+- id: '50760794'
+  parent_id: '50760174'
+  author: jghn
+  text: I also had this experience with Akka. For people who were able to build up
+    a good mental model of what was what, it wasn&#x27;t so bad, but still not as
+    efficient as with a standard model. And of course, not all people are capable
+    of having a sufficient mental picture and were totally lost.<p>I liked it, but
+    my takeaway was that the negatives outweighed the positives, especially when factoring
+    in not everyone was capable of dealing with it. I&#x27;m sure there are use cases
+    where that calculus changes, but not the ones I had.
+  score: 0
+  posted_at: '2026-12-04T13:57:23Z'
+- id: '50760797'
+  parent_id: '50760028'
+  author: adrian_b
+  text: On ancient single-core single-thread CPUs, threads were indeed a concept introduced
+    by the operating system, and the use of threads was completely optional.<p>On
+    modern CPUs, which have many hardware threads, the operating system and the user
+    programs must handle at least the number of hardware threads, e.g. 32 threads
+    on an AMD 9950X.<p>Implementing more threads than the hardware threads is optional,
+    but the hardware threads must have their own states and stacks and if they exchange
+    messages the inter-thread messages must pass through message queues located in
+    shared memory and using algorithms that enable concurrent accesses.<p>Naive implementations
+    of message queues can use locks for mutual exclusion, but better implementations
+    exploit the fact that message queues, like also arrays, can be dynamically partitioned
+    using atomic fetch-and-add instructions, so that many threads can access concurrently
+    a message queue, without using either mutual exclusion or optimistic accesses
+    (which may need retries).<p>It is possible to have an operating system where there
+    exists no shared state between threads, with the exception of the shared message
+    queues.<p>Because message queues can be implemented without the need for mutual
+    exclusion, it is possible to have an operating system where mutual exclusion (i.e.
+    locks) is not used anywhere.<p>Whether an operating system without shared state
+    between threads can have a performance comparable with e.g. Linux or Windows,
+    is an open problem.<p>The lack of shared state does not mean that superfluous
+    copies are needed. The messages may contain pointers to buffers in shared memory
+    through which the bulk of the data is transferred between threads, but those buffers
+    always have a current owner, i.e. the receiver of the message, and no other thread
+    attempts to access them, including the sender of the message, which has written
+    the buffer before sending the message.
+  score: 0
+  posted_at: '2026-12-04T13:57:39Z'
+- id: '50761125'
+  parent_id: '50759794'
+  author: christophilus
+  text: COBOL systems and the related hardware was excellent. I remember our company
+    running Unisys mainframes way back in the days, and they were absolute beasts.
+    I think we need a modern equivalent. COBOL was truly an unpleasant language (to
+    me) and yet pretty elegant in many ways.
+  score: 0
+  posted_at: '2026-12-04T14:17:55Z'
+- id: '50761134'
+  parent_id: '50760779'
+  author: adrian_b
+  text: "&gt; Messages are sent directly between actors<p>Such a thing cannot exist
+    whenever more than 1 actor can be executed simultaneously.<p>An actor may have
+    a single input queue, and all other actors can send messages to that unique input
+    queue.<p>In this case, because there is a 1-to-1 mapping between input queues
+    and actors you could identify the input queues with the actors.<p>But inside the
+    code implementing the actor, you must have a loop that extracts messages from
+    the input queue, so you must be aware that the input queue exists and it is not
+    the same thing as the actor.<p>If you had a bad actor implementation without a
+    unique input queue, than you would need something like a separate mailbox for
+    every other actor, where the other actors would deposit messages and each actor
+    would have to poll continuously all such mailboxes, to catch the arrival of any
+    messages, which would be very inefficient.<p>&quot;Spawning a new actor per request&quot;
+    just means that the implementation of the actor is split into 2 parts, the loop
+    that extracts messages from its input queue and a function that is invoked upon
+    the arrival of a new message, having the message as argument.<p>Such a splitting
+    makes sense, because the loop handling the input queue could be the same for all
+    actors (but acting on different input queues), with only the function that is
+    invoked for a message containing the part that is different for each actor."
+  score: 0
+  posted_at: '2026-12-04T14:18:26Z'
+- id: '50761192'
+  parent_id: '50761134'
+  author: antonvs
+  text: The very next sentence after the one you quoted was, &quot;Each actor manages
+    its own private message queue.&quot; That covers everything you&#x27;re saying,
+    which is basically describing how actors are implemented.<p>The point is that
+    it&#x27;s not a <i>shared</i> message queue as in the COBOL case, or most enterprise
+    queuing systems. An actor is a self-contained, isolated object with its own message
+    handling and state, and it executes concurrently with all other actors.<p>As such,
+    this is not quite correct:<p>&gt; you must be aware that the input queue exists
+    and it is not the same thing as the actor.<p>The term &quot;actor&quot; refers
+    to the bundle of state, behavior (handler loop), and message queue.<p>You certainly
+    must be aware of the existence of the queue though, but since you have to write
+    a message handler loop for each actor, it would be difficult not to be.
+  score: 0
+  posted_at: '2026-12-04T14:22:38Z'
+- id: '50761237'
+  parent_id: '50761134'
+  author: eproxus
+  text: That&#x27;s exactly how Erlang works, except it doesn&#x27;t poll continuously,
+    it has a receive statement that blocks and waits for messages. The reason this
+    can be made efficient is because the actor itself is not polling, the scheduler
+    (the actual thread executing the actor) knows that the actor is waiting and executes
+    other things while waiting for messages. It is much more reactive.<p>I&#x27;m
+    guessing an OS built on the BEAM or a similar model would take a similar approach,
+    where code executed by actors is actually run in schedulers, that can multiplex
+    them and make the message passing efficient because they know what happens in
+    the system.
+  score: 0
+  posted_at: '2026-12-04T14:25:34Z'
+- id: '50761290'
+  parent_id: '50761192'
+  author: fnordsensei
+  text: Is there a reason why couldn&#x27;t use both? External queues are useful in
+    that I don&#x27;t have to care about &quot;who&quot; the recipient is, just the
+    job that I expect will be done by depositing something to a queue. &quot;Who&quot;
+    becomes a consumer problem that the producer doesn&#x27;t have to involve themselves
+    with.
+  score: 0
+  posted_at: '2026-12-04T14:30:12Z'
+- id: '50761310'
+  parent_id: '50761192'
+  author: adrian_b
+  text: 'I assume that in the COBOL case by &quot;shared message queue&quot; you mean
+    &quot;many-to-many&quot; message queue.<p>I have written COBOL programs in the
+    very distant past, but they were not concurrent programs, so I do not know how
+    COBOL queues behave, so you are probably right.<p>But the input queues of actors
+    must also be shared, i.e. they must be &quot;many-to-one&quot; message queues,
+    because there are many other actors which can send messages to an actor.<p>There
+    are 3 kinds of shared message queues: many-to-one, one-to-many and many-to-many.
+    Whenever the message queues may be used by multiple threads, which is always on
+    modern CPUs, the 3 kinds of shared message queues must use certain methods to
+    allow concurrent accesses, which are different for the 3 kinds of queues.<p>Obviously,
+    many-to-many queues have the most complex implementation, while many-to-one queues
+    are simpler, but they must still use atomic instructions in the right way, to
+    avoid data corruption. Only the one-to-one message queues do not need atomic instructions,
+    but only store-release and load-acquire instructions.'
+  score: 0
+  posted_at: '2026-12-04T14:31:59Z'
+- id: '50761514'
+  parent_id: '50760474'
+  author: ch4s3
+  text: 'In your call handlers you handle messages e.g.<p>def handle_cast({:increment,
+    by}, state), do: {:noreply, state + by}<p>Obviously you can be as loos or rigorous
+    as you want and go all the way up to implementing a finite state machine with
+    aggressive guards.<p>You can use observer to see what&#x27;s happening with various
+    processes&#x2F;actors.'
+  score: 0
+  posted_at: '2026-12-04T14:45:14Z'
+- id: '50761515'
+  parent_id: '50761134'
+  author: spinningslate
+  text: 'I think you and the parent are saying the same thing. The previous sentence
+    to the one you quoted says:<p>&gt; in actor systems, there&#x27;s no intermediate
+    queue-like channel that messages are sent to.<p>There are essentially two message
+    passing models:<p>1. Multiple writer&#x2F;single reader<p>2. Multiple writer&#x2F;multiple
+    reader<p>Where multiple&#x2F;single means the number of actors&#x2F;processes[&#x2F;whatever]
+    that can read or write to a queue.<p>Erlang and the Actor model are examples of
+    the former.  Multiple Actors can write to a given queue but only one Actor can
+    read from it.  From the writer&#x27;s perspective, the queue is part of the reading
+    Actor; the abstraction boundary encompasses the queue.  Strictly speaking, the
+    writer doesn&#x27;t even know a queue exists: it just has a porthole it can push
+    messages at.<p>Internally the Actor comprises 3 things: (1) the queue, (2) the
+    read loop, and (3) the actions that get called in the read loop based on the received
+    message.  None of that is visible outside the Actor though.  If you draw a diagram
+    of an Actor system, it only shows Actors and the messages sent among them.  Queues
+    are hidden at that level.<p>Contrast that with the multiple reader&#x2F;multiple
+    writer scenario.  This is the model used in service bus middleware like RabbitMQ.  In
+    this case the queues are external to the readers and writers.  A system-level
+    diagram would show the queues as first-class entities, alongside the components
+    reading and writing to them.'
+  score: 0
+  posted_at: '2026-12-04T14:45:15Z'
+- id: '50761668'
+  parent_id: '50760174'
+  author: halfmatthalfcat
+  text: It&#x27;s a state machine, how was it hard to debug? Was it the actual distributed
+    (Akka Cluster) bits or just the system in general?
+  score: 0
+  posted_at: '2026-12-04T14:55:42Z'
+- id: '50761702'
+  parent_id: '50761515'
+  author: adrian_b
+  text: I completely agree with what you say.<p>As I have already said in another
+    comment, I assume that the poster to which I have replied meant to say that the
+    COBOL queues are many-to-many message queues, which are distinguished from many-to-one
+    message queues exactly as you describe.<p>However the original comment was not
+    clear, because the difference in behavior in comparison with actors is not given
+    by the existence or non-existence of queues, which must always exist for message
+    passing, but in the important differences both in implementation techniques and
+    in their behavior, between many-to-one queues and many-to-many queues.
+  score: 0
+  posted_at: '2026-12-04T14:58:30Z'
+- id: '50761879'
+  parent_id: '50760490'
+  author: Asmod4n
+  text: I&#x2F;O uring is built upon this, with it i can serve 155 http responses
+    per syscall, whereas with epoll i can serve 0,2.<p>Having your OS do the batching
+    for you can make it twice as fast.<p>My new http implementation went from 3 million
+    responses per second per thread to 6 million, just from replacing epoll and non
+    blocking sockets with liburing and batching.
+  score: 0
+  posted_at: '2026-12-04T15:12:02Z'
+- id: '50761988'
+  parent_id: '50761290'
+  author: antonvs
+  text: "&gt; I don&#x27;t have to care about &quot;who&quot; the recipient is, just
+    the job that I expect will be done by depositing something to a queue.<p>I mentioned
+    that in my first comment. In actor systems, the idiomatic model is just to spawn
+    a new actor for each job.<p>But if you want a multi-reader message queue, you
+    can implement an actor that provides that, and there are standard implementations
+    of this.<p>Actors are the primitive mechanism on which other concurrency mechanism
+    can be built, without all the problems of traditional threads."
+  score: 0
+  posted_at: '2026-12-04T15:19:06Z'
+- id: '50762003'
+  parent_id: '50759821'
+  author: abecedarius
+  text: 'E wasn&#x27;t Smalltalk but was designed by Smalltalk enjoyers: <a href="https:&#x2F;&#x2F;web.archive.org&#x2F;web&#x2F;20261128134610&#x2F;www.erights.org&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;web.archive.org&#x2F;web&#x2F;20261128134610&#x2F;www.erights.org&#x2F;</a>'
+  score: 0
+  posted_at: '2026-12-04T15:20:01Z'
+- id: '50762129'
+  parent_id: '50761668'
+  author: NBJack
+  text: How would you gather a consistent snapshot of the states each actor maintains
+    to debug it? Unlike a more traditional execution model, there&#x27;s no direct
+    means of pausing the world to inspect what&#x27;s going on. It can get shockingly
+    complex.
+  score: 0
+  posted_at: '2026-12-04T15:28:13Z'
+- id: '50762175'
+  parent_id: '50761310'
+  author: antonvs
+  text: By shared queue I mean that the queue doesn&#x27;t belong to any single task
+    or actor.<p>Each actor owns its own queue, and is the only reader. This makes
+    it a many-to-one queue.<p>&gt; Whenever the message queues may be used by multiple
+    threads, which is always on modern CPUs, the 3 kinds of shared message queues
+    must use certain methods to allow concurrent accesses, which are different for
+    the 3 kinds of queues.<p>This is exactly what actor systems like Erlang avoid.
+    The Erlang VM handles preemptive multitasking for the actors it manages, without
+    using OS threads. This eliminates a lot of concurrency issues, and is a big part
+    of why Erlang systems have such a reputation for reliability.<p>You can think
+    of it like a green thread system where each thread has its own private message
+    queue.<p>&gt; but they must still use atomic instructions in the right way, to
+    avoid data corruption.<p>This is only an issue because the message queues you&#x27;re
+    talking about are implemented separately from the OS, so there are no guarantees
+    about concurrency behavior. This is exactly what the actor model solves for.
+  score: 0
+  posted_at: '2026-12-04T15:30:35Z'
+- id: '50762184'
+  parent_id: '50760255'
+  author: inkyoto
+  text: Yes, they are.<p>Threads are to a process what a single CPU core is to a multi-core
+    CPU.
+  score: 0
+  posted_at: '2026-12-04T15:31:09Z'
+- id: '50762271'
+  parent_id: '50759257'
+  author: kvuj
+  text: "&gt; outside BSD&#x2F;Linux universe<p>I feel like you&#x27;re glossing over
+    80%+ of smartphones and 90%+ of all servers with that single mention, lol"
+  score: 0
+  posted_at: '2026-12-04T15:38:06Z'
+- id: '50762468'
+  parent_id: '50759794'
+  author: dapperdrake
+  text: Thank you.<p>This is the kind of knowledge and wisdom I come to HN for.  Seriously.<p>The
+    systems from the 60s and 70s and 80s were designed by brilliant people.<p>What
+    is old is new again.
+  score: 0
+  posted_at: '2026-12-04T15:52:37Z'
+- id: '50762484'
+  parent_id: '50762271'
+  author: pjmlp
+  text: I feel like you&#x27;re glossing over how Android actually works since version
+    8, iOS and iPad OS since version 16, and the 2nd paragraph of my comment. LOL
+  score: 0
+  posted_at: '2026-12-04T15:53:41Z'
+- id: '50762580'
+  parent_id: '50759673'
+  author: dapperdrake
+  text: Same difference.<p>The kernel is a global lock on shared (hardware) resources
+    and stuff like pipe buffers.  It is also a library of hardware drivers.  Calling
+    the kernel just happens to be termed calling the system &quot;syscall&quot;.<p>From
+    this perspective the BEAM VM or the language run-time are also &quot;kernel&quot;.
+  score: 0
+  posted_at: '2026-12-04T15:59:42Z'
+- id: '50762598'
+  parent_id: '50759674'
+  author: dapperdrake
+  text: How does he prove termination for boundedness in the general case?<p>Sounds
+    like someone is still discovering the difference between the necessary assumptions
+    for their wish to become true and the assumptions they are actually making.
+  score: 0
+  posted_at: '2026-12-04T16:01:20Z'
+- id: '50762634'
+  parent_id: '50759081'
+  author: dapperdrake
+  text: Waldo et al. (1994)<p>Distributed system equals partial failure and concurrent
+    execution.<p>The partial failure part is where most naive map-reduce approaches
+    get stuck.  This is also where exception handling gets stuck.
+  score: 0
+  posted_at: '2026-12-04T16:03:48Z'
+- id: '50762861'
+  parent_id: '50762175'
+  author: adrian_b
+  text: OK, with your definition for &quot;shared queue&quot; what you said initially
+    was correct, but by &quot;shared data structure&quot; I understand that the access
+    to it is shared between multiple active entities, even if the data structure is
+    owned by only one of those entities, hence the miscommunication.<p>In general,
+    in programs it does not matter much where you put artificial borders of ownership
+    between entities, but whether the access to a resource is shared or exclusive
+    has a crucial impact on the required code.<p>If threads are not visible to the
+    programmer who writes the code for an actor, there are 2 cases. The first is when
+    threads really do not exist, in which case the VM is single-threaded and executed
+    on a single core of a modern CPU, so the achievable performance is modest, but
+    there is no need for handling concurrency.<p>The second case is when the VM is
+    in fact multi-threaded, which, as you say, must be the case for Erlang, but it
+    manages the scheduling of the threads itself, and the allocation of actors to
+    threads, in a manner transparent for the programmer.<p>In this case the VM must
+    include code for managing concurrent accesses from multiple hardware threads to
+    the message queues, so they still are shared-access queues, even if their implementation
+    is provided by the VM.
+  score: 0
+  posted_at: '2026-12-04T16:19:56Z'
+- id: '50763473'
+  parent_id: '50759893'
+  author: timmisiak
+  text: Actor methods aren&#x27;t async. You can create async tasks, but there&#x27;s
+    no message pump thread. Every &quot;await&quot; results in a suspension via a
+    future that gets carried as data, essentially tied to a response message. Reasoning
+    about async from a threaded perspective won&#x27;t make sense, because there are
+    no threads. Async here just gives you a nice state machine, not a message pump.
+  score: 0
+  posted_at: '2026-12-04T16:57:40Z'
+- id: '50763651'
+  parent_id: '50760507'
+  author: timmisiak
+  text: I was actually thinking about doing time-travel debugging as the next article
+    in the series. I worked on the microsoft time travel debugger, and it&#x27;s almost
+    funny how easy of a problem it becomes when you have no shared state and a narrow
+    kernel interface. But on the flip side, the biggest reason debuggers are ever
+    useful are the exact sort of bugs that aren&#x27;t likely in a system like this.
+  score: 0
+  posted_at: '2026-12-04T17:10:28Z'
+- id: '50763742'
+  parent_id: '50761702'
+  author: antonvs
+  text: I explicitly mentioned that each actor manages it&#x27;s own queue, I didn&#x27;t
+    say anything about the non-existence of queues.<p>The distinction is between the
+    use of queues shared between tasks and queues that are owned, and only readable
+    by, each individual task (actor).<p>Another point about all this is that actors
+    aren&#x27;t just a concurrency mechanism that you can use or not as you see fit.
+    They&#x27;re a fundamental unit out of which entire applications are built. There
+    are no function calls between actors, only message passing. This provides useful
+    global concurrency safety properties that other systems can&#x27;t match unless
+    they essentially reimplement some similar model throughout the system.<p>What
+    I&#x27;m getting at here is it&#x27;s not just the properties of the individual
+    queues that matter, but how the model is applied and enforced system-wide.
+  score: 0
+  posted_at: '2026-12-04T17:16:26Z'
+- id: '50764032'
+  parent_id: '50759901'
+  author: timmisiak
+  text: Very cool! There&#x27;s a certain infrastructure system at Microsoft with
+    a similar job, and folks would joke that it was an email server repurposed as
+    a message queue.
+  score: 0
+  posted_at: '2026-12-04T17:35:45Z'
+- id: '50764088'
+  parent_id: '50759674'
+  author: timmisiak
+  text: "&gt; What if I want to start a computation and I can&#x27;t reason how long
+    it takes<p>I wrote about that. It&#x27;s the main weakness of this approach. You
+    can solve it fairly easily for a linear style of task (decompression, encryption,
+    etc.) because you can capture your state as a simple future. For cpu intensive
+    recursive algorithms, it gets far messier.<p>&gt; If I have no stack, what can
+    I use to save program state? Do I need to mess with global variables for this?<p>All
+    state is actor instance state. Kind of like any class based programming paradigm
+    for an object not actively executing."
+  score: 0
+  posted_at: '2026-12-04T17:39:07Z'
+- id: '50764132'
+  parent_id: '50762598'
+  author: timmisiak
+  text: It&#x27;s a constrained system. CPU intensive loops are easily transformed
+    into potentially yielding futures. But not everything fits well in the model.
+    CPU intensive recursive algorithms are messier.<p>There&#x27;s no claim in the
+    article that this is a superior system than threads in the general case.
+  score: 0
+  posted_at: '2026-12-04T17:41:31Z'
+- id: '50764241'
+  parent_id: '50760277'
+  author: timmisiak
+  text: It&#x27;s explicitly cooperative outside of the Linux VM that it runs. It&#x27;s
+    deployed to exactly one computer sitting on the desk next to me. So no, not widely
+    used.<p>&gt; It also uses one thread on one processor<p>Zero threads, and 6 processors.
+  score: 0
+  posted_at: '2026-12-04T17:49:07Z'
+- id: '50764317'
+  parent_id: '50759467'
+  author: timmisiak
+  text: "&gt; Does Rust have pattern matching on function declarations?<p>Nope, that&#x27;d
+    make this a fair bit nicer.<p>&gt; how the actors are addressed, do they get a
+    number when instantiated or somesuch<p>There&#x27;s a system to register an instance
+    with a name for lookups, everything else is based on explicit handles passed around."
+  score: 0
+  posted_at: '2026-12-04T17:53:10Z'
+- id: '50764451'
+  parent_id: '50759254'
+  author: timmisiak
+  text: I should have mentioned that ownership of messages is transferred. That seems
+    to have caused confusion. It&#x27;s one of the nice things that easily came out
+    of enforcing all rust everywhere.
+  score: 0
+  posted_at: '2026-12-04T18:01:31Z'
+- id: '50765336'
+  parent_id: '50762184'
+  author: zbentley
+  text: There are still tons of advantages to programming with multiple threads or
+    multiple processes even on a single-core CPU, though. Scheduling is a very powerful
+    thing to be able to use.
+  score: 0
+  posted_at: '2026-12-04T19:06:27Z'
+- id: '50765437'
+  parent_id: '50759254'
+  author: NooneAtAll5
+  text: I still don&#x27;t understand why it&#x27;s called &quot;linear&quot; when
+    it&#x27;s obviously one-time-use
+  score: 0
+  posted_at: '2026-12-04T19:14:22Z'
+- id: '50765750'
+  parent_id: '50765437'
+  author: mrkeen
+  text: '&quot;it is called linear logic because it involves semantics which resemble
+    structures from linear algebra.&quot;<p><a href="https:&#x2F;&#x2F;math.stackexchange.com&#x2F;questions&#x2F;2339147&#x2F;why-is-it-called-linear-logic"
+    rel="nofollow">https:&#x2F;&#x2F;math.stackexchange.com&#x2F;questions&#x2F;2339147&#x2F;why-is-it-c...</a>'
+  score: 0
+  posted_at: '2026-12-04T19:37:58Z'
+- id: '50765784'
+  parent_id: '50760028'
+  author: cowlevel
+  text: Blocking is a threading concept. It means the thread is immediately descheduled
+    and will not be scheduled until a certain event happens.
+  score: 0
+  posted_at: '2026-12-04T19:40:33Z'
+- id: '50765815'
+  parent_id: '50760122'
+  author: cowlevel
+  text: Async also allows the stack to fork. Because it uses a linked list of stack
+    frames instead of putting them all in sequential memory, it&#x27;s relatively
+    easy for a frame to hold links to more than one next frame and wait for all of
+    them at once.<p>You also have the Golang model, where they use threads but they
+    took care to make the threads very lightweight.
+  score: 0
+  posted_at: '2026-12-04T19:42:19Z'
+- id: '50765846'
+  parent_id: '50760797'
+  author: cowlevel
+  text: Modern CPUs have more <i>processors</i>. When you have hyperthreading you
+    have split-brain processors. They are different from the OS concept called threads.
+  score: 0
+  posted_at: '2026-12-04T19:44:46Z'
+- id: '50765859'
+  parent_id: '50760122'
+  author: gpderetta
+  text: "&gt; I look at it differntly. There is no fundamental difference between
+    async paradigm and threads. The only difference is where the call stack is.<p>Exactly.
+    Even &quot;super fast stack allocation&quot; Vs explicit stack frame is not such
+    a defining characteristic. There are languages that look sequential but where
+    each &quot;stack[1]&quot; frame is dynamically allocated and you can get async
+    behaviour for &quot;free&quot;. But the allocator is a stack and you get performance
+    comparable to a more classical language.<p>At the end of the day, the main difference
+    between the two paradigms is whether continuations are visible at the surface
+    syntax level or not: they painfully are when writing CPS code by hand, they are
+    partially hidden in languages with explicit async syntax and completely hidden
+    in languages that look sequential.<p>[1] in quotes because function invocation
+    does not need to respect a strict LIFO stack discipline."
+  score: 0
+  posted_at: '2026-12-04T19:46:14Z'
+- id: '50765871'
+  parent_id: '50759613'
+  author: cowlevel
+  text: Still doesn&#x27;t. The Linux kernel makes no distinction between threads
+    and processes. What we commonly call &quot;processes&quot; are in fact &quot;thread
+    groups&quot; and play a minor role, mostly related to signal handling and the
+    ability to exit them all at once with a syscall.<p>The clone syscall allows you
+    to fork a thread with varying levels of sharing. Usually a thread library will
+    share almost everything and a process fork will share almost nothing, but those
+    aren&#x27;t the only choices. Yu can choose, say, to duplicate the memory map
+    but share the file descriptor table.
+  score: 0
+  posted_at: '2026-12-04T19:47:11Z'
+- id: '50765895'
+  parent_id: '50760335'
+  author: gpderetta
+  text: You are describing preemption and time sharing with cooperative task switching.
+    That&#x27;s more or less orthogonal to async Vs not async.
+  score: 0
+  posted_at: '2026-12-04T19:48:53Z'
+- id: '50765910'
+  parent_id: '50759674'
+  author: cowlevel
+  text: I presume you could still make your own stack, and even save the stack pointer
+    and program counter as part of your instance state?
+  score: 0
+  posted_at: '2026-12-04T19:50:14Z'
+- id: '50765930'
+  parent_id: '50758950'
+  author: cowlevel
+  text: 'OS development has kind of stalled out for the past two decades - we just
+    took whatever we had in 2002 and froze it there. This presentation is about the
+    hardware side but still inspiring: <a href="https:&#x2F;&#x2F;www.usenix.org&#x2F;conference&#x2F;osdi21&#x2F;presentation&#x2F;fri-keynote"
+    rel="nofollow">https:&#x2F;&#x2F;www.usenix.org&#x2F;conference&#x2F;osdi21&#x2F;presentation&#x2F;fri-ke...</a>'
+  score: 0
+  posted_at: '2026-12-04T19:52:09Z'
+article:
+  url: https://www.timdbg.com/posts/dbgos-actor-model/
+  title: An OS with no threads - The Actor Model // TimDbg
+  fetch_status: success
+  content: "If you read my [last post](/posts/dbgos), you know that I’m making my
+    own OS, **DbgOS**. If you haven’t read that, the short version is that I’m making
+    an OS from scratch in Rust so I can try different ideas in OS design and learn
+    new things by making strange choices. This time I want to talk about the decisions
+    around how the OS deals with concurrency. Long the bane of our existence, concurrency
+    bugs are hard to find, hard to analyze, and very easy to make. Over the past 50+
+    years, we’ve invented many schemes to completely avoid this class of bugs, and
+    many of them revolve around eliminating shared state. One such model is the [actor
+    model](https://en.wikipedia.org/wiki/Actor_model), which originated in a [1973
+    paper](https://ijcai.org/proceedings/1973/0031.pdf) by Carl Hewitt, Peter Bishop,
+    and Richard Steiger. The unit of concurrency here is (unsurprisingly) an “actor”.
+    Each actor operates independently, has its own mailbox, and can send messages
+    to other actors, but cannot share data any other way. The actor model is often
+    associated with [Erlang](https://en.wikipedia.org/wiki/Erlang_(programming_language)),
+    although the Erlang designers weren’t explicitly drawing on this paper as a reference.
+    But it did show that large scale systems could work in an actor style of concurrency.\n\nI
+    really like the idea of completely avoiding shared state. Message passing always
+    felt like a much easier way to think about large scale systems. I can think about
+    a single actor and the messages it sends and receives in isolation, without thinking
+    about any other part of the system. A user types on the keyboard, and a keyboard
+    actor sends a message to a window manager actor, which sends a message to a terminal
+    window actor, which sends a message to an actor for a console app. An actor for
+    a network card sends a message to the network stack actor, which sends a message
+    to an http server actor. Each deals with its own slice of functionality, and we
+    can reason about and test each actor in isolation. I started with the idea of
+    “everything is an actor”, and followed that to see where it led. Ultimately, it
+    led to a system with a **powerful threadless concurrency model without locks,
+    strong data partitioning, and the ability to hot swap any module without losing
+    state**. Before we can talk about how all of that follows from the use of the
+    actor model, we should first talk a bit about how the actor model is used in this
+    OS.\n\n# Actors, types, and modules\n\nI won’t throw too much code at you, but
+    I think it’s useful to start with a concrete example. In DbgOS, modules are ELF
+    binaries with metadata describing the data types and actors in the module. The
+    type metadata gives us a serialization format so every described type can be serialized
+    and deserialized and can also be migrated to newer versions of the type using
+    metadata (more on that later, because it gets us some very nice properties). These
+    types have IDs, and get used as part of the definitions for actors. An actor is
+    just a name, the `Args` type it uses for creation, the `Msg` type it uses for
+    messages, and the type it uses for state. Luckily, none of the metadata needs
+    to be written by hand because Rust has a great macro system for metaprogramming.
+    All of the metadata is generated by a single `module!` macro.\n\n    use module_sdk::{Actor,
+    Cx, Schema, log};\n    \n    module_sdk::module!(name: \"counter\", version: 1,
+    actors: [Counter]);\n\nThe `module!` macro here takes the module name and version,
+    and a set of actor definitions. Every actor has a single `Msg` type it accepts
+    in its “handle” function, and we can use a sum type (rust enum) to give us the
+    ability of handling different types of messages. The `#[derive(Schema)]` on both
+    of these types is what lets the `module!` macro generate the type metadata for
+    the module.\n\n    #[derive(Schema)]\n    struct Counter {\n        count: u64,\n
+    \   }\n    \n    #[derive(Schema)]\n    enum Msg {\n        Tick,\n        Reset,\n
+    \   }\n\nWhen an actor is instantiated, it has an init function that gets called.
+    After that, all execution comes from handling messages. The `Cx<>` type is the
+    main way to interact with the rest of the system. It provides a way of finding
+    and sending messages to other actors, creating new actor instances, and a few
+    primitives like setting a timer.\n\n    impl Actor for Counter {\n        const
+    NAME: &'static str = \"Counter\";\n        type Args = ();\n        type Msg =
+    Msg;\n    \n        fn init((): (), cx: &mut Cx<Self>) -> Self {\n            cx.set_timer(TICK,
+    PERIOD_MS, Msg::Tick);\n            Counter { count: 0 }\n        }\n    \n        fn
+    handle(&mut self, msg: Msg, cx: &mut Cx<Self>) {\n            match msg {\n                Msg::Tick
+    => {\n                    self.count += 1;\n                    log!(\"counter:
+    {}\", self.count);\n                    cx.set_timer(TICK, PERIOD_MS, Msg::Tick);\n
+    \               }\n                Msg::Reset => self.count = 0,\n            }\n
+    \       }\n    }\n\nThere’s one last piece that makes this message communication
+    a bit more useful. We need a way to send a request to another actor, and provide
+    it a way to send back a response that can be connected to the original request.
+    For that, we have a “reply slot”, represented as a `ReplyTo<R>` in the code for
+    actors. That gives us the primitives we need to build a state machine for requests.
+    While an explicit state machine might be cumbersome, we can use this to execute
+    a Rust future with the response, letting us write async/await style code where
+    the compiler builds the state machine for us. Something like this becomes possible:\n\n
+    \   #[derive(Schema)]\n    enum Msg {\n        Counted(Result<u64, String>),\n
+    \   }\n    \n    impl Actor for Fetcher {\n        // ...\n        fn init(():
+    (), cx: &mut Cx<Self>) -> Self {\n            cx.task(count_lines(URL.to_string()),
+    Msg::Counted); // When the task is done, the result comes back as Msg::Counted\n
+    \           // ...\n        }\n    }\n    \n    async fn count_lines(url: String)
+    -> Result<u64, String> {\n        let mut error = String::new();\n        for
+    attempt in 0..TRIES {\n            if attempt > 0 {\n                sleep(RETRY_MS).await;\n
+    \           }\n            match fetch_lines(&url).await {\n                Ok(lines)
+    => return Ok(lines),\n                Err(e) => error = e,\n            }\n        }\n
+    \       Err(error)\n    }\n\nBeyond these definitions, we have a few more rules
+    enforced by the OS:\n\n1. No writable segments. The loader enforces this.\n2.
+    No blocking. None of the kernel or sdk functions provided will ever block. All
+    messages are sent without blocking. There’s no way to directly wait for a response.\n3.
+    A single actor instance will never be handling more than one message at a time.
+    We never have simultaneous execution of code with access to the same writable
+    data.\n4. A single handler execution has a limited time window and must run to
+    completion in a small time window. The kernel enforces this by killing any instance
+    that exceeds the limit.\n\nA few things fall out of this:\n\n## No preemption\n\nA
+    handler always runs to completion in a bounded amount of time, so we can just
+    wait for it to finish. We never need to save/restore an execution context. That
+    means any CPU-intensive work has to be manually structured as async code that
+    can be paused and resumed, essentially via cooperative multitasking. Not ideal,
+    but realistically the places this is needed are small. So far in the OS the main
+    places this has been needed are processing large files - decompression, image
+    loading, and checksums. Fortunately, processing large chunks of memory like this
+    are essentially the easiest things to break into chunks.\n\nI’ll note that _technically_
+    we do have a form of preemption to handle interrupts, but these have small handlers
+    in the kernel that [always return directly](#interrupt-return) to the code that
+    was interrupted, and never execute code for another instance.\n\n## No re-entrancy\n\nEvery
+    handler runs to completion. Tasks execute in isolated contexts that don’t have
+    access t"
+  error:
+  fetched_at: '2026-12-04T20:27:19Z'
+archived_at: '2026-12-04T20:27:22Z'
