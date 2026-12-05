@@ -1,0 +1,498 @@
+---
+post:
+  id: '50544168'
+  title: C's designated initializers give us named arguments
+  url: https://quuxplusone.github.io/blog/2026/11/16/named-arguments-in-c/
+  hn_url: https://news.ycombinator.com/item?id=50544168
+  score: 77
+  author: joshcsimmons
+  posted_at: '2026-11-18T09:49:49Z'
+  fetched_at: '2026-12-05T02:48:04Z'
+  raw_comment_count: 47
+comments:
+- id: '50559702'
+  parent_id: '50544168'
+  author: binaryturtle
+  text: I always thought Amiga&#x27;s &quot;tag list&quot; concept was really nice.
+    You easily could extend the API w&#x2F;o breaking the ABI, which was essential
+    for its shared library concept. And it essentially gave you named arguments too.
+  score: 0
+  posted_at: '2026-11-19T13:16:49Z'
+- id: '50559761'
+  parent_id: '50544168'
+  author: robmccoll
+  text: It&#x27;s fun watching people rediscover this every so often. If you like
+    this sort of thing, go check out creating generator functions using a switch embedded
+    throughout your function. You can wrap it in macros to end up with a nice yield
+    keyword emulation.
+  score: 0
+  posted_at: '2026-11-19T13:21:55Z'
+- id: '50559901'
+  parent_id: '50559761'
+  author: sunrunner
+  text: Is this essentially the mechanism behind Duff&#x27;s Device (switch cases
+    being better thought of as line-oriented jumps instead of structured blocks) but
+    generalised?
+  score: 0
+  posted_at: '2026-11-19T13:35:02Z'
+- id: '50560029'
+  parent_id: '50544168'
+  author: quietbritishjim
+  text: |-
+    C++&#x27;s version of this is more verbose but still sometimes worth it: make the caller instantiate the struct and initialise it as separate statements:<p><pre><code>   FooParams fooParams;  &#x2F;&#x2F; Gives sensible defaults to all members
+       fooParams.x = 1;
+       fooParams.y = &quot;xyz&quot;;
+       foo(fooParams);
+    </code></pre>
+    It doesn&#x27;t work so well if you want to move construct things because you need to move at least twice: once when moving the value into the member, then you need to move the whole struct to the function argument `foo(std::move(fooParams))`. If you want it to copy something but avoid unnecessary copying then it&#x27;s even more annoying because you need to move to the function argument still which looks odd when your goal is to copy overall.
+  score: 0
+  posted_at: '2026-11-19T13:45:29Z'
+- id: '50560047'
+  parent_id: '50559901'
+  author: mtklein
+  text: "sort of like this,<p><pre><code>    #include &lt;stdio.h&gt;\n\n    static
+    int generator(int st, float *out) {\n        switch (st++) {\n            case
+    0: *out = 1.0f; return st;\n            case 1: *out = 7.0f; return st;\n            case
+    2: *out = 9.0f; return st;\n        }\n        return 0;\n    }\n   \n    int
+    main(void) {\n        float f;\n        for (int st = 0; (st = generator(st, &amp;f));)
+    {\n            printf(&quot;generator yielded %g\\n&quot;, (double)f);\n        }\n
+    \       return 0;\n    }\n</code></pre>\nbut notice you also have the option to
+    make the state static rather than a parameter, which gives you more encapsulation
+    of your state machine at the cost of being way less flexible in terms of threading
+    and reentrance."
+  score: 0
+  posted_at: '2026-11-19T13:46:38Z'
+- id: '50560166'
+  parent_id: '50560029'
+  author: SuperV1234
+  text: You can write `foo({.x = 1, .y = &quot;xyz&quot;});` in C++20.<p><a href="https:&#x2F;&#x2F;gcc.godbolt.org&#x2F;z&#x2F;srz4P6nzM"
+    rel="nofollow">https:&#x2F;&#x2F;gcc.godbolt.org&#x2F;z&#x2F;srz4P6nzM</a>
+  score: 0
+  posted_at: '2026-11-19T13:56:59Z'
+- id: '50560189'
+  parent_id: '50560047'
+  author: sunrunner
+  text: Ah okay, thanks! Surprisingly more readable as there&#x27;s no loop (in <i>this</i>
+    example...)
+  score: 0
+  posted_at: '2026-11-19T13:59:10Z'
+- id: '50560211'
+  parent_id: '50560166'
+  author: xKingfisher
+  text: And this form is much safer if you&#x27;re using span&#x2F;string_view members
+    in your struct.
+  score: 0
+  posted_at: '2026-11-19T14:00:29Z'
+- id: '50560223'
+  parent_id: '50560189'
+  author: lelanthran
+  text: If you really want readable, search for the protothreads library
+  score: 0
+  posted_at: '2026-11-19T14:01:20Z'
+- id: '50560300'
+  parent_id: '50560166'
+  author: stephencanon
+  text: As is usual for C++, the committee made arbitrary changes from what C had
+    already laid out that made the feature worse. In particular, C++ requires that
+    the fields appear in order, which means you cannot use it to do what the linked
+    page shows.<p>This isn&#x27;t usually a huge deal, because C++ gives you other
+    ways to have overloaded functions and default parameters, but it is sometimes
+    mildly annoying.
+  score: 0
+  posted_at: '2026-11-19T14:07:17Z'
+- id: '50560304'
+  parent_id: '50560166'
+  author: cocoto
+  text: Sure but now you have to make sure the order of the members is correct.
+  score: 0
+  posted_at: '2026-11-19T14:07:40Z'
+- id: '50560434'
+  parent_id: '50560047'
+  author: bluGill
+  text: That isn&#x27;t Duff&#x27;s device.  Duff&#x27;s device has NO return&#x2F;break,
+    it intentionally falls through to the next case statement.  It is an interesting
+    optimization that is only rarely useful (and probably even less useful in these
+    days of optimization compilers) that everybody misunderstands.
+  score: 0
+  posted_at: '2026-11-19T14:17:40Z'
+- id: '50560502'
+  parent_id: '50544168'
+  author: cryptonector
+  text: I proposed something like this ~20 years ago in the context of GSS-API, where
+    there are several functions with lots of arguments but where most arguments have
+    reasonable defaults, so one could use named arguments for all the values that
+    one must give and not mention the others that get default values.  But I wasn&#x27;t
+    serious about it.
+  score: 0
+  posted_at: '2026-11-19T14:22:45Z'
+- id: '50560645'
+  parent_id: '50544168'
+  author: coldpie
+  text: I both love &amp; hate this.  I would genuinely consider using it in my own
+    projects, and also I would be very pissed off if I encountered it in someone else&#x27;s
+    project.  Brilliant.
+  score: 0
+  posted_at: '2026-11-19T14:33:56Z'
+- id: '50560704'
+  parent_id: '50544168'
+  author: flohofwoe
+  text: |-
+    Tbh I would skip all the preprocessor magic proposed in the article and just go for plain C99 &#x27;option bag struct&#x27; arguments, the called function only needs to be aware that &quot;zero means default&quot;.<p>I&#x27;ve been using this style for almost 10 years now in the sokol headers, and it <i>still</i> feels like the right thing to do and actually more ergonomic than most other languages for initializing complex structs, e.g. see here for creating a 3D render pipeline object with dozens of creation options, but most of them keeping their default values:<p><pre><code>    state.pip = sg_make_pipeline(&amp;(sg_pipeline_desc){
+            .layout = {
+                .attrs = {
+                    [ATTR_texcube_pos].format = SG_VERTEXFORMAT_FLOAT3,
+                    [ATTR_texcube_color0].format = SG_VERTEXFORMAT_UBYTE4N,
+                    [ATTR_texcube_texcoord0].format = SG_VERTEXFORMAT_SHORT2N
+                }
+            },
+            .shader = shd,
+            .index_type = SG_INDEXTYPE_UINT16,
+            .cull_mode = SG_CULLMODE_BACK,
+            .depth = {
+                .compare = SG_COMPAREFUNC_LESS_EQUAL,
+                .write_enabled = true
+            },
+            .label = &quot;texcube-pipeline&quot;
+        });
+    </code></pre>
+    (or see here: <a href="https:&#x2F;&#x2F;github.com&#x2F;floooh&#x2F;sokol-samples&#x2F;blob&#x2F;11bbe1a6865e93cea3ed5cbcd28a32f0794707d5&#x2F;sapp&#x2F;texcube-sapp.c#L124-L140" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;floooh&#x2F;sokol-samples&#x2F;blob&#x2F;11bbe1a6865e93c...</a>)<p>...this code snippet also makes use of C99 features that are not available in C++20 though (or most other languages), and it&#x27;s really remarkable how <i>well</i> designed the C99 designated init feature as a whole is (even though it was an afterthought) and how badly its individual subfeatures were understood by most later languages (basically, only Odin got it &quot;mostly right&quot;: <a href="https:&#x2F;&#x2F;github.com&#x2F;floooh&#x2F;sokol-odin&#x2F;blob&#x2F;7d47a31cad83a26ba1322a276336a7838c196cf5&#x2F;examples&#x2F;texcube&#x2F;main.odin#L113-L128" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;floooh&#x2F;sokol-odin&#x2F;blob&#x2F;7d47a31cad83a26ba1...</a>)
+  score: 0
+  posted_at: '2026-11-19T14:38:39Z'
+- id: '50560749'
+  parent_id: '50560300'
+  author: pjmlp
+  text: C doesn&#x27;t have constructors, and field initialisation order matters.
+  score: 0
+  posted_at: '2026-11-19T14:41:40Z'
+- id: '50560853'
+  parent_id: '50544168'
+  author: cozzyd
+  text: "The idiom I usually use is to define a DEFAULT_FOO_PARAMS like<p><pre><code>
+    \ struct foo { int Z; int A; double E, double v }; \n  #define DEFAULT_FOO_PARAMS
+    \ .Z = 1, v = 3e8 \n\n  foo_fn ( &amp;(struct foo){ DEFAULT_FOO_PARAMS, .Z  =2,
+    .A = 4, .E = 1 });\n\n</code></pre>\nBut I do sort of wish there was a language-supported
+    way to set defaults for a designated initializer in the struct definition (like
+    C++ default values) to avoid having to write DEFAULT_FOO_PARAMS there."
+  score: 0
+  posted_at: '2026-11-19T14:49:11Z'
+- id: '50560868'
+  parent_id: '50560166'
+  author: quietbritishjim
+  text: |-
+    I was aware of this but I thought it didn&#x27;t work if you had any inline default initialisers i.e.<p><pre><code>   struct FooParams {
+         int x = getX();
+         const char* y = getY();
+       };
+    </code></pre>
+    It turns out this was an issue all the way back in C++11, which didn&#x27;t even have designated initialisers, but inline initialisers like this prevented the struct from being an aggregate, which meant you couldn&#x27;t write FooParams{1, &quot;y&quot;}. That was fixed in C++14 (as I&#x27;ve just discovered).
+  score: 0
+  posted_at: '2026-11-19T14:50:02Z'
+- id: '50560911'
+  parent_id: '50559702'
+  author: flohofwoe
+  text: 'A somewhat similar extension concept (in the sense of: allow to extend the
+    API without breaking ABI) still exists in some C APIs, for instance in Vulkan
+    each struct starts with an `sType` tag and a `pNext` pointer, this allows to build
+    &#x27;extension struct chains&#x27;:<p><a href="https:&#x2F;&#x2F;docs.vulkan.org&#x2F;refpages&#x2F;latest&#x2F;refpages&#x2F;source&#x2F;VkDeviceCreateInfo.html"
+    rel="nofollow">https:&#x2F;&#x2F;docs.vulkan.org&#x2F;refpages&#x2F;latest&#x2F;refpages&#x2F;source&#x2F;VkDe...</a>'
+  score: 0
+  posted_at: '2026-11-19T14:53:22Z'
+- id: '50560919'
+  parent_id: '50559702'
+  author: robinsonb5
+  text: Yes indeed. I&#x27;ve often wondered where it came from - did they invent
+    it, or was it inspired by something on another platform?<p>(For the uninitiated,
+    taglists are freeform lists of TAG &#x2F; value pairs, which you would typically
+    supply through varargs functions - something like OpenScreenTags(&amp;newscreenstruct,SA_WIDTH,320,SA_HEIGHT,256,SA_DISPLAYID,myscreenmode,TAG_DONE);
+    )
+  score: 0
+  posted_at: '2026-11-19T14:53:51Z'
+- id: '50560944'
+  parent_id: '50559702'
+  author: icedchai
+  text: 'Yes, that was neat at the time: an array of key&#x2F;value structs for extensibility.
+    The &quot;keys&quot; were a #define somewhere in the header files. The original
+    Amiga APIs (before OS 2.0) did not have tag lists and it was painful to work with.<p>I
+    started learning C on an Amiga with OS 1.3, then moved to a 2.0 machine. Fun times.'
+  score: 0
+  posted_at: '2026-11-19T14:56:10Z'
+- id: '50560963'
+  parent_id: '50560029'
+  author: im3w1l
+  text: I would prefer the java style FooInvocation().x(1).y(&quot;xyz&quot;).run()
+    over that
+  score: 0
+  posted_at: '2026-11-19T14:57:33Z'
+- id: '50561055'
+  parent_id: '50560919'
+  author: flohofwoe
+  text: |-
+    IMHO the main problems with this idea is that it isn&#x27;t type-safe and it&#x27;s wasting a lot of stack space for the tags.<p>&gt; I&#x27;ve often wondered where it came from<p>Don&#x27;t know but the other place where I&#x27;ve seen this idea is when initializing OpenGL contexts on some platforms. This involves defining attribute key&#x2F;value pairs like this:<p><pre><code>    int attributes[] =
+        {
+            GLX_RED_SIZE, 8,
+            GLX_GREEN_SIZE, 8,
+            GLX_BLUE_SIZE, 8,
+            GLX_ALPHA_SIZE, 8,
+
+            GLX_DEPTH_SIZE, 24,
+            GLX_STENCIL_SIZE, 8,
+
+            GLX_DOUBLEBUFFER, True,
+
+            None
+        };
+    </code></pre>
+    Of course OpenGL is a bit later than AmigaOS, but not by much :)
+  score: 0
+  posted_at: '2026-11-19T15:04:13Z'
+- id: '50561102'
+  parent_id: '50560749'
+  author: adrian_b
+  text: This should be handled by the compiler, which shall ignore any overridden
+    initializers and then the structure fields shall be initialized in some specified
+    order, either the order from the definition of the structure or the initializer
+    order.<p>So this is not a valid excuse for the choice made by the C++ specification.
+  score: 0
+  posted_at: '2026-11-19T15:08:31Z'
+- id: '50561122'
+  parent_id: '50559761'
+  author: cryptonector
+  text: And go take a look at:<p>- the old Icon to-C compiler<p>- PuTTY&#x27;s co-routines
+    (and Simon Tatham&#x27;s essay on C co-routines[0])<p>[0] <a href="https:&#x2F;&#x2F;www.chiark.greenend.org.uk&#x2F;~sgtatham&#x2F;coroutines.html"
+    rel="nofollow">https:&#x2F;&#x2F;www.chiark.greenend.org.uk&#x2F;~sgtatham&#x2F;coroutines.html</a>
+  score: 0
+  posted_at: '2026-11-19T15:09:33Z'
+- id: '50561184'
+  parent_id: '50561102'
+  author: im3w1l
+  text: Sounds like it could lead to subtle bugs if initializers are run in an unexpected
+    order. By not allowing that they prevent such bugs. And if it turns out to be
+    unproblematic and a consensus emerges on which order should be used by such code
+    they can always add it in a later version.
+  score: 0
+  posted_at: '2026-11-19T15:14:23Z'
+- id: '50561200'
+  parent_id: '50561102'
+  author: pjmlp
+  text: Rice theorem enters the room.<p>The compiler doesn&#x27;t read binary libraries,
+    nor can foresee all possible side effects for each field constructor, or base
+    classes.
+  score: 0
+  posted_at: '2026-11-19T15:16:15Z'
+- id: '50561390'
+  parent_id: '50544168'
+  author: david2ndaccount
+  text: 'I always considered this kind of a hack, needing to wrap the actual function
+    call with a function-like macro. Moreover, you’re now using a different calling
+    convention with passing a struct instead of basic types which can be less efficient.
+    I wish C would add actual named arguments like I added in my DrC project: <a href="https:&#x2F;&#x2F;github.com&#x2F;drpriver&#x2F;DrC&#x2F;blob&#x2F;master&#x2F;EXTENSIONS.md#named--numbered-arguments"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;drpriver&#x2F;DrC&#x2F;blob&#x2F;master&#x2F;EXTENSIONS.md#na...</a>'
+  score: 0
+  posted_at: '2026-11-19T15:29:44Z'
+- id: '50561524'
+  parent_id: '50561390'
+  author: nix0n
+  text: If you don&#x27;t need defaults, you don&#x27;t need the macro.<p>You still
+    get the advantage of not scrambling the order of your same-typed arguments.<p>It&#x27;s
+    more verbose and a different calling convention, but it might be worth it.
+  score: 0
+  posted_at: '2026-11-19T15:38:52Z'
+- id: '50561901'
+  parent_id: '50560749'
+  author: sorrywhat
+  text: |-
+    That doesn&#x27;t stop the C++ committee from doing the obvious, trivial and correct thing.<p><pre><code>  Point foo = {
+         .y = foo(),
+         .x = bar(),
+      };
+    </code></pre>
+    calls foo(), sets x to it, calls bar(), and sets y to it. And<p><pre><code>  Point foo = {
+         .x = bar(),
+         .y = foo(),
+      };
+    </code></pre>
+    calls bar(), sets x to it, then calls foo(), and sets y to it.<p>I&#x27;m sure you can give me the reason they didn&#x27;t do that, and it will be something like &quot;this conflicts with LRR-value warp semantics when invoked from concept inside a consteval coroutine&quot; or something equally stupid, but the problem is I don&#x27;t care. This is a good piece of syntax sugar (and the only reason I use C++20) and it&#x27;s being handicapped by insane features that I don&#x27;t use and don&#x27;t care about.
+  score: 0
+  posted_at: '2026-11-19T16:05:52Z'
+- id: '50562014'
+  parent_id: '50560029'
+  author: beached_whale
+  text: Aggregates get RVO into members too, so say .y is a std::string then &quot;xyz&quot;
+    is going to construct in place.
+  score: 0
+  posted_at: '2026-11-19T16:14:31Z'
+- id: '50562027'
+  parent_id: '50560300'
+  author: Someone
+  text: '&gt; the committee made arbitrary changes from what C had already laid out
+    that made the feature worse. In particular, C++ requires that the fields appear
+    in order<p>I don’t see how that’s an arbitrary change. C++ initializes members
+    in order of the definition of a class.<p>Making reading order follow that IMO
+    is the right thing to do (and yes, they didn’t do that for class initializer lists
+    (<a href="https:&#x2F;&#x2F;en.cppreference.com&#x2F;cpp&#x2F;language&#x2F;constructor"
+    rel="nofollow">https:&#x2F;&#x2F;en.cppreference.com&#x2F;cpp&#x2F;language&#x2F;constructor</a>:
+    <i>“The order of member initializers in the list is irrelevant”</i>), but that’s
+    widely considered a mistake (<a href="https:&#x2F;&#x2F;www.intel.com&#x2F;content&#x2F;www&#x2F;us&#x2F;en&#x2F;docs&#x2F;dpcpp-cpp-compiler&#x2F;developer-guide-reference&#x2F;2023-1&#x2F;wreorder.html"
+    rel="nofollow">https:&#x2F;&#x2F;www.intel.com&#x2F;content&#x2F;www&#x2F;us&#x2F;en&#x2F;docs&#x2F;dpcpp-cpp-compi...</a>,
+    <a href="https:&#x2F;&#x2F;learn.microsoft.com&#x2F;en-us&#x2F;cpp&#x2F;error-messages&#x2F;compiler-warnings&#x2F;c5038?view=msvc-170"
+    rel="nofollow">https:&#x2F;&#x2F;learn.microsoft.com&#x2F;en-us&#x2F;cpp&#x2F;error-messages&#x2F;compile...</a>)'
+  score: 0
+  posted_at: '2026-11-19T16:15:16Z'
+- id: '50562127'
+  parent_id: '50544168'
+  author: cesaref
+  text: I do wonder how many times setting the same member twice is a bug rather than
+    a feature. I can imagine quite a bit of copy&#x2F;paste leading to errors like
+    this.
+  score: 0
+  posted_at: '2026-11-19T16:22:21Z'
+- id: '50562157'
+  parent_id: '50544168'
+  author: jcalvinowens
+  text: The macro is cute, but passing structures by value like that is going to cause
+    real measurable overhead where the functions don&#x27;t get inlined (the author
+    sort of admits this I guess by calling it &quot;heavyweight&quot;).
+  score: 0
+  posted_at: '2026-11-19T16:24:27Z'
+- id: '50562161'
+  parent_id: '50561901'
+  author: pjmlp
+  text: International standards aren&#x27;t made for a single person, nor single compiler
+    implementation.
+  score: 0
+  posted_at: '2026-11-19T16:24:34Z'
+- id: '50562283'
+  parent_id: '50561055'
+  author: kevin_thibedeau
+  text: XView worked similarly. It had a small handful of variadic functions for its
+    API that you passed lists of arguments into.
+  score: 0
+  posted_at: '2026-11-19T16:32:10Z'
+- id: '50562375'
+  parent_id: '50544168'
+  author: nixpulvis
+  text: 'Treating named arguments as structs is my proposal for Rust as well: <a href="https:&#x2F;&#x2F;nixpulvis.com&#x2F;ramblings&#x2F;2026-10-19-anonymous-struct-parameters"
+    rel="nofollow">https:&#x2F;&#x2F;nixpulvis.com&#x2F;ramblings&#x2F;2026-10-19-anonymous-struct-...</a>'
+  score: 0
+  posted_at: '2026-11-19T16:37:22Z'
+- id: '50563279'
+  parent_id: '50544168'
+  author: s3graham
+  text: Love it too! <a href="https:&#x2F;&#x2F;mstdn.social&#x2F;@sgraham&#x2F;112486947826240650"
+    rel="nofollow">https:&#x2F;&#x2F;mstdn.social&#x2F;@sgraham&#x2F;112486947826240650</a><p>As
+    I mentioned there, I think it&#x27;s even cooler when you collapse the &quot;constructor&quot;
+    macro, and tag to be the same name.
+  score: 0
+  posted_at: '2026-11-19T17:40:37Z'
+- id: '50563704'
+  parent_id: '50561102'
+  author: neonz80
+  text: One problem with this is if one of the initializers throws an exception. The
+    already constructed members must be destroyed. With an arbitrary initialization
+    order the compiler will have to create different code for each order used and
+    make sure it is this code that is called during unwinding.
+  score: 0
+  posted_at: '2026-11-19T18:09:43Z'
+- id: '50563915'
+  parent_id: '50562127'
+  author: astrobe_
+  text: 'I also wonder what happens when you forget to give a mandatory parameter
+    which has no default... Yes, that&#x27;s why this has been possible for a long
+    time but barely anyone uses it : it&#x27;s a footgun.'
+  score: 0
+  posted_at: '2026-11-19T18:22:04Z'
+- id: '50563987'
+  parent_id: '50561901'
+  author: radiospiel
+  text: I am pretty sure that the execution order of the calls to foo() and bar()
+    is not specified, regardless of how you want to order the assignment.
+  score: 0
+  posted_at: '2026-11-19T18:25:38Z'
+- id: '50564209'
+  parent_id: '50563704'
+  author: adrian_b
+  text: Like I have said, a possible choice in the language specification in that
+    whenever a set of structure members are initialized, e.g. in a function invocation,
+    the initializations shall be done in the order from the structure definition.<p>This
+    would solve your problem.<p>Nonetheless, I do not see why in any correct code
+    the order of member initialization may be relevant, even when different initialization
+    orders can produce different results, because the values of some members depend
+    on the values of other members. If the destructor of some member accesses another
+    member that may have already been destructed, or not, there must be a way to determine
+    this, e.g. destructing a member should replace it with some default value for
+    that type, e.g. a zero or a NaN or a null pointer.<p>Accessing other members that
+    have already been destructed may happen also in other contexts than during the
+    explicit initialization of the structure, so it must never lead to unpredictable
+    behavior.
+  score: 0
+  posted_at: '2026-11-19T18:37:58Z'
+- id: '50564484'
+  parent_id: '50561200'
+  author: adrian_b
+  text: But the programmers must be able to foresee all possible effects of a different
+    initialization order, supposing that it matters, otherwise they cannot write correct
+    code.<p>Normally classes&#x2F;structures should be defined in such a way that
+    the order of initializing the members does not matter.<p>If the order of initialization
+    matters, because there exists a really good reason to make the values of some
+    members dependent on the values of other members (which adds superfluous information
+    to the structure, but which might save some execution time), then I think that
+    any programming language that allows this must enforce a unique order of initialization,
+    i.e. the member order from the structure definition. Otherwise there would be
+    no way to guarantee that when a constructor for a member accesses another member,
+    that member does not contain uninitialized memory, because it has not been constructed
+    yet.<p>I am not sure whether there exists a reasonable way in modern C++ to access
+    a member of a class&#x2F;structure from the constructor or destructor of another
+    member, so unless one makes special efforts to circumvent this, e.g. by using
+    some global variable that points to the structure whose constructors or destructors
+    are currently executed, I think that in C++ you cannot easily define a class&#x2F;structure
+    where the order of executing the member constructors and destructors matters.<p>If
+    you want for some members to depend on others, that can be easily done only in
+    a constructor of the entire structure, where all members are visible, not in the
+    constructors of the members.
+  score: 0
+  posted_at: '2026-11-19T18:54:44Z'
+- id: '50565963'
+  parent_id: '50564209'
+  author: quietbritishjim
+  text: 'That would solve one problem, and create another one: fields get initialised
+    in a different order depending on the caller. You have a valid point but don&#x27;t
+    pretend that there&#x27;s no trade off at all.'
+  score: 0
+  posted_at: '2026-11-19T20:33:52Z'
+- id: '50566006'
+  parent_id: '50564484'
+  author: pjmlp
+  text: Of course there is, you can do that in initializtion lists, passing fields
+    from one field into the other.<p>This is a tiny example, with constructor initialization
+    lists, which is possible since C++ARM, and I am not getting creative with what
+    is actually possible.<p><a href="https:&#x2F;&#x2F;godbolt.org&#x2F;z&#x2F;66TjPK49b"
+    rel="nofollow">https:&#x2F;&#x2F;godbolt.org&#x2F;z&#x2F;66TjPK49b</a>
+  score: 0
+  posted_at: '2026-11-19T20:37:28Z'
+- id: '50572368'
+  parent_id: '50561901'
+  author: jbarberu
+  text: |-
+    <p><pre><code>    Point foo = {
+           .y = foo(),
+           .x = bar(),
+        };
+
+        calls foo(), sets x to it, calls bar(), and sets y to it. And
+    </code></pre>
+    I think you meant the other way around...
+  score: 0
+  posted_at: '2026-11-20T09:44:20Z'
+- id: '50582046'
+  parent_id: '50560704'
+  author: aktau
+  text: |-
+    That is beatiful.<p>I had never seen array designated initializer combined with the struct variant. Great foresight of whomever thought to make these features so flexible and composable:<p><pre><code>  .attrs = {
+        [ATTR_texcube_pos].format = SG_VERTEXFORMAT_FLOAT3,
+        [ATTR_texcube_color0].format = SG_VERTEXFORMAT_UBYTE4N,
+        [ATTR_texcube_texcoord0].format = SG_VERTEXFORMAT_SHORT2N
+      }</code></pre>
+  score: 0
+  posted_at: '2026-11-20T21:01:59Z'
+article:
+archived_at: '2026-12-05T02:48:16Z'

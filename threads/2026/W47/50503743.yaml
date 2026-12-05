@@ -1,0 +1,201 @@
+---
+post:
+  id: '50503743'
+  title: It's all about the allocator
+  url: https://aarol.dev/posts/zig-allocator/
+  hn_url: https://news.ycombinator.com/item?id=50503743
+  score: 63
+  author: ibobev
+  posted_at: '2026-11-15T03:34:58Z'
+  fetched_at: '2026-12-05T02:48:04Z'
+  raw_comment_count: 18
+comments:
+- id: '50561217'
+  parent_id: '50503743'
+  author: alfiedotwtf
+  text: "“It’s all about the Pentiums, baby”"
+  score: 0
+  posted_at: '2026-11-19T15:17:50Z'
+- id: '50562251'
+  parent_id: '50503743'
+  author: fwlr
+  text: Oh, wow, this is a fantastic explanation for why “Zig makes you pass the allocator
+    around as an argument to all your functions” is A Good Thing, Actually. Kudos
+    to the author!
+  score: 0
+  posted_at: '2026-11-19T16:29:55Z'
+- id: '50562552'
+  parent_id: '50503743'
+  author: yeureka
+  text: |-
+    Bloomberg writes all of its C++ using an allocator aware version of the STL because of this issue.
+    It’s open source and very high quality: <a href="https:&#x2F;&#x2F;github.com&#x2F;bloomberg&#x2F;bde" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;bloomberg&#x2F;bde</a>
+  score: 0
+  posted_at: '2026-11-19T16:48:51Z'
+- id: '50562767'
+  parent_id: '50562552'
+  author: ibobev
+  text: What do you mean by &quot;allocator-aware version of the STL&quot;? The standard
+    STL is also allocator-aware, and its containers have versions with a template
+    allocator parameter and a polymorphic allocator.
+  score: 0
+  posted_at: '2026-11-19T17:03:29Z'
+- id: '50563019'
+  parent_id: '50562767'
+  author: yeureka
+  text: "That is correct. \nHowever at Bloomberg all functions that potentially allocate
+    memory have to have an allocator passed as an argument or use a local allocator
+    since the BDE requires allocator parameters to always be passed, there are no
+    default allocator arguments like in the STL."
+  score: 0
+  posted_at: '2026-11-19T17:23:12Z'
+- id: '50563475'
+  parent_id: '50503743'
+  author: ngriffiths
+  text: "&gt; So, if you want to write truly memory-efficient code, just asking AI
+    to do it for you might not be enough.<p>In hindsight, it would be pretty funny
+    if &quot;hey can you rewrite this game in Rust&quot; is sufficient instructions
+    to end up with memory-efficient code. In fact it would be pretty funny if it were
+    enough to get this thing written in Rust, for all the specific details of what
+    you actually mean when you say &quot;this game&quot;"
+  score: 0
+  posted_at: '2026-11-19T17:54:27Z'
+- id: '50564499'
+  parent_id: '50503743'
+  author: daxfohl
+  text: I knew it&#x27;s not the point of the article, but would AI be any better
+    at translating code to zig? Or would it make the same slow design, just with all
+    the allocations being explicit?
+  score: 0
+  posted_at: '2026-11-19T18:55:17Z'
+- id: '50564710'
+  parent_id: '50562251'
+  author: mac3n
+  text: |-
+    This argues for dynamically scoped variables - bindings that are scoped and inherited by all called functions without having to be passed explicitly. After all, why should everyone in the call chain need to know if some deep call allocates temporary storage.<p>It&#x27;s always bothered me that the only such feature in many languages is exception handlers (I&#x27;m also bothereed by functions that throw things).<p>I want &quot;late&quot; bindings, implemented as &quot;shallow&quot; bindings. &quot;Late&quot; as in binding is established at runtime in the call chain. &quot;Shallow&quot; as in you don&#x27;t need to crawl the call chain to find it. Something like<p><pre><code>    extern Allocater *theAllocater = &amp;DefaultAllocater;
+        ...
+        &#x2F;&#x2F; allocater scope
+        { Allocater *prev = theAllocater;
+          theAllocater = NewAllocater();
+          ...
+          theAllocater-&gt;free();
+          theAllocater = prev;
+        }
+    </code></pre>
+    with a deep call using the current allocater<p><pre><code>    &#x2F;&#x2F; deep call
+        { tmp = theAllocater-&gt;alloc(size);
+          ...
+        }</code></pre>
+  score: 0
+  posted_at: '2026-11-19T19:09:29Z'
+- id: '50564813'
+  parent_id: '50562767'
+  author: whorleater
+  text: <a href="https:&#x2F;&#x2F;bloomberg.github.io&#x2F;bde&#x2F;white_papers&#x2F;unleashing-aa-software.html"
+    rel="nofollow">https:&#x2F;&#x2F;bloomberg.github.io&#x2F;bde&#x2F;white_papers&#x2F;unleashing-aa-s...</a><p>lakos
+    was one of the primary drivers of this
+  score: 0
+  posted_at: '2026-11-19T19:15:34Z'
+- id: '50564819'
+  parent_id: '50564710'
+  author: guipsp
+  text: <a href="https:&#x2F;&#x2F;tomasp.net&#x2F;coeffects&#x2F;" rel="nofollow">https:&#x2F;&#x2F;tomasp.net&#x2F;coeffects&#x2F;</a>
+  score: 0
+  posted_at: '2026-11-19T19:16:13Z'
+- id: '50565005'
+  parent_id: '50503743'
+  author: krukah
+  text: It&#x27;s where Zig outshines Rust the most, IMO.<p>TBF Rust v1.100 makes
+    a big leap in <i>permitting</i> custom allocators, but <i>mandating</i> would
+    be ideal in the spirit of &quot;explicit is better implicit&quot;. I like adding
+    lints to defend against some of these footguns, but more compiler-driven transparency
+    around quiet allocations would be so nice.
+  score: 0
+  posted_at: '2026-11-19T19:29:18Z'
+- id: '50565278'
+  parent_id: '50562552'
+  author: denverllc
+  text: Given how far allocators have come (like mimalloc or jemalloc) I would be
+    interested to see if they make up some of the gap between the standard allocators
+    (easy but not performant) and intrusive container allocators like in BDE
+  score: 0
+  posted_at: '2026-11-19T19:48:06Z'
+- id: '50566120'
+  parent_id: '50503743'
+  author: KolmogorovComp
+  text: This is not an issue with Rust the language but with the standard library
+    which assumes allocation is not a big deal.<p>Traditional where allocations matters,
+    like for embedded devices you would use no-std.<p>An alternative standard library
+    with a different focus is entirely possible.<p>Or as a middle ground a lint flagging
+    allocations.<p>As an aside I believe the last ‘expect’ issue to triggers an existing
+    clippy lint.
+  score: 0
+  posted_at: '2026-11-19T20:46:10Z'
+- id: '50568055'
+  parent_id: '50564710'
+  author: nagaiaida
+  text: 'yeah once you get used to reaching for dynamic scoping for thorny crosscutting
+    concerns it&#x27;s really rough when you don&#x27;t have it. clojure&#x2F;raku
+    ruined me in that regard; some things simply don&#x27;t need to get plumbed through
+    every intervening layer explicitly.<p>i have some generic command dispatch stuff
+    that handles sudo&#x2F;doas or other similar cli prefix wrapper utilities by just
+    passing that info all the way down to the eventual external proc invocation as
+    a dynamic variable (and actually it wouldn&#x27;t even let me get away with sticking
+    it all into the signatures because of potential argument conflicts in the general
+    case). that way everything external this tool dispatches to can be defined as
+    if run unprivileged for concision&#x2F;flexibility but you still never need to
+    invoke the tool itself with root privileges to sneak a sudo in for the eventual
+    command because there&#x27;s a mechanism for indicating desired privilege escalation
+    that can quietly ripple out to everywhere it&#x27;s needed without cluttering
+    already complex signatures even more.<p>personally i find dynamic scoping immensely
+    useful specifically in conjunction with exception handling: it can help you turn
+    resumable exceptions into exceptions that return values to the thrown context
+    in just a couple lines for e.g. an incredibly lightweight effect handling implementation
+    or whatever you wanna do with that.<p>that said, without something readily visually
+    distinguishing like raku&#x27;s explicit twigils indicating a dynamic variable
+    or something like clojure&#x27;s conventional earmuffs on names to indicate the
+    same, i do get why it&#x27;s often seen as more trouble than it&#x27;s worth by
+    those less used to it.'
+  score: 0
+  posted_at: '2026-11-19T23:27:37Z'
+- id: '50570260'
+  parent_id: '50503743'
+  author: Panzerschrek
+  text: I don&#x27;t think it&#x27;s that necessary to return back to manual memory
+    management (Zig-style) and abandoning proper RAII (Rust-style) to spare some memory.
+    With a little bit effort it&#x27;s possible to achieve good memory efficiency
+    without sacrificing safety (by manually managing allocators).<p>Chromium-based
+    applications consume so much memory, not because they don&#x27;t use manual memory
+    management, but because JS used for application code isn&#x27;t nearly as efficient
+    in memory usage as any other proper language. Also the browser engine itself is
+    optimized in such a way, that it sacrifices memory usage to gain more speed.
+  score: 0
+  posted_at: '2026-11-20T04:40:44Z'
+- id: '50571368'
+  parent_id: '50565005'
+  author: imtringued
+  text: Another thing is that passing in the IO backend to mark whether a function
+    is pure or not is also kind of genius.<p>This would unlock even more function
+    reordering in Rust, but the ship has sailed on that one.
+  score: 0
+  posted_at: '2026-11-20T07:35:47Z'
+- id: '50578817'
+  parent_id: '50564710'
+  author: fwlr
+  text: |-
+    <p><pre><code>  why should everyone in the call chain need to know if some deep call allocates temporary storage.
+    </code></pre>
+    So that you know how heavy it is!
+  score: 0
+  posted_at: '2026-11-20T17:44:48Z'
+- id: '50611106'
+  parent_id: '50503743'
+  author: colinmarc
+  text: I thought that LLVM would be able to bury the `format!` in the latter example.
+    Turns out that&#x27;s not true, even with LTO!<p><a href="https:&#x2F;&#x2F;godbolt.org&#x2F;z&#x2F;G548o33Gb"
+    rel="nofollow">https:&#x2F;&#x2F;godbolt.org&#x2F;z&#x2F;G548o33Gb</a><p>It&#x27;s
+    a shame, because I think the closure makes the code way less readable.
+  score: 0
+  posted_at: '2026-11-23T13:12:11Z'
+article:
+archived_at: '2026-12-05T02:48:23Z'
