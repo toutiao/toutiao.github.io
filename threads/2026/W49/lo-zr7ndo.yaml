@@ -1,0 +1,198 @@
+---
+post:
+  id: lo-zr7ndo
+  source: lobsters
+  title: My second-hand 5G router came with a Tailscale backdoor named after me
+  url: https://blog.euhe.eu/posts/second-hand-router-backdoor/
+  hn_url: https://lobste.rs/s/zr7ndo
+  score: 46
+  author: mtlynch
+  posted_at: '2026-12-05T13:59:52Z'
+  fetched_at: '2026-12-05T19:59:32Z'
+  article_url: https://blog.euhe.eu/posts/second-hand-router-backdoor/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-05T19:59:32Z'
+  raw_comment_count: 10
+  tags:
+  - security
+comments:
+- id: lo-ohysx9
+  parent_id: '0'
+  author: icefox
+  text: |-
+    So I replaced everything above the bootloader...
+
+    Replace the bootloader too bae, if at all possible.
+  score: 8
+  posted_at: '2026-12-05T14:39:53Z'
+- id: lo-anhqyp
+  parent_id: '0'
+  author: aae
+  text: I would have imported those keys into a Honeypot box to see what happened
+    next
+  score: 11
+  posted_at: '2026-12-05T14:50:58Z'
+- id: lo-4hootg
+  parent_id: '0'
+  author: pzel
+  text: Honestly I'd report the seller to the authorities, as this straight-up "unauthorized
+    access to a computer system", i.e. cybercrime. Especially seeing as the seller
+    tried intimidating the author after they asked about the wiretap.
+  score: 29
+  posted_at: '2026-12-05T15:09:06Z'
+- id: lo-qpoexl
+  parent_id: '0'
+  author: tazjin
+  text: Would be interesting to see if the IPs of the other exit nodes are showing
+    up in people's AI crawler / DDoS web server logs. I suspect that the large crawler
+    botnet companies like Bright Data are working with "vendors" like this to get
+    additional capacity.
+  score: 3
+  posted_at: '2026-12-05T15:41:47Z'
+- id: lo-tow6fd
+  parent_id: '0'
+  author: proctrap
+  text: Didn't know they're now financing routers by selling residential proxies.
+  score: 4
+  posted_at: '2026-12-05T15:49:42Z'
+- id: lo-2ngo96
+  parent_id: '0'
+  author: michiel
+  text: Yeah, how long until internet providers themselves want a piece of the action?
+  score: 2
+  posted_at: '2026-12-05T17:23:07Z'
+- id: lo-lpaur8
+  parent_id: '0'
+  author: Garbi
+  text: After decades of milking people if they wanted fast upload speeds.
+  score: 2
+  posted_at: '2026-12-05T17:57:24Z'
+- id: lo-qansgg
+  parent_id: '0'
+  author: BenjaminRi
+  text: |-
+    First thing I do on any OpenWrt box is SSH in and grab a full read-only dump — all 52 eMMC partitions via dd, verified with SHA-256 against the device.
+
+    Is anybody else sick and tired of this new fashion to have gazillions of partitions all the time? I once looked at my Android phone's disk and there, too, I found so many partitions. What is going on, this is total insanity. We have a solution for putting a bunch of files in different places, it's called folders. Now, I get it, you need a bunch of partitions for A-B power fail safe updates and such things. Maybe A-B system partitions, A-B data partitions, a boot partition and a recovery partition. You'll be at 6 partitions, I give you that. But 52 partitions? Whoever designed this is using the computer wrong.
+  score: 6
+  posted_at: '2026-12-05T18:10:06Z'
+- id: lo-usceik
+  parent_id: '0'
+  author: adrien
+  text: AFAIU, eMMC mandates a number of partitions already. Not 52 but 4 and then
+    you will quickly want to partition further in practice.
+  score: 1
+  posted_at: '2026-12-05T18:53:45Z'
+- id: lo-dlb3hd
+  parent_id: '0'
+  author: nekopsykose
+  text: Is there a practical issue with having 52 partitions, or do you just think
+    the number is too large?
+  score: 1
+  posted_at: '2026-12-05T19:15:24Z'
+article:
+  url: https://blog.euhe.eu/posts/second-hand-router-backdoor/
+  title: My second-hand 5G router came with a Tailscale backdoor named after me ·
+    blog.euhe.eu
+  fetch_status: success
+  content: "Contents\n1. [The router](#the-router)\n2. [Buying it](#buying-it)\n3.
+    [First look](#first-look)\n4. [Timeline](#timeline)\n5. [Not just my router](#not-just-my-router)\n6.
+    [Asking the seller](#asking-the-seller)\n7. [Was it actually used?](#was-it-actually-used)\n8.
+    [The rest of the firmware](#the-rest-of-the-firmware)\n9. [What I did](#what-i-did)\n10.
+    [If you bought one of these](#if-you-bought-one-of-these)\n\nLate November 2026,
+    I bought a used 5G router off [Bazoš.cz](https://www.bazos.cz/). When it showed
+    up, I SSH’d in to see what was running and noticed it was already connected to
+    someone else’s [Tailscale](https://tailscale.com/) network — configured as an
+    **exit node** , advertising my **home LAN** (`192.168.1.0/24`) as a subnet route,
+    with key expiry turned off. The machine name in that tailnet was `telstra-black-`
+    followed by my surname.\n\nThe node was created on 25 November at 13:59 Czech
+    time. That’s the day I first messaged the seller on Bazoš, a full day before we
+    even agreed on the sale.\n\nHere’s what happened, what else was hiding in the
+    firmware (including a passwordless root shell listening on every interface), and
+    how to check yours if you bought one of these. [Part 2](/posts/telstra-5g-modem-2-linux-6-12/)
+    covers nuking all of it and porting Linux 6.12 + OpenWrt 25.12 to the board.\n\n##
+    The router\n\nThe **Telstra 5G Modem 2** (Arcadyan AW1000 Ultra) is an Australian
+    carrier router built around a MediaTek T750 (MT6890), a Fibocom FG360 5G modem,
+    two MT7915 Wi-Fi 6 radios, a 2.5G WAN port, a 4-port switch, and 16 GB of eMMC.
+    Ex-Telstra units pop up all over Europe as “unlocked” 5G routers, usually flashed
+    with some modified firmware and a local carrier tweak — in my case for O2 Connect.\n\nUnder
+    the hood it’s a vendor OpenWrt 19.07.7 on Linux 4.19.190, with root SSH enabled.\n\n##
+    Buying it\n\nI replied to the Bazoš listing on 25 November (the contact form passes
+    your name and email to the seller). The next afternoon we agreed over email on
+    the black “V2” for €160 (~4,000 CZK), _“brand new, under warranty”_, plus 500
+    CZK for the O2 Connect tweak and an unexplained “backup solution”, shipped via
+    Zásilkovna.\n\nLooking back, one line from his email that afternoon aged pretty
+    badly (translated from Slovak):\n\n> **Seller, 26 Nov 16:37:** […] On request
+    I can set up practically anything else, since the router supports installing all
+    kinds of OpenWrt packages, _from ad blocking to your own VPN running on the router._\n\nGoing
+    by the timestamps on the router itself, a VPN to his network had already been
+    running on it for 27 hours when he wrote that.\n\nHe shipped it on 27 November
+    and I picked it up on Monday, 30 November.\n\n## First look\n\nFirst thing I do
+    on any OpenWrt box is SSH in and grab a full read-only dump — all 52 eMMC partitions
+    via `dd`, verified with SHA-256 against the device. Then I went through what was
+    actually running. In my afternoon notes I jotted down “`tailscale0` interface
+    exists” and moved on because I was deep in partition tables and secure-boot logs.
+    I didn’t look closely at it until that evening.\n\nHere’s what `tailscale status
+    --json` and `tailscale debug prefs` dumped out (tailnet owner and DNS suffix redacted):\n\n
+    \   BackendState: Running\n    CurrentTailnet.Name: [a Gmail address]\n    Owner
+    LoginName: [the same Gmail address]\n    Self.HostName: 5G_modem_Gen2\n    Self.DNSName:
+    telstra-black-[my surname].tail[xxxxxx].ts.net.\n    Self.TailscaleIPs[0]: 100.88.10.118\n
+    \   Self.Online: True\n    Self.Created: 2026-11-25T12:59:03.571039145Z (13:59:03
+    Czech time)\n    Self.AllowedIPs: 100.88.10.118/32, fd7a:115c:a1e0::5e3b:a77/128,\n
+    \                         192.168.1.0/24, 0.0.0.0/0, ::/0\n    Self.ExitNodeOption:
+    True\n    Self.KeyExpiry: None\n    \n    WantRunning: True\n    AdvertiseRoutes:
+    0.0.0.0/0, ::/0, 192.168.1.0/24\n    AutoUpdate: Check: true, Apply: true\n\nThat’s
+    not an accidental leftover test login:\n\n- The router’s own hostname is `5G_modem_Gen2`.
+    Tailscale uses that by default unless the tailnet admin manually renames the node.
+    Someone typed `telstra-black-[my surname]` into the admin panel.\n- `AdvertiseRoutes:
+    192.168.1.0/24` exposes my entire home LAN to the tailnet. Once approved, anything
+    on that tailnet can reach any device in my house.\n- `0.0.0.0/0, ::/0` with `ExitNodeOption:
+    True` (and approved) turns my router into an exit node — anyone in that tailnet
+    can route their internet traffic through my SIM and mobile IP.\n- `KeyExpiry:
+    None` disables Tailscale’s default 180-day re-auth, so the access never expires.\n-
+    `AutoUpdate: Apply: true` makes sure the client keeps itself up to date and doesn’t
+    quietly break months later.\n\n## Timeline\n\nThe overlay file timestamps reconstruct
+    25 November pretty cleanly (Czech time):\n\n| Time | What happened |\n| --- |
+    --- |\n| 25 Nov | My Bazoš inquiry reaches the seller, with my name and email
+    |\n| 13:49 | Fresh SSH host key generated (`/etc/dropbear/dropbear_rsa_host_key`)
+    — router was reset or freshly set up |\n| 13:53 | Tailscale 1.98.2 binary (UPX-packed
+    OpenWrt build) written to `/usr/bin/tailscale` in the overlay |\n| 13:54 | `/etc/config/tailscale`
+    written and enabled at boot (`S80tailscale`) |\n| 13:59 | Node joins the tailnet
+    (`Self.Created`) |\n| 21:53 | Last update to Tailscale’s state file |\n| 26 Nov
+    afternoon | We agree on the sale over email; he offers to set up “your own VPN
+    running on the router” |\n| 27 Nov 07:43 | Router still online at the seller’s,
+    refreshes its Tailscale relay map shortly before shipping |\n| 30 Nov 22:01 |
+    I capture the state on my desk: Tailscale still running, node online |\n\nSo it
+    was joined to the tailnet and named after me the day I messaged him, before I’d
+    even agreed to buy it. A factory reset would have wiped the login since the state
+    lives in the writable overlay — though Tailscale is also baked into the read-only
+    rootfs on these units, so it’s always sitting right there.\n\n## Not just my router\n\nThere
+    were seven other devices in that same tailnet. A few looked like normal personal
+    gear (Android phones, a couple of Windows PCs), and three were routers — all online,
+    all advertising themselves as exit nodes:\n\n- `telstra`\n- `openwrt`\n- `testra-black-[another
+    surname]`, hostname `5G_modem_Gen2`, created 7 November 2026.\n\nSame model, same
+    naming pattern, and a typo (`testra`) that makes it pretty obvious it was typed
+    by hand. I’m obviously not publishing the other buyer’s surname, but if you bought
+    a black Telstra 5G Modem 2 from a Slovak seller in early November, go check your
+    router.\n\n## Asking the seller\n\nRight after saving the logs, I emailed him
+    asking why Tailscale was installed and named `telstra-black-[my surname]`. Highlights
+    from his replies (translated from Slovak):\n\n> _What? What Tailscale??_\n> \n>
+    _Firstly, that’s not my email, and secondly, when you write to someone, you say
+    hello first ;-)_\n> \n> _In the DNS name I see [my surname], but not the full
+    name. Next reasonable question? You’d better make sure it keeps working._\n\nWhen
+    I replied with the 25 November 13:59 timestamp and asked what it was for, radio
+    silence.\n\nFair enough, it’s only my surname, not my full name. Just happens
+    to be my surname, on a router I inquired about that exact day, typed by hand into
+    a tailnet where another unit of the exact same model has someone else’s surname
+    on it.\n\n## Was it actually used?\n\nHonestly, I don’t know, and I don’t want
+    to claim more than the logs show:\n\n- System logs on the router don’t track Tailscale
+    logins and didn’t go back to 25 November anyway.\n- Firewall counters only covered
+    the 44 minutes since the last reboot. Zero packets went through `ts-forward -i
+    tailscale0` in that window (no LAN or exit-node forwarding). About a dozen packets
+    hit the router itself over `tailscale0`, which can just be normal tailnet chatter.\n-
+    Tailscale’s control plane knows if and when the node was used, and only the tailnet
+    owner can see that.\n\nWhat’s unambiguous is what the config _allowed_: full access
+    to my LAN, full exit-node routing through my mobile connection, and — as it"
+  error:
+  fetched_at: '2026-12-05T19:59:32Z'
+archived_at: '2026-12-05T19:59:33Z'

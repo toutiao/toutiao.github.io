@@ -5,14 +5,14 @@ post:
   title: ASCII Validation from 2.5 to 114 GB/s with SIMD
   url: https://modulovalue.com/blog/vectorizing-ascii-decoding/
   hn_url: https://lobste.rs/s/1xfdnt
-  score: 11
+  score: 16
   author: modulovalue
   posted_at: '2026-12-05T02:27:35Z'
-  fetched_at: '2026-12-05T11:35:51Z'
+  fetched_at: '2026-12-05T19:59:32Z'
   article_url: https://modulovalue.com/blog/vectorizing-ascii-decoding/
   article_fetch_status: success
-  article_fetched_at: '2026-12-05T11:35:51Z'
-  raw_comment_count: 10
+  article_fetched_at: '2026-12-05T19:59:34Z'
+  raw_comment_count: 12
   tags:
   - performance
 comments:
@@ -30,7 +30,7 @@ comments:
     }
 
     I was expecting to see some exploration of what the assembly looks like, and how autovectorization kicks in.
-  score: 3
+  score: 5
   posted_at: '2026-12-05T04:18:23Z'
 - id: lo-gzbdie
   parent_id: '0'
@@ -86,7 +86,7 @@ comments:
     This can sustain at least 1 iteration per cycle (24 bytes per cycle, assuming no memory bottleneck) on recent processors. To run in 1 iteration per cycle, the microarchitecture must be able to sustain 3 scalar loads per cycle and 5 instructions per cycle. E.g. the Zen 5 I'm writing this comment with ticks that box. At 5.5 GHz that would top out at 132 GB/s. Using 4 phased accumulators instead of 3 exposes even more ILP. You can also do the usual stuff like unrolling to arbitrarily reduce the administrative overhead from add and cmp/jne; the real work is or reg, [rsi + disp] per 8 bytes.
     Note that I moved the 0x80 test to the end of the loop. Hopefully it's clear why that's valid: each byte of the final accumulator is the bitwise-or of all byte positions (mod 8) in the buffer. The 8th bit will be set in one of those accumulator bytes iff it was set in one of the bytes of the original buffer.
     Of course this computational structure works just as well with vectorization but the scalar approach is fast enough for this problem that it's a compelling stopping point.
-  score: 9
+  score: 14
   posted_at: '2026-12-05T05:41:28Z'
 - id: lo-anolp8
   parent_id: '0'
@@ -117,7 +117,7 @@ comments:
     the ASCII acceleration earlier this year, I learned that small snippets autovectorize
     nicely when godbolting, but the autovectorization falls apart when they are inlined
     together.'
-  score: 2
+  score: 4
   posted_at: '2026-12-05T07:55:25Z'
 - id: lo-jlfy6h
   parent_id: '0'
@@ -126,7 +126,7 @@ comments:
     You shouldn't need any vectorization to reach 120+ GB/s on one thread.
 
     Although this doesn't use the SSE/AVX SIMD registers/operations, this is vectorized data processing using general-purpose registers.
-  score: 1
+  score: 2
   posted_at: '2026-12-05T10:44:14Z'
 - id: lo-kqthqd
   parent_id: '0'
@@ -134,8 +134,25 @@ comments:
   text: We can agree that every bitwise operation on words is a vertical operation
     on bit-vectors, and indeed this is how I think about such things. For precision
     I should have said SIMD.
-  score: 1
+  score: 2
   posted_at: '2026-12-05T11:17:38Z'
+- id: lo-gtlvqa
+  parent_id: '0'
+  author: tomsmeding
+  text: |-
+    I think that's a little reductive; how I'd understand "vectorised" is handling multiple data units in parallel in a single instruction, where "data unit" refers to the natural unit as would appear in an implementation optimised for clarity instead of performance. Here that would be a byte, so in this sense you're vectorising in vectors of 8 bytes (which do indeed fit in one register on x64).
+    EDIT: the article's step 2 does precisely this, except without the 3x unrolling. Is Dart's codegen just mediocre here?
+  score: 1
+  posted_at: '2026-12-05T17:50:56Z'
+- id: lo-konkzz
+  parent_id: '0'
+  author: pervognsen
+  text: |-
+    EDIT: the article's step 2 does precisely this, except without the 3x unrolling. Is Dart's codegen just mediocre here?
+
+    A 3x unroll does nothing by itself to alleviate the critical path bottleneck. You also need to split the accumulator into multiple independent accumulators. And when you do that it's important to not leave three interleaved add rsi, 8 but one add rsi, 24 since add and or are tied as critical paths. I only highlight the latter point because it's easy to overlook that the combined add rsi, 24 is both work reducing (the [reg + disp] AGU adds are free in the use-it-or-lose-it sense) and latency reducing. On a wide machine the latency reduction still matters to performance even when the work reduction doesn't.
+  score: 3
+  posted_at: '2026-12-05T18:15:14Z'
 article:
   url: https://modulovalue.com/blog/vectorizing-ascii-decoding/
   title: ASCII Validation from 2.5 to 114 GB/s with SIMD | modulovalue
@@ -244,4 +261,4 @@ article:
           final w = b.buffer.asUint64List(b.offsetInBytes + head, (b.length - head) >>
   error:
   fetched_at: '2026-12-05T11:35:51Z'
-archived_at: '2026-12-05T11:35:52Z'
+archived_at: '2026-12-05T19:59:34Z'

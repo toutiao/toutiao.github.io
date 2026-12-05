@@ -1,0 +1,150 @@
+---
+post:
+  id: lo-9brqxl
+  source: lobsters
+  title: Software purpose built for Nix
+  url: https://fzakaria.com/2026/12/04/software-purpose-built-for-nix
+  hn_url: https://lobste.rs/s/9brqxl
+  score: 29
+  author: diktomat
+  posted_at: '2026-12-05T07:57:55Z'
+  fetched_at: '2026-12-05T19:59:32Z'
+  article_url: https://fzakaria.com/2026/12/04/software-purpose-built-for-nix
+  article_fetch_status: success
+  article_fetched_at: '2026-12-05T19:59:33Z'
+  raw_comment_count: 6
+  tags:
+  - nix
+comments:
+- id: lo-rkhdrl
+  parent_id: '0'
+  author: munksgaard
+  text: "@fzakaria is on a hell of a streak at the moment."
+  score: 15
+  posted_at: '2026-12-05T09:31:25Z'
+- id: lo-4l1zzq
+  parent_id: '0'
+  author: fazalmajid
+  text: I build my entire userspace software stack from source (not nix), and I disable
+    Python eggs for that same reason, sys.path bloat. I am always horrified at how
+    much overhead is revealed running a program under strace/dtruss/truss.
+  score: 4
+  posted_at: '2026-12-05T10:28:15Z'
+- id: lo-yzecdh
+  parent_id: '0'
+  author: tomas
+  text: We could add an "all dependencies are immutable" flag to every app, but in
+    an ideal world, I'd rather have a filesystem that caches content fingerprints
+    and invalidates them on writes.
+  score: 2
+  posted_at: '2026-12-05T12:24:32Z'
+- id: lo-uwu3u9
+  parent_id: '0'
+  author: dkl
+  text: I don't see how this addresses the problem in the post, since the software
+    is still going to make a bunch of unnecessary lookups. I'm also distrustful in
+    general of a "cache all the things" approach to inefficiencies in software.
+  score: 3
+  posted_at: '2026-12-05T16:38:58Z'
+- id: lo-vv5kcs
+  parent_id: '0'
+  author: fzakaria
+  text: |-
+    Caching is only on thing.
+    I think you can rethink way more.
+    One example I gave over X: have applications emit configuration files to the store rather than a hidden door directory. XDG_CONF is the FHS model! Updating a setting should just create a new derivation and point to it.
+  score: 1
+  posted_at: '2026-12-05T17:17:36Z'
+- id: lo-mgey4b
+  parent_id: '0'
+  author: tomas
+  text: |-
+    The post describes several inefficiencies, including redundant dependency lookups, but also one that's computationally expensive and particularly friendly to caching:
+
+    aws --version for instance re-reads and hashes 869 source files
+
+    I don't see all software becoming Nix-aware anytime soon. If we're asking upstream developers to make changes, I think it's an easier sell if users outside the Nix ecosystem can benefit too.
+    Linux's IMA already caches file hashes internally. It would be nice to have something similar exposed as a general-purpose API.
+  score: 1
+  posted_at: '2026-12-05T17:24:22Z'
+article:
+  url: https://fzakaria.com/2026/12/04/software-purpose-built-for-nix
+  title: Software purpose built for Nix | Farid Zakaria’s Blog
+  fetch_status: success
+  content: "Most software presumes that everything around it can change. This is an
+    idea I’m radically challenging with some of my work such as in [reducing the startup
+    overhead for dynamically linked binaries](/2026/12/03/stop-linking-by-symbol).\n\nNix
+    is and immutable. Once built, nothing changes. Any small change you make cascades
+    up through the dependency graph, triggering rebuilds of everything that depends
+    on it, like some fractal pattern unfolding through the store.\n\nDespite this
+    lovely property, most software is not designed to take advantage of it.\n\nNixpkgs
+    is [Wine](https://www.winehq.org/) for [FHS](https://refspecs.linuxfoundation.org/FHS_3.0/fhs/index.html)
+    software.\n\nDespite the largess of packages in [Nixpkgs](https://github.com/NixOS/nixpkgs),
+    most of them still rely on the compatibility layer to function correctly within
+    the store-model. They are written for a filesystem with `/usr/lib` and `/etc`,
+    where files get replaced underneath you, and we run them on Nix through a compatibility
+    layer.\n\nWe need to stop writing software **WITH** Nix but rather **FOR** Nix.\n\nWhat
+    is the Wine compatibility layer for FHS software? It is the `substituteInPlace`,
+    `wrapProgram`, `patchShebangs`, and `patchelf` tools that adapt software expecting
+    a mutable filesystem to the immutable Nix store.\n\nWe ported the software _with_
+    Nix. Nobody ported it _for_ Nix.\n\nWhy am I making such a distinction? The difference
+    between “with” and “for” Nix can be profound.\n\nSoftware written _for_ Nix can
+    assume immutability, predictable paths, and a fully known dependency graph. It
+    can skip the compatibility layer entirely, leading to faster startup times, simpler
+    code, and fewer runtime surprises.\n\nLet’s look at one real program first: `ansible`
+    from nixpkgs.\n\n    $ nix build nixpkgs#ansible\n    \n    $ file result/bin/ansible\n
+    \   result/bin/ansible: a /nix/store/8favl12d…-bash-5.3p9/bin/bash -e script,
+    ASCII text executable\n    \n    $ wc -l < result/bin/ansible\n    111\n\nIn order
+    to run `ansible`, Nixpkgs builds a wrapper script that sets up the environment
+    correctly. It prepends 18 directories to `PATH` and performs other necessary environment
+    adjustments before invoking the real entry point.\n\nThat “entry point” is the
+    upstream Python script with one line injected by [`wrap-python.nix`](https://github.com/NixOS/nixpkgs/blob/master/pkgs/development/interpreters/python/wrap-python.nix):\n\n
+    \   #!/nix/store/9qkpw966…-python3-3.13.18/bin/python3.13\n    # -*- coding: utf-8
+    -*-\n    import sys;import site;import functools;sys.argv[0] = '/nix/store/1y48rvcj…-python3.13-ansible-core-2.21.1/bin/ansible';functools.reduce(lambda
+    k, p: site.addsitedir(p, k), ['/nix/store/1y48rvcj…-python3.13-ansible-core-2.21.1/lib/python3.13/site-packages','/nix/store/yqrymwyh…-python3.13-ansible-13.7.0/lib/python3.13/site-packages','/nix/store/j0diqhis…-python3.13-passlib-1.9.3/lib/python3.13/site-packages',
+    … 75 more …], site._init_pathinfo())\n\nNixpkgs adds 78 `site-packages` directories
+    to `sys.path` in that single line. Python will then search each of those directories
+    for the modules it needs, one by one. \U0001F40C\n\nThis is despite us knowing
+    exactly where every module lives at build time. \U0001F926\n\n_We will see shortly
+    how Nix can leverage that knowledge to avoid all this redundant searching._\n\nNothing
+    is unique to Python here. Every language has some equivalent to `sys.path` or
+    `PATH` that it searches for modules, libraries, or binaries at runtime.\n\nI ran
+    `strace` over the `--version` flag of fifteen programs from nixpkgs and counted
+    the file lookups that came back `ENOENT`. This is a measure of the redundant work
+    each program does while trying to locate its dependencies.\n\nWe are doomed to
+    repeat needless work. `jekyll` asks the filesystem for a file that is not there
+    8,167 times before it prints its version, and `cloc` fails 95% of its lookups.
+    The waste grows with every dependency, and on a slow or networked filesystem each
+    of those misses is a round trip.\n\nThe problem goes beyond just redundant lookups.
+    It is compounded by the fact that many programs do not trust their own caches
+    and repeatedly re-validate files that are guaranteed not to change, leading to
+    unnecessary computation and I/O overhead.\n\nA classic example is Python’s handling
+    of compiled bytecode. Even though the source files are in the immutable `/nix/store`,
+    Python still opens and reads them to verify that the cached `.pyc` files are up
+    to date, resulting in unnecessary I/O.\n\n`aws --version` for instance re-reads
+    and hashes 869 source files, only to confirm that the `.pyc` files it already
+    has are still valid.\n\n> **Aside** Python already has the fix: [PEP 552](https://peps.python.org/pep-0552/)
+    defines an _unchecked_ hash mode for sources that cannot change. Nixpkgs does
+    not use it, because `SOURCE_DATE_EPOCH` makes `compileall` default to the _checked_
+    mode.\n\nThe idea of doing needless work is not hard to grasp. Nothing here is
+    incredibly novel and most already have solutions in place for their respective
+    ecosystems.\n\n| Runtime | Searches | Somebody’s fix |\n| --- | --- | --- |\n|
+    ELF | `RUNPATH` × `NEEDED` | [Shrinkwrap](/2022/03/14/shrinkwrap-taming-dynamic-shared-objects),
+    Guix’s [per-package loader cache](https://guix.gnu.org/en/blog/2021/taming-the-stat-storm-with-a-loader-cache/)
+    |\n| JVM | `CLASSPATH` | [JarIndex](/2024/11/08/jvm-boot-optimization-via-javaindex),
+    AppCDS |\n| Python | `sys.path` | `sys.meta_path` finders, PEP 552 |\n| Node |
+    `node_modules`, walking up to `/` | [Yarn Plug’n’Play](https://yarnpkg.com/features/pnp)
+    |\n| Ruby | `$LOAD_PATH` × gems | [bootsnap](https://github.com/Shopify/bootsnap)
+    |\n| Shell | `PATH` | [resholve](https://github.com/abathur/resholve) |\n\nThe
+    twist with Nix is that these tables can be precomputed and guaranteed to be correct,
+    because the inputs are immutable. There is no need for invalidation logic or runtime
+    checks. They reside in the `/nix/store` and are inputs like any other.\n\nNix
+    changed how we build software. It has barely changed the software we build.\n\nWe
+    need to think beyond using Nix purely for its reproducibility guarantees and start
+    designing software that is purpose-built for the immutability and precomputed
+    knowledge that the Nix store provides.\n\nThose who cannot remember the past are
+    condemned to repeat it. Our programs cannot remember their own build, so they
+    repeat it on every start.\n\nWe need software purpose-built for Nix. \U0001FA77"
+  error:
+  fetched_at: '2026-12-05T19:59:33Z'
+archived_at: '2026-12-05T19:59:33Z'
