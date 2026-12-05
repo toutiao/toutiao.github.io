@@ -1,0 +1,136 @@
+---
+post:
+  id: lo-m0ralg
+  source: lobsters
+  title: Package Conflict Management and Build System Documentation
+  url: https://ziglang.org/devlog/2026/#2026-12-04
+  hn_url: https://lobste.rs/s/m0ralg
+  score: 17
+  author: liberty
+  posted_at: '2026-12-04T21:50:51Z'
+  fetched_at: '2026-12-05T11:35:51Z'
+  article_url: https://ziglang.org/devlog/2026/#2026-12-04
+  article_fetch_status: success
+  article_fetched_at: '2026-12-05T11:35:52Z'
+  raw_comment_count: 1
+  tags:
+  - zig
+comments:
+- id: lo-mllbni
+  parent_id: '0'
+  author: liberty
+  text: Comment removed by its author
+  score: 1
+  posted_at: '2026-12-04T21:50:51Z'
+- id: lo-bqzdtd
+  parent_id: '0'
+  author: Shorden
+  text: |-
+    Great to see something more substantiative than https://ziglang.org/learn/build-system/ (which is good, but surface level).
+    My impressions on the build system so far (including the recent 0.17.0 changes) are that it feels really powerful, but I frequently hold it wrong (I recently ran into problems with stale cached artifacts due to some configuration-time logic that depended on the filesystem; the solution seems to be std.Build.dependOnFileMetadata).
+    Overall looking forward to continued great work from the Zig contributors.
+  score: 1
+  posted_at: '2026-12-05T07:38:01Z'
+article:
+  url: https://ziglang.org/devlog/2026/#2026-12-04
+  title: |-
+    Devlog
+          ⚡
+          Zig Programming Language
+  fetch_status: success
+  content: "# Devlog\n\nThis page contains a curated list of recent changes to main
+    branch Zig.\n\nAlso available as an [RSS feed](/devlog/index.xml).\n\nThis page
+    contains entries for the year 2026. Other years are available in [the Devlog archive
+    page](/devlog/).\n\nDecember 04, 2026\n# [Package Conflict Management and Build
+    System Documentation](#2026-12-04)\n\nAuthor: Andrew Kelley\n\n> The purpose of
+    organizing code into a **package** is _distribution of labor_. By investing in
+    additional release management chores, one provides the opportunity for others
+    within the ecosystem to share the maintenance burden of code within a package.
+    Together, we can build far greater software for our users than we can build alone.
+    However, such collaboration comes with challenges, some technical and some social.
+    The Zig Build System aims to help overcome both kinds.\n\n– snippet from the new
+    [build system documentation](https://ziglang.org/documentation/master/build.html#Package-Management)\n\nI
+    spent a few weeks trying out a variety of approaches to the problem space of identifying,
+    reporting, and solving package conflicts in one’s dependency tree.\n\nAfter trying
+    it out on some real world projects in the Zig ecosystem, as well as some contrived
+    examples, this is what I landed on:\n\nWhen adding a new dependency, if it causes
+    the dependency tree to contain multiple different versions of a project (based
+    on the [fingerprint](https://ziglang.org/documentation/master/build.html#Package-Identity-Fingerprint)),
+    an error occurs.\n\nThe project maintainer then has two possible resolutions for
+    this problem:\n\n- Choosing a winner and using that same version everywhere ([Selection](https://ziglang.org/documentation/master/build.html#Conflict-Resolution-via-Selection))\n-
+    Allowing multiple versions to coexist ([Namespacing](https://ziglang.org/documentation/master/build.html#Conflict-Resolution-via-Namespacing)
+    or [Exemption](https://ziglang.org/documentation/master/build.html#Allowing-Multiple-Versions-to-Coexist))\n\nNext,
+    there is a similar problem having to do with **Package Instances**. Since packages
+    are _configured_ via build options, it prompts the question: what happens when
+    the same package is instantiated multiple times with different build options?\n\nSometimes
+    this is desirable, as in the case of [building for multiple targets to make a
+    release](https://ziglang.org/documentation/master/build.html#Building-for-multiple-targets-to-make-a-release).
+    However, other times one may want to choose a [canonical set of options for a
+    particular package across the dependency tree](https://ziglang.org/documentation/master/build.html#Canonical-Package-Configuration-Options).\n\nPlease
+    read the build system documentation and let me know if you have any more questions
+    or suggestions how to improve it. I’m also eager for feedback on these new package
+    management toolchain features.\n\nMore details on the [pull request writeup](https://codeberg.org/ziglang/zig/pulls/37435).\n\nHappy
+    hacking,  \nAndrew\n\nOctober 24, 2026\n# [Partial Operator Precedence](#2026-10-24)\n\nAuthor:
+    Ryan Liptak\n\nAs of yesterday, the second oldest open proposal for the Zig language
+    was [issue #114: require parentheses sometimes to disambiguate confusing operator
+    precedence](https://github.com/ziglang/zig/issues/114), opened February 8, 2016.
+    Ten years later, that proposal [has been implemented](https://codeberg.org/ziglang/zig/pulls/30160)
+    in the master branch version of Zig thanks to contributor [CMDRZero](https://cmdrzero.github.io/).\n\nThis
+    means that some combinations of operators no longer have a defined precedence,
+    and for those that don’t, the compiler will now require parentheses:\n\n    const
+    a = x orelse y == z;\n\n    test.zig:1:22: error: ambiguous operator precedence
+    with operators ... orelse ... == ...; use parentheses to disambiguate\n    const
+    a = x orelse y == z;\n                         ^~\n    test.zig:1:13: note: previous
+    ambiguous operator here\n    const a = x orelse y == z;\n                ^ ~~~~~\n
+    \   test.zig:1:22: note: in zig 0.17.x, this was evaluated as (... orelse ...)
+    == ...\n\nHowever, common cases can remain parenthesis-free:\n\n    const a =
+    x + y * z;\n\nThe idea behind this is to reduce the number of rules a programmer
+    needs to know when reading and writing Zig code. For example, no matter how experienced
+    you are with Zig, it’s unlikely that you’d be able to explain the evaluation order
+    of the following expression without looking up the precedence rules:\n\n    a
+    & b + c * d >> e | f orelse g() catch h + i == j or k and l\n\nWith the now-required
+    parentheses added (while maintaining the same evaluation order as the Zig 0.17.x
+    precedence rules), that expression would look like this:\n\n    ((((a & ((b +
+    c * d) >> e)) | f) orelse g()) catch (h + i)) == j or (k and l);\n\nStill quite
+    hairy, and not something I’d like to see in the wild, but nonetheless it’s understandable
+    without knowing any precedence rules beyond arithmetic and comparison. Outside
+    of this contrived example, though, the expressions that will now require parentheses
+    are relatively rare (353 lines needed changes out of the million+ lines of code
+    in the Zig codebase).\n\n## What you need to know\n\nIn practice, going forward,
+    you will only need to remember the rules around operator combinations that _still
+    have_ a defined/unambiguous precedence. For example, when reading or writing code
+    involving arithmetic operators, you’ll only need to remember the following precedence
+    table:\n\n    * / *% *| %\n    + - +% -% +| -|\n    == != < > <= >=\n    and or\n\nYou
+    might notice that there isn’t anything too surprising there, and that lack of
+    surprise was a (subjective) guiding principle for what should and should not require
+    parentheses. As an example, while `%` has unambiguous precedence with regards
+    to addition/subtraction operators, parentheses must be used when mixing `%` with
+    multiplication/division operators, and with itself. However, this, and other ambiguous
+    operator combinations, aren’t something you’ll need to commit to memory. Any (future)
+    code you read will already have parentheses to disambiguate, and for any code
+    you write, the compiler will let you know when you need parentheses.\n\nFor the
+    full explanation, and to see the relevant precedence tables pertaining to other
+    operators, see [the updated Precedence section of the language reference](https://ziglang.org/documentation/master/#Precedence).\n\n##
+    Upgrading existing code\n\nThere are two possible approaches here:\n\n1. Manually
+    fix each “ambiguous operator precedence” error as they are surfaced by the compiler
+    (this might be a good opportunity to try out [incremental compilation](https://ziglang.org/download/0.17.0/release-notes.html#Incremental-Compilation)
+    if it’s supported on your platform)\n2. Use `zig fmt --upgrade` (the `--upgrade`
+    flag was added for this purpose). This will cause `zig fmt` to add parentheses
+    automatically, maintaining the evaluation order from the previous precedence rules
+    (note: the `--upgrade` flag will be removed after one release cycle)\n\nMy personal
+    recommendation would be option 1, as the process of redetermining the intended
+    evaluation order for these uncommon precedence scenarios can occasionally serve
+    to uncover bugs ([here’s an example of that](https://github.com/Vexu/arocc/pull/1117)).\n\nIf
+    you go with option 2, I’d still recommend perusing the diff afterwards to ensure
+    that nothing looks unusual, or is different than you expected/intended. A potentially
+    common example of that is something like `a orelse b() catch c` which previously
+    evaluated to `(a orelse b()) catch c`, but changing that to `a orelse (b() catch
+    c)` likely makes more sense, even if the end result is unaffected. Also worth
+    noting that in some scenarios, redundant parentheses will be added by `zig fmt
+    --upgrade` (e.g. you might see something like `a orelse ((b + c) - d)` where the
+    parentheses around `b + c` are unnecessary), so avoiding that will take a bit
+    of manual cleanup.\n\nThat’s about it. I’m hopeful that this change will make
+    bugs ste"
+  error:
+  fetched_at: '2026-12-05T11:35:52Z'
+archived_at: '2026-12-05T11:35:53Z'

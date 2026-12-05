@@ -1,0 +1,247 @@
+---
+post:
+  id: lo-1xfdnt
+  source: lobsters
+  title: ASCII Validation from 2.5 to 114 GB/s with SIMD
+  url: https://modulovalue.com/blog/vectorizing-ascii-decoding/
+  hn_url: https://lobste.rs/s/1xfdnt
+  score: 11
+  author: modulovalue
+  posted_at: '2026-12-05T02:27:35Z'
+  fetched_at: '2026-12-05T11:35:51Z'
+  article_url: https://modulovalue.com/blog/vectorizing-ascii-decoding/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-05T11:35:51Z'
+  raw_comment_count: 10
+  tags:
+  - performance
+comments:
+- id: lo-txbqqz
+  parent_id: '0'
+  author: orib
+  text: |-
+    Interesting. I haven't tested throughput, but from a very quick skim, this autovectorizes quite well with both gcc and clang on x86 (edit: once the early return is removed):
+    int
+    scalar(char *b, int len) {
+        int acc = 0;
+        for (int i = 0; i < len; i++)
+            acc |= b[i] & 0x80;
+        return acc;
+    }
+
+    I was expecting to see some exploration of what the assembly looks like, and how autovectorization kicks in.
+  score: 3
+  posted_at: '2026-12-05T04:18:23Z'
+- id: lo-gzbdie
+  parent_id: '0'
+  author: modulovalue
+  text: |-
+    To be completely honest with you, this use case vectorizes really well where autovectorization is an option, and it's a one-liner in Rust. I wouldn't recommend optimizing it by hand. However, that stops being the case once more complex kernels are involved (e.g., a vectorized BLAKE3), that is, these techniques become relevant for more advanced kernels that can't be autovectorized.
+    But your point is totally valid, I should probably add a sentence or two about autovectorization. Thanks for the feedback!
+  score: 2
+  posted_at: '2026-12-05T04:33:02Z'
+- id: lo-aod0k4
+  parent_id: '0'
+  author: orib
+  text: |-
+    I think one of the big parts articles like these have is figuring out how you know you need to use these techniques, and how you figure out if it's having the effects you want on the generated code.
+    In short -- how do you know you need this? And even more importantly, what's the process you used to figure out if the changes you were making were steps in the right direction?
+  score: 1
+  posted_at: '2026-12-05T05:13:32Z'
+- id: lo-jzjvfk
+  parent_id: '0'
+  author: veqq
+  text: Perhaps more than a sentence or two! Why does it stop being the case with
+    more complex kernels? / What are the stumbling blocks?
+  score: 1
+  posted_at: '2026-12-05T05:26:07Z'
+- id: lo-xzxnsa
+  parent_id: '0'
+  author: pervognsen
+  text: |-
+    You shouldn't need any vectorization to reach 120+ GB/s on one thread.
+    ; The rsi/rdi registers point to the start/end of buffer.
+    ; Assume for simplicity that rdi - rsi is divisible by 24.
+    xor rax, rax
+    xor rcx, rcx
+    xor rdx, rdx
+    ; The rax/rcx/rdx registers are three phased or-accumulators, which
+    ; is the usual trick for splitting up the loop-carried dependency chain
+    ; for commutative associative aggregations like this or-accumulation.
+    ; A slight variation works for non-commutative, merely associative ops.
+    L:
+    or rax, [rsi]
+    or rcx, [rsi + 8]
+    or rdx, [rsi + 16]
+    add rsi, 24
+    cmp rsi, rdi
+    jne L
+    ; Fold the phased accumulators into rax.
+    or rax, rcx,
+    or rax, rdx
+    ; Test if the non-ASCII bit was set in any of the buffer's bytes.
+    movabs rcx, 0x8080...
+    test rax, rcx
+
+    This can sustain at least 1 iteration per cycle (24 bytes per cycle, assuming no memory bottleneck) on recent processors. To run in 1 iteration per cycle, the microarchitecture must be able to sustain 3 scalar loads per cycle and 5 instructions per cycle. E.g. the Zen 5 I'm writing this comment with ticks that box. At 5.5 GHz that would top out at 132 GB/s. Using 4 phased accumulators instead of 3 exposes even more ILP. You can also do the usual stuff like unrolling to arbitrarily reduce the administrative overhead from add and cmp/jne; the real work is or reg, [rsi + disp] per 8 bytes.
+    Note that I moved the 0x80 test to the end of the loop. Hopefully it's clear why that's valid: each byte of the final accumulator is the bitwise-or of all byte positions (mod 8) in the buffer. The 8th bit will be set in one of those accumulator bytes iff it was set in one of the bytes of the original buffer.
+    Of course this computational structure works just as well with vectorization but the scalar approach is fast enough for this problem that it's a compelling stopping point.
+  score: 9
+  posted_at: '2026-12-05T05:41:28Z'
+- id: lo-anolp8
+  parent_id: '0'
+  author: modulovalue
+  text: |-
+    Unfortunately I don't have a good answer. Luckily we have a lot of people like Daniel Lemire that have figured many of those things out for us. To me it feels like theorem proving because one needs to figure out how to move from A to B, from one computational model (SISD, single instruction single data) to a new one, SIMD. I think it's mostly pattern recognition. For example it's on my todo list to generalize simdjson so I can apply their techniques to the parser generator I'm working on, but I don't think there's a simple general strategy here.
+
+    how do you know you need this?
+
+    I know for example that ASCII validation can achieve ~160 GB/s when the data fits into L1. I know that it's roughly ~60 GB/s on an M3 when the caches are too small. If I need to process lots of data, and it's taking me a long time, then one can calculate the throughput, model his computation as a flow graph and see where the critical path is. In parsing, for example, it's IO, syscalls, lexing and parsing. If any of those are significantly slower than they should be, then there's an indication that things could be sped up.
+  score: 3
+  posted_at: '2026-12-05T06:16:38Z'
+- id: lo-gwmbi8
+  parent_id: '0'
+  author: modulovalue
+  text: I plan to write more about this in a future post, however, one of the challenges
+    is that it's difficult for an autovectorizer to know how far to unroll if the
+    loop body is complex. A human can use context sensitive information such as that
+    the routine is marked as "never-inline" to simply unroll more. An autovectorizer
+    is a generic tool that needs to perform well (and terminate fast) across many
+    use cases. A human can take more time and optimize longer for a specific use case.
+  score: 2
+  posted_at: '2026-12-05T06:32:18Z'
+- id: lo-g9td0m
+  parent_id: '0'
+  author: hsivonen
+  text: 'Autovectorization continues not to be a programming model: When I rewrote
+    the ASCII acceleration earlier this year, I learned that small snippets autovectorize
+    nicely when godbolting, but the autovectorization falls apart when they are inlined
+    together.'
+  score: 2
+  posted_at: '2026-12-05T07:55:25Z'
+- id: lo-jlfy6h
+  parent_id: '0'
+  author: aengelke
+  text: |-
+    You shouldn't need any vectorization to reach 120+ GB/s on one thread.
+
+    Although this doesn't use the SSE/AVX SIMD registers/operations, this is vectorized data processing using general-purpose registers.
+  score: 1
+  posted_at: '2026-12-05T10:44:14Z'
+- id: lo-kqthqd
+  parent_id: '0'
+  author: pervognsen
+  text: We can agree that every bitwise operation on words is a vertical operation
+    on bit-vectors, and indeed this is how I think about such things. For precision
+    I should have said SIMD.
+  score: 1
+  posted_at: '2026-12-05T11:17:38Z'
+article:
+  url: https://modulovalue.com/blog/vectorizing-ascii-decoding/
+  title: ASCII Validation from 2.5 to 114 GB/s with SIMD | modulovalue
+  fetch_status: success
+  content: |-
+    I wanted to learn more about SIMD. [The best camera programming language is the one that's with you that you know](https://barrypopik.com/blog/the_best_camera_is_the_one_thats_with_you_photography_adage). For me that is Dart, and its SIMD support was [incomplete](https://stackoverflow.com/questions/77201568/dart-simd-extensions-int32x4-float32x4-going-crazy-slow-in-aot-different-re), so I learned by contributing many missing pieces. [~100 PRs](https://github.com/dart-lang/sdk/issues/64170) later, Dart's SIMD story is meaningfully better, and I know enough to write about it. Everything here works on [Dart 3.14](https://dart.dev/blog/announcing-dart-3-14).
+
+    In this post, we take one small problem, ASCII validation, and rewrite it one step at a time, from a scalar loop to a vectorized one, and see how fast it gets. Each section is a single idea you can carry to other languages, and you don't even need real SIMD for those ideas to apply to your language, but more on that later.
+
+    ## Table of Contents
+
+    - [What ASCII is](#what-ascii-is)
+    - [What SIMD is](#what-simd-is)
+    - [The baseline](#the-baseline)
+    - [Step 1: remove the branch](#step-1-remove-the-branch)
+    - [Step 2: widen the load with SWAR](#step-2-widen-the-load-with-swar)
+    - [Step 3: move to SIMD](#step-3-move-to-simd)
+    - [Step 4: the right per-vector test, anyTrue](#step-4-the-right-per-vector-test-anytrue)
+    - [Step 5: hoist the constant](#step-5-hoist-the-constant)
+    - [Step 6: stop testing every vector](#step-6-stop-testing-every-vector)
+    - [Step 7: unroll the loop](#step-7-unroll-the-loop)
+    - [Step 8: remove the bounds checks](#step-8-remove-the-bounds-checks)
+    - [Step 9: remove the interrupt checks](#step-9-remove-the-interrupt-checks)
+    - [Step 10: store the bytes as vectors](#step-10-store-the-bytes-as-vectors)
+    - [The same steps on an older Intel machine](#the-same-steps-on-an-older-intel-machine)
+    - [The same steps in Flutter on an iPhone](#the-same-steps-in-flutter-on-an-iphone)
+    - [What's next](#whats-next)
+    - [Addendum](#addendum)
+
+    ## What ASCII is
+
+    Before you can build something, you need to understand it. Everyone agrees what ASCII is, but not everyone agrees what to do when something isn't ASCII.
+
+    Every ASCII character fits in seven bits, so a valid ASCII byte has its high bit clear. A byte is non-ASCII exactly when `b & 0x80` is non-zero. Validating a buffer is asking that one question over every byte, and the whole post is about asking it faster. ASCII validation is worth optimizing because it is the fast path in UTF-8 decoding. In practice, you should use [simdutf](https://github.com/simdutf/simdutf) for UTF-8, but I'm getting ahead of myself. It's also a good warm-up. Your language might add overhead you don't see, such as bounds checks the compiler fails to eliminate, and starting with a format much simpler than UTF-8 shows you how much you can squeeze out of the language before the format itself gets in the way.
+
+    What happens when something is not ASCII? It's not that simple...
+
+    Everyone agrees on the bytes 0x00 to 0x7F. What a decoder labeled "ASCII" does with the bytes 0x80 to 0xFF is a different story, and it depends on who wrote the decoder:
+
+    - **Strict US-ASCII:** a high byte is an error. This is what [RFC 20](https://www.rfc-editor.org/rfc/rfc20) and the IANA registry describe, and what [Python's `ascii` codec](https://docs.python.org/3/library/codecs.html), [Dart's `ascii.decode`](https://api.dart.dev/dart-convert/AsciiDecoder-class.html) and Swift's `String(data:encoding: .ascii)` do by default.
+    - **The WHATWG reading:** in the [WHATWG Encoding Standard](https://encoding.spec.whatwg.org/#names-and-labels), the label `ascii` is an alias for windows-1252, so every byte decodes. In a browser, `new TextDecoder('ascii').decode(Uint8Array.of(0x80))` gives you `€`, not an error.
+    - **[Microsoft's windows-1252](https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1252.TXT):** almost the same as the WHATWG one, except that the five bytes 0x81, 0x8D, 0x8F, 0x90 and 0x9D are unassigned and fail to decode, where WHATWG maps them to C1 control characters.
+    - **Lossy decoders** accept every byte and differ in what a high byte becomes. It turns into U+FFFD (Dart with `allowInvalid`, Python with `errors="replace"`), a question mark ([.NET's `Encoding.ASCII`](https://learn.microsoft.com/dotnet/api/system.text.asciiencoding)), the byte with its high bit cleared (`Buffer.toString('ascii')` in Node, Bun and Deno turns 0xE9 into `i`), the Latin-1 character with the same number (CFString and NSString), or nothing at all (`iconv -c`).
+
+    For the rest of this post, ASCII means the strict reading, where a byte is ASCII exactly when its high bit is clear.
+
+    ## What SIMD is
+
+    A normal instruction operates on one value. A SIMD instruction operates on a vector (aka list) of them, say four 32-bit integers at once, in a single wide register. This lets us solve some problems much faster. When a loop does the same thing to every byte, one SIMD instruction can do the work of sixteen ordinary ones, so the loop needs a fraction of the iterations and instructions to get through the same data.
+
+    We are going to write our SIMD code in Dart. Dart is a programming language like any other, and it has SIMD support in its standard library, where `dart:typed_data` exposes 128-bit vectors as types with lane-wise arithmetic, bitwise operations and comparisons. Everything here applies to other languages as well.
+
+    The vector types are:
+
+        Int32x4 // four 32-bit integer lanes
+        Float32x4 // four 32-bit float lanes
+        Float64x2 // two 64-bit float lanes
+
+    On the VM an `Int32x4` lives in one 128-bit register, and bitwise operations like `&` and `|` compile to single hardware instructions.
+
+    ## The baseline
+
+    The simplest validator, which we'll call scalar, checks every byte and returns at the first one that isn't ASCII.
+
+        bool scalar(Uint8List b) {
+          for (var i = 0; i < b.length; i++) {
+            if (b[i] >= 0x80) return false;
+          }
+          return true;
+        }
+
+    Every iteration does one load of a single byte and one branch. The rest of the post is about touching more bytes per load and per instruction.
+
+    ![Throughput of the scalar validator across buffer sizes from 16 B to 64 MiB, on an M3 MacBook Air](/assets/posts/vectorizing-ascii-decoding/t0_scalar.png)
+
+    The charts in the steps come from an M3 MacBook Air, with the code compiled ahead of time. Each point is the fastest of five rounds of about 10 ms, after two warm-up rounds, in a fresh process for every buffer size. The charts use a build of Dart's main branch, and Dart 3.14.2 gives the same numbers within a few percent.
+
+    ## Step 1: remove the branch
+
+    Instead of testing every byte, OR every byte into an accumulator and check the high bit once at the end.
+
+        bool branchlessScalar(Uint8List b) {
+          var acc = 0;
+          for (var i = 0; i < b.length; i++) {
+            acc |= b[i];
+          }
+          return (acc & 0x80) == 0;
+        }
+
+    ![Throughput of the scalar and the branchless scalar validator across buffer sizes from 16 B to 64 MiB, on an M3 MacBook Air](/assets/posts/vectorizing-ascii-decoding/t1_branchless.png)
+
+    The branchless scalar version is only about 13 to 15% faster than scalar. With valid input the `if` is never taken. What the branchless form buys is that every byte goes through the same instructions, which the next steps build on.
+
+    ## Step 2: widen the load with SWAR
+
+    Before any vector types, there is a free trick called SWAR, SIMD Within A Register. Treat a plain 64-bit integer as eight byte lanes. Reinterpret the buffer as 64-bit words and OR whole words, so one load brings in eight bytes and one OR folds all eight.
+
+        bool swar(Uint8List b) {
+          var acc = 0;
+          if (b.length < 8) return branchlessScalar(b);
+          // A Uint64List view has to start at a multiple of 8 bytes.
+          final head = (-b.offsetInBytes) & 7;
+          for (var i = 0; i < head; i++) {
+            acc |= b[i];
+          }
+          final w = b.buffer.asUint64List(b.offsetInBytes + head, (b.length - head) >>
+  error:
+  fetched_at: '2026-12-05T11:35:51Z'
+archived_at: '2026-12-05T11:35:52Z'
