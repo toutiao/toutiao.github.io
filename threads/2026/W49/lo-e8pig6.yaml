@@ -1,0 +1,100 @@
+---
+post:
+  id: lo-e8pig6
+  source: lobsters
+  title: How we sped up Forester by 10x
+  url: https://www.forester-notes.org/K9UX/
+  hn_url: https://lobste.rs/s/e8pig6
+  score: 17
+  author: edwintorok
+  posted_at: '2026-12-06T10:25:27Z'
+  fetched_at: '2026-12-06T19:58:47Z'
+  article_url: https://www.forester-notes.org/K9UX/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-06T19:58:50Z'
+  raw_comment_count: 5
+  tags:
+  - ml
+  - performance
+comments:
+- id: lo-78oeth
+  parent_id: '0'
+  author: gnyeki
+  text: Interesting write-up but I couldn’t find a demo or a tutorial that would explain
+    how exactly Forester is used. Based on the slides, it looks like it’s a TeX-like
+    DSL for a math-focused version of Obsidian/org-roam? The website being built with
+    Forester is a nice touch!
+  score: 2
+  posted_at: '2026-12-06T14:47:39Z'
+- id: lo-zabs8o
+  parent_id: '0'
+  author: sigmonsez
+  text: i can't navigate the website to even figure out what this tool is
+  score: 1
+  posted_at: '2026-12-06T15:39:14Z'
+- id: lo-xxfxj5
+  parent_id: '0'
+  author: Kronopath
+  text: Clicking “Jon’s personal forest” leads to an example, it seems.
+  score: 1
+  posted_at: '2026-12-06T15:51:43Z'
+- id: lo-s8t525
+  parent_id: '0'
+  author: edwintorok
+  text: |-
+    There is an example on how to use it here:
+    https://www.forester-notes.org/0052/
+    One novel feature seems to be the transclusions, where you can include the same snippet into multiple documents, and each one gets its own section number based on the position there, but the snippet (or tree) itself has a stable address.
+    The entire document is then called a forest (you assemble it out of trees): https://www.forester-notes.org/007L/
+    Its design originates in "evergreen notes", which I read about many years ago, but haven't seen a good implementation of (until now perhaps): https://www.forester-notes.org/tfmt-000W/
+    There is also a Markdown syntax, but that one only supports Forester 5.0 at the moment: https://graft.sirref.org/index/
+  score: 2
+  posted_at: '2026-12-06T15:52:01Z'
+- id: lo-lmh233
+  parent_id: '0'
+  author: edwintorok
+  text: |-
+    This forum post has some more links that explains that it is a static site generator:
+    https://discuss.ocaml.org/t/ann-speeding-up-forester-by-10x/18979/8
+    They say they're going to update the website to make this easier to find (probably the first "Forester" word should've been a link explaining what it is)
+  score: 3
+  posted_at: '2026-12-06T16:04:15Z'
+article:
+  url: https://www.forester-notes.org/K9UX/
+  title: How we sped up Forester by 10x
+  fetch_status: success
+  content: |-
+    Forester is a tool for authoring, exploring, and sharing scientific and mathematical hypertexts. It is your lab notebook, your journal, your blackboard, and the home of your lecture notes.
+
+    OCaml 5 introduced multicore programming to the OCaml ecosystem. Although Forester has used OCaml 5 from the beginning, we had not leveraged these features until the release of Forester 6. I will showcase some highlights of the performance improvements of this release. Not all of these changes are related to multicore, they also include single-threaded optimizations such as improved caching.
+
+    The data was collected by running Forester on Jon's personal forest. At time of writing, the forest had 2430 trees, writing 1937 output files, two foreign syndications of 25MB and 21MB respectively, and 65 assets worth 108MB. The build was run on a ThinkPad T14s Gen6 SnapDragon X Elite X1E-78-100.
+
+    In total, a full build of this forest went from 15.6 seconds to 1.4 seconds.
+
+    Forester computes attributions by running a datalog query for each tree. For trees with deep transclusion hierarchies, this would run the same query many times over. With this commit, the query is cached, and this step is around 20x faster.
+
+    @@ -24,33 +24,41 @@ let get_sorted_articles ~(forest : State.t) addrs = |> List.of_seq |> List.sort (compare_article ~forest)+let compute_indirect_attributions (forest : State.t) (uri : URI.t) =+ let open Datalog_expr.Notation in+ let articles =+ let x = "X" in+ let positives =+ [+ Builtin_relation.has_indirect_contributor+ @* [const (T.Uri_vertex uri); var x];+ ]+ in+ let negatives = [] in+ Datalog_expr.{var = x; positives; negatives}+ |> Forest.run_datalog_query forest.graphs+ |> get_sorted_articles ~forest+ in+ let@ biotree : _ T.article = List.filter_map @~ articles in+ let@ uri = Option.map @~ biotree.frontmatter.uri in+ T.{vertex = T.Uri_vertex uri; role = Contributor; range = None}++let indirect_attributions (forest : State.t) (uri : URI.t) =+ match URI.Tbl.find_opt forest.indirect_attributions_cache uri with+ | Some cached -> cached+ | None ->+ let computed = compute_indirect_attributions forest uri in+ URI.Tbl.replace forest.indirect_attributions_cache uri computed;+ computed+ let collect_attributions (forest : State.t) (uri_opt : URI.t option) (primary_attributions : _ T.attribution list) = match uri_opt with | None -> primary_attributions | Some uri ->- let indirect_attributions =- let open Datalog_expr.Notation in- let articles =- let x = "X" in- let positives =- [- Builtin_relation.has_indirect_contributor- @* [const (T.Uri_vertex uri); var x];- ]- in- let negatives = [] in- Datalog_expr.{var = x; positives; negatives}- |> Forest.run_datalog_query forest.graphs- |> get_sorted_articles ~forest- in- let@ biotree : _ T.article = List.filter_map @~ articles in- let@ uri = Option.map @~ biotree.frontmatter.uri in- T.{vertex = T.Uri_vertex uri; role = Contributor; range = None}- in primary_attributions @- let@ attribution = List.filter_map @~ indirect_attributions in+ let@ attribution = List.filter_map @~ indirect_attributions forest uri in if List.exists (fun (existing : _ T.attribution) ->
+
+    The time spent in collect_attributions before and after the change, proportionally.
+
+    A more detailed view of the faster version
+
+    This commit parallelised the rendering routine. Rendering was by far the most expensive part of the build. Rendering a forest consists of two main steps. The first is running all the datalog queries to compute the attributions and the backmatter for each tree. Once completed, the tree can be converted to HTML and written to disk. Since the datalog library is not domain-safe, we copy the datalog database for each domain with Datalog_engine.db_copy. This was cheaper than guarding access to the database with a mutex.
+
+    This commit also required some changes to the test suite. Since dune runs the tests in parallel, we had to guard against spinning up too many instances of io_uring by using dune locks.
+
+    @@ -210,17 +211,55 @@ let render_forest ?(progress = Phases.no_progress) ~emit_legacy_xml ~path:(uri_to_local_path ~forest forest.config.home) in write_output ~cwd ~forest (home_route, home_content);- let errors =+ (* Each domain gets its own io_uring. Dune runs its tests in parallel, but+ these tests have very few trees, causing crashes. The logic below guards+ against spawning too many domains when running dune runtest, but is also+ justified in general, since we don't need to spawn domains when there+ are only a few trees*)+ let min_resources_per_domain = 50 in+ let ndomains =+ max 1+ (min+ (Domain.recommended_domain_count ())+ (List.length all_resources / min_resources_per_domain))+ in+ let dm = Eio.Stdenv.domain_mgr forest.env in+ (* Concurrent access to the datalog DB causes crashes. Rendering only+ reads and copying is cheap, so each domain gets its own copy*)+ let shared_db =+ let module G = (val forest.graphs : Forest_graphs.S) in+ G.dl_db+ in+ let tick_mutex = Mutex.create () in+ let render_chunk ~forest tick chunk =+ let@ _, tree = Eio.Fiber.List.filter_map ~max_fibers:40 @~ chunk in+ let result = outputs_for_resource ~forest ~emit_legacy_xml tree in+ tick ();+ match result with+ | Ok (outputs, warnings) ->+ List.iter (write_output ~cwd ~forest) outputs;+ Some (`Warnings warnings)+ | Error e -> Some (`Fatal e)+ in+ let fatal_errors = let total = List.length all_resources in let@ tick = progress.run ~name:"Rendering pages" ~total:(Some total) in- all_resources- |> Eio.Fiber.List.filter_map ~max_fibers:40 (fun (_, tree) ->- let result = outputs_for_resource ~forest ~emit_legacy_xml tree in- tick ();- match result with- | Ok outputs ->- List.iter (write_output ~cwd ~forest) outputs;- None- | Error e -> Some e)+ let chunk_results =+ if ndomains <= 1 then [render_chunk ~forest tick all_resources]+ else+ let tick () = Mutex.protect tick_mutex tick in+ let chunks = List_util.chunk ~into:ndomains all_resources in+ let@ chunk = Eio.Fiber.List.map @~ chunks in+ let@ () = Eio.Domain_manager.run dm in+ let db' = Datalog_engine.db_copy shared_db in+ let forest = {forest with graphs = Forest_graphs.init db'} in+ render_chunk ~forest tick chunk+ in+ chunk_results |> List.concat+ |> List.filter_map (function+ | `Warnings warnings ->+ Html_client.report_errors ~forest warnings;+ None+ | `Fatal e -> Some e) in- List.iter (Error.print ~config:forest.config) errors+ List.iter (Error.print ~config:forest.config) fatal_errors
+
+    This commit sets the size of the minor heap. This is the s parameter of OCAMLRUNPARAM. The value is given in words, so s=2097152 is 16MiB on a 64-bit machine. By experimenting with different sizes, I have found 16MiB to yield the best results. Granted, this was only tested on one machine.
+
+    The reason for using Unix.putenv to configure the heap instead of Gc.set is that Gc.set only affects the domain it is called from. By restarting the program after setting the environment variable, each domain runs with the correct value.
+
+    @@ -442,6 +442,14 @@ let cmd ~env ~sw = ] let () =+ begin match Sys.getenv_opt "OCAMLRUNPARAM" with+ | Some _ -> ()+ | None ->+ Unix.putenv "OCAMLRUNPARAM" "s=2097152";+ Unix.execv Sys.executable_name Sys.argv+ end; Random.self_init (); Printexc.record_backtrace true; Logs.set_reporter (Log.reporter ());
+
+    Forester provides some rudimentary syndication by reading and writing a JSON representation of a forest. This JSON blob could grow to a substantial size. For Jon Sterling's forest, these used to be around 46MB! Instead of parsing the JSON from scratch, it is now parsed once and cached using OCaml's Marshal library. This library essentially allows us to dump the in-memory representation of an OCaml value to disk.
+
+    let read_cache cache_path (stat : Eio.File.Stat.t) : T.content T.forest option = match EP.load cache_path with | exception _ -> None | data -> begin match Marshal.from_string data 0 with | version, mtime, size, (value : T.content T.forest) when version = cache_format_version && mtime = stat.mtime && size = sta
+  error:
+  fetched_at: '2026-12-06T19:58:50Z'
+archived_at: '2026-12-06T19:58:51Z'

@@ -1,0 +1,122 @@
+---
+post:
+  id: lo-17y91s
+  source: lobsters
+  title: 'Trickles: A Stateless Network Stack for Improved Scalability, Resilience,
+    and Flexibility (2005)'
+  url: https://www.usenix.org/legacy/publications/library/proceedings/nsdi05/tech/full_papers/shieh/shieh_html/index.html
+  hn_url: https://lobste.rs/s/17y91s
+  score: 11
+  author: tonyg
+  posted_at: '2026-12-06T08:32:31Z'
+  fetched_at: '2026-12-06T19:58:47Z'
+  article_url: https://www.usenix.org/legacy/publications/library/proceedings/nsdi05/tech/full_papers/shieh/shieh_html/index.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-06T19:58:52Z'
+  raw_comment_count: 0
+  tags:
+  - networking
+comments: []
+article:
+  url: https://www.usenix.org/legacy/publications/library/proceedings/nsdi05/tech/full_papers/shieh/shieh_html/index.html
+  title: "NSDI '05 \x97 Technical Paper"
+  fetch_status: success
+  content: "[![Check out the new USENIX Web site.](/graphics/new_usenix.jpg)](http://www.usenix.org)\n\n|
+    \n\n| \n\n| ![](/legacy/graphics/dot_clear.gif)  \n |\n| ![](/legacy/graphics/smalltop.gif)
+    |\n| ![](/legacy/graphics/smallleft.gif) | [![Home](/legacy/graphics/smallhome.gif)](/legacy/)
+    | ![](/legacy/graphics/divider16.gif) | [![About USENIX](/legacy/graphics/smallabout.gif)](/legacy/about)
+    | ![](/legacy/graphics/divider16.gif) | [![Events](/legacy/graphics/smallevents.gif)](/legacy/events)
+    | ![](/legacy/graphics/divider16.gif) | [![Membership](/legacy/graphics/smallmembership.gif)](/legacy/membership)
+    | ![](/legacy/graphics/divider16.gif) | [![Publications](/legacy/graphics/smallpublications.gif)](/legacy/publications)
+    | ![](/legacy/graphics/divider16.gif) | [![Students](/legacy/graphics/smallstudents.gif)](/legacy/students)
+    | ![](/legacy/graphics/smallright16.gif) |\n| ![](/legacy/graphics/dot_clear.gif)
+    |\n\n |\n\n |\n\n| &nbsp&nbsp&nbsp \n\n# Trickles: A Stateless Network Stack for
+    \ \nImproved Scalability, Resilience, and Flexibility\n\n### Alan Shieh  \n&nbsp;&nbsp;Andrew
+    C. Myers  \n&nbsp;&nbsp;Emin G�n Sirer  \n  \nDept. of Computer Science  \nCornell
+    University  \nIthaca, NY 14853  \n\n> **Abstract:** Traditional operating system
+    interfaces and network protocol implementations force system state to be kept
+    on both sides of a connection. Such state ties the connection to an endpoint,
+    impedes transparent failover, permits denial-of-service attacks, and limits scalability.
+    This paper introduces a novel TCP-like transport protocol and a new interface
+    to replace sockets that together enable all state to be kept on one endpoint,
+    allowing the other endpoint, typically the server, to operate without any per-connection
+    state. Called Trickles, this approach enables servers to scale well with increasing
+    numbers of clients, consume fewer resources, and better resist denial-of-service
+    attacks. Measurements on a full implementation in Linux indicate that Trickles
+    achieves performance comparable to TCP/IP, interacts well with other flows, and
+    scales well. Trickles also enables qualitatively different kinds of networked
+    services. Services can be geographically replicated and contacted through an anycast
+    primitive for improved availability and performance. Widely-deployed practices
+    that currently have client-observable side effects, such as periodic server reboots,
+    connection redirection, and failover, can be made transparent, and perform well,
+    under Trickles. The protocol is secure against tampering and replay attacks, and
+    the client interface is backwards-compatible, requiring no changes to sockets-based
+    client applications.\n\n## 1&nbsp;&nbsp;Introduction\nThe flexibility, performance,
+    and security of networked systems depend in large part on the placement and management
+    of system state, including both the kernel-level and application-level state used
+    to provide a service. A critical issue in the design of networked systems is where
+    to locate, how to encode, and when to update system state. These three aspects
+    of network protocol stack design have far reaching ramifications: they determine
+    protocol functionality, dictate the structure of applications, and may enhance
+    or limit performance.  \n  \nConsider a point-to-point connection between a web
+    client and server. The system state consists of TCP protocol parameters, such
+    as window size, RTT estimate, and slow-start threshold, as well as application-level
+    data, such as user id, session id, and authentication status. There are only three
+    locations where state can be stored, namely, the two endpoints and the network
+    in the middle. While the end-to-end argument provides guidance on where not to
+    place state and implement functionality, it still leaves a considerable amount
+    of design flexibility that has remained largely unexplored.  \n  \nTraditional
+    systems based on sockets and TCP/IP distribute session state across _both_ sides
+    of a point-to-point connection. Distributed state leads to three problems. First,
+    connection failover and recovery is difficult, non-transparent, or both, as reconstructing
+    lost state is often non-trivial. Web server failures, for instance, can lead to
+    user-visible connection resets. Second, dedicating resources to keeping state
+    invites denial of service (DoS) attacks that use up these resources. Defenses
+    against such attacks often disable useful functionality: few stacks accept piggybacked
+    data on SYN packets, increasing overhead for short connections, and Internet servers
+    often do not allow long-running persistent HTTP connections, increasing overhead
+    for bursty accesses&nbsp;[]. Finally, state in protocol stacks limits scalability:
+    servers cannot scale up to large numbers of clients because they need to commit
+    per-client resources, and similarly cannot scale down to tiny embedded devices,
+    as there is a lower bound on the resources needed per connection.  \n  \nIn this
+    paper, we investigate a fundamentally different way to structure a network protocol
+    stack, in which system state can be kept entirely on one side of a network connection.
+    Our Trickles protocol stack enables encapsulated state to be pushed from the server
+    to the client. The client then presents this state to the server when requesting
+    service in subsequent packets to reconstitute the server-side state. The encapsulated
+    state thus acts as a form of_network continuation_ (Figure&nbsp;[1](#fig:trickles-state)).
+    A new server-side interface to the network protocol stack, designed to replace
+    sockets, allows network continuations to carry both kernel and application level
+    state, and thus enables stateless network services. On the client side, a compatibility
+    layer ensures that sockets-based clients can transparently migrate to Trickles.
+    The use of the TCP packet format at the wire level reduces disruption to existing
+    network infrastructure, such as NATs and traffic shapers, and enables incremental
+    deployment.  \n  \nA stateless network protocol interface and implementation have
+    many ramifications for service construction. Self-describing packets carrying
+    encapsulated server state enable services to be replicated and migrated between
+    servers. Failure recovery can be instantaneous and transparent, since redirecting
+    a continuation-carrying Trickles packet to a live server replica will enable that
+    server to respond to the request immediately. In the wide area, Trickles obviates
+    the key concern about the suitability of anycast primitives [] for stateful connection-oriented
+    sessions by eliminating the need for route stability. Server replicas can thus
+    be placed in geographically diverse locations, and satisfy client requests regardless
+    of their past communications history. Eliminating the client-server binding obviates
+    the need for DNS redirection and reduces the potential security vulnerabilities
+    posed by redirectors. In wireless networks, Trickles enables connection suspension
+    and migration to be performed without recourse to intermediate nodes in the network
+    to temporarily hold state.  \n  \nA stateless protocol stack can rule out many
+    types of denial-of-service attacks on memory resources. While previous work has
+    examined how to thwart DoS attacks targeted at specific parts of the transport
+    protocol, such as SYN floods, Trickles provides a general approach applicable
+    for all attacks against kernel and application-level state.  \n  \nOverall, this
+    paper makes three contributions. First, it describes the design and implementation
+    of a network protocol stack that enables all per-connection state to be safely
+    migrated to one end of a network connection. Second, it outlines a new TCP-like
+    transport protocol and a new application interface that facilitates the construction
+    of event-driven, continuation-based applications and fully stateless servers.
+    Finally, it demonstrates through a full implementation that applications based
+    on this infrastructure achieve performance comparable to that of TCP, interact
+    well with other TCP-friendly flows, and scale well.  \n  \nThe rest of the paper"
+  error:
+  fetched_at: '2026-12-06T19:58:52Z'
+archived_at: '2026-12-06T19:58:52Z'
