@@ -1,0 +1,122 @@
+---
+post:
+  id: lo-m5f4ly
+  source: lobsters
+  title: Embedded Rust from Scratch
+  url: https://rodrigodd.github.io/2026/12/05/rust-embedded-from-scratch.html
+  hn_url: https://lobste.rs/s/m5f4ly
+  score: 11
+  author: dimonomid
+  posted_at: '2026-12-06T06:52:30Z'
+  fetched_at: '2026-12-06T11:30:37Z'
+  article_url: https://rodrigodd.github.io/2026/12/05/rust-embedded-from-scratch.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-06T11:30:39Z'
+  raw_comment_count: 0
+  tags:
+  - hardware
+  - rust
+comments: []
+article:
+  url: https://rodrigodd.github.io/2026/12/05/rust-embedded-from-scratch.html
+  title: Embedded Rust from Scratch | Rodrigodd
+  fetch_status: success
+  content: "I recently got a small microcontroller, and I thought it would be a good
+    opportunity to learn the fundamentals of ARM-based microcontrollers at a deeper
+    level, and how to write Rust code for them.\n\nThroughout this post, I will go
+    over how to create a Rust application for a microcontroller without relying on
+    any third-party solutions. I will try not to assume any prior knowledge of microcontrollers
+    or Rust on the reader’s part, so I hope you can follow along even if you are not
+    familiar with them (though the post will not teach you Rust).\n\nAll the code
+    in this post can be found in [this repository](https://github.com/Rodrigodd/embedded-rust-from-scratch),
+    and many code blocks include a direct link to a specific revision of the corresponding
+    file.\n\n## Knowing Your Target\n\nFirst thing, we need to know what kind of hardware
+    we are targeting. In my case, I have a [Microchip PIC32CM PL10 Curiosity Nano
+    Evaluation Kit](https://www.microchip.com/en-us/development-tool/ev10p22a), which
+    includes the [PIC32CM6408PL10048](https://www.microchip.com/en-us/product/pic32cm6408pl10048)
+    microcontroller, a “Nano Debugger” USB interface (for powering and accessing the
+    debug and serial ports of the microcontroller), an LED, a button and a capacitive
+    touch button.\n\n![](/assets/embedded-rust-from-scratch/pic32cm-pl-curiosity-nano.webp)\n\nThe
+    microcontroller is the main point of attention. The first thing we need to know
+    about it is its Instruction Set Architecture (ISA). The ISA defines what instructions
+    the microcontroller CPU is capable of running, and how they are encoded and organized
+    in machine code.\n\nWhen we compile Rust or C code to binary, it compiles down
+    to a particular ISA. Different CPU implementations may use different micro-architectures,
+    and may even include extra instructions and extensions on top of the baseline
+    ISA, but the same binary will work on them regardless.\n\nMost desktop and server
+    computers today use the x86-64 ISA, or, more specifically, some extension of the
+    baseline. Our microcontroller is ARM based: it includes the CPU core implementation
+    _[ARM Cortex-M0+](https://www.arm.com/products/silicon-ip-cpu/cortex-m/cortex-m0-plus)_,
+    which uses the [ARMv6-M](https://support.arm.com/documentation/ddi0419/e) instruction
+    set architecture (which is one of the many ISAs defined by ARM).\n\nBesides the
+    ISA, this core implementation also specifies some memory mapped core peripherals
+    (like an interrupt controller, and a timer), and the microcontroller overall specifies
+    many other peripherals (GPIO controllers, more timers, serial interfaces, etc.).\n\n##
+    Compiling Code to ARMv6-M\n\nBy default, the Rust compiler builds for the same
+    ISA as the platform it is currently running on. To tell the compiler to build
+    for another ISA we need to pass a **target tuple** (historically called _target
+    triples_) to it. The target tuple specifies not only the ISA, but the overall
+    platform (which includes calling conventions, the binary interface, system libraries,
+    etc.). For example, Windows and GNU/\n\nIn the case of ARMv6-M, we will use the
+    target tuple [`thumbv6m-none-eabi`](https://doc.rust-lang.org/rustc/platform-support/thumbv6m-none-eabi.html),
+    which targets the ARMv6-M ISA on bare metal, with no specific platform on top.
+    We can use the `--target` option to tell `rustc` or `cargo` the target tuple we
+    want to compile to.\n\nLet’s start by setting up a minimal cargo project:\n\n
+    \   $ cargo init --bin ./embedded-rust-from-scratch\n\n[src/main.rs](https://github.com/Rodrigodd/embedded-rust-from-scratch/blob/785159d5bcdf8a83e8622f10bd4070cc6688d65b/src/main.rs#L1-L15)\n\n
+    \   #![no_std]\n    #![no_main]\n    \n    use core::panic::PanicInfo;\n    \n
+    \   #[panic_handler]\n    fn panic_handler(_: &PanicInfo) -> ! {\n        loop
+    {}\n    }\n    \n    #[unsafe(no_mangle)]\n    fn _start() {\n        loop {}\n
+    \   }\n\nBy default Rust programs include the Rust standard library (`std`), which
+    includes abstractions for doing file IO, querying time, spawning processes, etc.
+    The target we are using does not support any of that by itself, so the standard
+    library is not available, and we need to explicitly disable it with the `#![no_std]`
+    attribute at the top of `main.rs`. We instead only use the `core` library. The
+    `main` function also depends on the standard library, so we also need to disable
+    it with `#![no_main]`.\n\nInstead of `main`, we declare a function named `_start`
+    with the unsafe attribute `no_mangle`, to make the generated binary have a `_start`
+    symbol which the linker uses as the entry point of the program.\n\nFootnote 1\n\nThe
+    linker entry point is only used if the generated binary would be executed by an
+    OS. It is not really necessary in our case, I just include it to avoid a link
+    warning.\n\nRust also needs a [`panic_handler`](https://doc.rust-lang.org/nomicon/panic-handler.html),
+    which is called when the [`panic!`](https://doc.rust-lang.org/std/macro.panic.html)
+    macro runs (Rust’s equivalent of a runtime exception).\n\nThen we can compile
+    our Rust program to ARMv6-M. We first need to install the target using `rustup`
+    and then pass `--target` to `cargo build`.\n\n    $ rustup target add thumbv6m-none-eabi\n
+    \   $ cargo build --target thumbv6m-none-eabi\n\nWith this we should have an ELF
+    file in `target/thumbv6m-none-eabi/debug/embedded-rust-from-scratch`! We can use
+    `readelf` and `objdump` to check that the file was correctly generated for our
+    target.\n\nFirst with `readelf`, with `h` for the ELF header, and `A` for parsing
+    architecture specific sections:\n\n    $ readelf -hA target/thumbv6m-none-eabi/debug/embedded-rust-from-scratch\n
+    \   ELF Header:\n      Magic: 7f 45 4c 46 01 01 01 00 00 00 00 00 00 00 00 00\n
+    \     Class: ELF32\n      Data: 2's complement, little endian\n      Version:
+    1 (current)\n      OS/ABI: UNIX - System V\n      ABI Version: 0\n      Type:
+    EXEC (Executable file)\n      Machine: ARM\n      Version: 0x1\n      Entry point
+    address: 0x200e5\n      Start of program headers: 52 (bytes into file)\n      Start
+    of section headers: 3512 (bytes into file)\n      Flags: 0x5000200, Version5 EABI,
+    soft-float ABI\n      Size of this header: 52 (bytes)\n      Size of program headers:
+    32 (bytes)\n      Number of program headers: 5\n      Size of section headers:
+    40 (bytes)\n      Number of section headers: 15\n      Section header string table
+    index: 13\n    Attribute Section: aeabi\n    File Attributes\n      Tag_conformance:
+    \"2.09\"\n      Tag_CPU_arch: v6S-M\n      Tag_CPU_arch_profile: Microcontroller\n
+    \     Tag_ARM_ISA_use: No\n      Tag_THUMB_ISA_use: Thumb-1\n      Tag_ABI_PCS_R9_use:
+    V6\n      Tag_ABI_PCS_GOT_use: direct\n      Tag_ABI_PCS_wchar_t: 4\n      Tag_ABI_FP_denormal:
+    Needed\n      Tag_ABI_FP_exceptions: Needed\n      Tag_ABI_FP_number_model: IEEE
+    754\n      Tag_ABI_align_needed: 8-byte\n      Tag_ABI_align_preserved: 8-byte,
+    except leaf SP\n      Tag_ABI_optimization_goals: Prefer Debug\n      Tag_CPU_unaligned_access:
+    None\n      Tag_ABI_FP_16bit_format: IEEE 754\n\nIn the ELF header we see `Machine:
+    ARM` and in the ARM attribute section we see `Tag_CPU_arch: v6S-M`, which refers
+    to the ARMv6-M ISA.\n\nTo use `objdump` we need a version compiled with support
+    for this architecture. The easiest way of acquiring one is by installing the `llvm-tools`
+    rustup component (which includes tools with support for all targets Rust supports),
+    and using them through `cargo-binutils`:\n\n    $ rustup component add llvm-tools\n
+    \   $ cargo install cargo-binutils\n\nThen we can, for example, check the machine
+    code generated for our `_start` function:\n\n    $ cargo objdump --target thumbv6m-none-eabi
+    -- --disassemble=_start\n        Finished `dev` profile [unoptimized + debuginfo]
+    target(s) in 0.01s\n    \n    embedded-rust-from-scratch:\tfile format elf32-littlearm\n
+    \   \n    Disassembly of section .text:\n    \n    000200e4 <_start>:\n       200e4:
+    b580 push\t{r7, lr}\n       200e6: af00 add\tr7, sp, #0x0\n       200e8: e7ff
+    b\t0x200ea <_start+0x6> @ imm = #-0x2\n       200ea: e7fe b\t0x200ea <_start+0x6>
+    @ imm = #-0x4\n\nWe can see our function has four 16-bit ARM Thumb in"
+  error:
+  fetched_at: '2026-12-06T11:30:39Z'
+archived_at: '2026-12-06T11:30:39Z'

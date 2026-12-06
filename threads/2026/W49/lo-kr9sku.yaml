@@ -5,14 +5,14 @@ post:
   title: An OS with no threads - The Actor Model
   url: https://www.timdbg.com/posts/dbgos-actor-model/
   hn_url: https://lobste.rs/s/kr9sku
-  score: 50
+  score: 52
   author: xyproto
   posted_at: '2026-12-04T12:13:36Z'
-  fetched_at: '2026-12-06T02:07:39Z'
+  fetched_at: '2026-12-06T11:30:37Z'
   article_url: https://www.timdbg.com/posts/dbgos-actor-model/
   article_fetch_status: success
-  article_fetched_at: '2026-12-06T02:07:43Z'
-  raw_comment_count: 30
+  article_fetched_at: '2026-12-06T11:30:42Z'
+  raw_comment_count: 31
   tags:
   - compsci
   - osdev
@@ -149,7 +149,7 @@ comments:
     Sasa Juric does a much better job than I ever could explaining why people love Erlang, Elixir, and the BEAM so much: https://www.youtube.com/watch?v=JvBT4XBdoUE
     There are a lot of projects in other ecosystems that use the actor model. Akka for the JVM has existed for years and is directly inspired by Erlang. What makes the BEAM special is it fully commits to the architecture. The entire ecosystem is oriented around this architecture, which makes building complex systems much easier because you have one cohesive mental model of how the runtime operates. In many ways, a lot of what K8s and similar projects accomplished already existed in the Erlang world with far fewer moving parts.
     I've been building with the BEAM for 10 years across a variety of domains. It really is the best ecosystem for building low latency, fault tolerant distributed systems that gracefully degrade under high load.
-  score: 6
+  score: 7
   posted_at: '2026-12-05T00:24:12Z'
 - id: lo-vv3jsi
   parent_id: '0'
@@ -167,7 +167,7 @@ comments:
     On the subject of queuing vs locking. I would look into queueing theory. Any form of locking and coordination is terrible for throughput. The issue is that locks prevent other work from getting done, which globally
     impacts performance. Asynchronous queues (ideally) allow pipelining which reduces the net amount of time needed for individual requests when observed from the outside. Look at io_uring for example and how many high performance systems it’s enabled.
     Long story short, Erlang was designed for a specific type of application, with specific reliability constraints in mind. In that regard, it’s an overwhelmingly successful design. Maybe you work on a different class of problems so that design doesn’t appeal to you. That’s ok.
-  score: 9
+  score: 10
   posted_at: '2026-12-05T01:07:05Z'
 - id: lo-dzyddg
   parent_id: '0'
@@ -175,7 +175,7 @@ comments:
   text: |-
     At risk of overlapping with EntityClay's comment, aside from green-threading what I love about actors is the supervision model. This article is my absolute favorite to reference when talking about operational reliability.
     https://ferd.ca/the-zen-of-erlang.html
-  score: 12
+  score: 13
   posted_at: '2026-12-05T01:08:25Z'
 - id: lo-h3igcm
   parent_id: '0'
@@ -248,7 +248,7 @@ comments:
   text: |-
     Dynamic typing == bad is a very big statement. It has trade offs like everything else.
     A lock helps synchronization on a single process but actors solve problems like the recipient may be on a different machine and it may crash.
-  score: 3
+  score: 4
   posted_at: '2026-12-05T19:23:31Z'
 - id: lo-nqqvyp
   parent_id: '0'
@@ -280,6 +280,17 @@ comments:
     But yeah the BEAM is such a great tool to have in your toolkit in case you need something server-ish which is also very robust. And on top of that when programming you can focus on the fun parts without needing to worry about all the concurrency issues much.
   score: 1
   posted_at: '2026-12-06T00:07:54Z'
+- id: lo-la3fbv
+  parent_id: '0'
+  author: david_chisnall
+  text: |-
+    The big overhead with Mach was the security model. Mach ports were N:1 messaging systems. This is fine for a capability system (holding the capability to write to a port authorises you to do a specific action) but they layered ACL systems on top and that requires the receiver to know who is sending a message. So the kernel added a load of security information at the trailer for the message.
+    The other place where that ended up being a big source of overhead was the interaction with a scheduler. Spring fixed this by making message sends just do a context switch that didn’t update any scheduler metadata. With a tagged TLB, this made them only slightly more expensive than function calls. It also had some nice properties: a receiver of a message runs with the scheduling context of the caller, so priority inheritance is free.
+    The big change since these early designs is that SMP has gone from being a thing in expensive servers to being a thing in cheap phones.
+    Modern hypervisors use asynchronous message passing for data plane things but they typically also have a model that allows batching. Linux copied this model with io_uring. In the core of this, you have a ring buffer and a way of prodding the other side. In the throughput-optimised case, you send a notification to the receiver on empty to non-empty transitions and in the other direction on full to non-full transitions to allow the target thread to wake. In the latency-optimised case you send a notification when you have up a set of messages that need handling (UNIX effectively did a special case of this when read and write were replaced with readv and writev), because batching turns out to be really useful even if you care about latency.
+    The big design choice for a modern system is the degree to which you want messages to be processed on the same core or another core and where you expose that as a policy choice.
+  score: 1
+  posted_at: '2026-12-06T10:26:34Z'
 article:
   url: https://www.timdbg.com/posts/dbgos-actor-model/
   title: An OS with no threads - The Actor Model // TimDbg
@@ -386,4 +397,4 @@ article:
     access t"
   error:
   fetched_at: '2026-12-04T20:27:23Z'
-archived_at: '2026-12-06T02:07:43Z'
+archived_at: '2026-12-06T11:30:42Z'

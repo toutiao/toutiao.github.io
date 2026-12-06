@@ -1,0 +1,158 @@
+---
+post:
+  id: lo-oxoqmc
+  source: lobsters
+  title: addEventListener discards duplicates
+  url: https://devblogs.microsoft.com/oldnewthing/20261204-32/?p=112926/
+  hn_url: https://lobste.rs/s/oxoqmc
+  score: 17
+  author: abareplace
+  posted_at: '2026-12-05T20:14:36Z'
+  fetched_at: '2026-12-06T11:30:37Z'
+  article_url: https://devblogs.microsoft.com/oldnewthing/20261204-32/?p=112926/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-06T11:30:39Z'
+  raw_comment_count: 7
+  tags:
+  - javascript
+  - web
+comments:
+- id: lo-1eyohu
+  parent_id: '0'
+  author: freddyb
+  text: Would be fun to see data about how many people actually use removeEventListener.
+  score: 7
+  posted_at: '2026-12-05T20:47:09Z'
+- id: lo-tyvsjo
+  parent_id: '0'
+  author: masklinn
+  text: I’d assume not many these days, given once and signal cover most of the cases
+    where you’d want to remove a listener.
+  score: 4
+  posted_at: '2026-12-05T21:49:16Z'
+- id: lo-sk6rrh
+  parent_id: '0'
+  author: singpolyma
+  text: I used to use it a lot but also it was always super annoying to use since
+    you can't pass an inline function anymore once you need it. Always made me grumpy
+  score: 1
+  posted_at: '2026-12-05T22:44:37Z'
+- id: lo-frvvrf
+  parent_id: '0'
+  author: landon
+  text: |-
+    Otherwise removeEventListener doesn't make sense because add doesn't return a handle.
+    This is AIUI one of the earliest instances of a standard JS function where identity mattered. Outside event listener removal and before Map and friends (don't get me started on custom elements constructors), Javascript was, aspirationally at least, structurally typed.
+  score: 2
+  posted_at: '2026-12-06T09:03:18Z'
+- id: lo-4ptyv5
+  parent_id: '0'
+  author: landon
+  text: I bet it's in almost zero codebases and almost every dependency tree.
+  score: 3
+  posted_at: '2026-12-06T09:04:30Z'
+- id: lo-o8r3jh
+  parent_id: '0'
+  author: HugoDaniel
+  text: |-
+    I don’t see this as a quirk like the post goes about. And read it like “register this reference for a function in this event”.
+    If two of these are done, I expect one of them to be a nop:
+    “register this ref in this event”
+    “register this ref in this event” (already done, nothing to see here)
+  score: 1
+  posted_at: '2026-12-06T10:06:37Z'
+- id: lo-x8pgdq
+  parent_id: '0'
+  author: pie_flavor
+  text: |-
+    pushStatus();
+    q.addEventListener(..., functionThatWillPopStatusAndRemoveItself);
+
+    Oops, corrupted state.
+    Data doesn't have to be unique in order to need repetition consistency.
+  score: 1
+  posted_at: '2026-12-06T10:48:11Z'
+article:
+  url: https://devblogs.microsoft.com/oldnewthing/20261204-32/?p=112926/
+  title: 'Fun fact: HTML DOM addEventListener discards duplicates - The Old New Thing'
+  fetch_status: success
+  content: "![](https://devblogs.microsoft.com/oldnewthing/wp-content/uploads/sites/38/2019/02/RaymondChen_5in-150x150.jpg)\n\n[Raymond
+    Chen](https://devblogs.microsoft.com/oldnewthing/author/oldnewthing)\n\nA little-known
+    quirk of the `addEventListener` method in the HTML DOM is that it discards duplicates.\n\n
+    \   let counter = 0;\r\n    function logMessage(e) {\r\n        console.log(`${++counter}
+    ${e.detail.text}`);\r\n    }\r\n    \r\n    let sampleEvent = new EventTarget();\r\n
+    \   \r\n    sampleEvent.addEventListener(\"message\", logMessage);\r\n    sampleEvent.addEventListener(\"message\",
+    logMessage);\r\n    \r\n    // This prints only one message!\r\n    sampleEvent.dispatchEvent(new
+    CustomEvent(\"message\",\r\n        { detail: { text: \"hello\" } } ));\r\n    \r\n
+    \   // This removes the (singular) event handler.\r\n    sampleEvent.removeEventListener(\"message\",
+    logMessage);\r\n    \r\n    // No message!\r\n    sampleEvent.dispatchEvent(new
+    CustomEvent(\"message\",\r\n        { detail: { text: \"anybody there?\" } } ));\n\nThis
+    behavior is [part of the specification](https://dom.spec.whatwg.org/#add-an-event-listener):\n\n>
+    1. If eventTarget’s event listener list does not contain an event listener whose
+    type is _listener_‘s type, callback is _listener_‘s callback, and capture is _listener_‘s
+    capture, then append _listener_ to _eventTarget_‘s event listener list.\n\nThe
+    new listener is added only if it doesn’t already exist on the target with the
+    same type (event name), callback, and capture mode.\n\nBut what if you really
+    want to be notified twice?\n\nYou will want to register two different function
+    objects that both lead to the same underlying function. For example, you could
+    wrap them inside separate functions.\n\n    let handler1 = function(e) { logMessage(e);
+    };\r\n    let handler2 = function(e) { logMessage(e); };\r\n    sampleEvent.addEventListener(\"message\",
+    handler1);\r\n    sampleEvent.addEventListener(\"message\", handler2);\r\n    \r\n
+    \   ⟦ ... ⟧\r\n    \r\n    sampleEvent.removeEventListener(\"message\", handler1);\r\n
+    \   sampleEvent.removeEventListener(\"message\", handler2);\n\nOr you could use
+    a lambda.\n\n    let handler1 = e => logMessage(e);\r\n    let handler2 = e =>
+    logMessage(e);\n\nOr you could use `bind()`.\n\n    let handler1 = logMessage.bind();\r\n
+    \   let handler2 = logMessage.bind();\n\nNormally, `bind()` is used to bind to
+    the current `this`. Here, we bind to nothing since `logMessage` doesn’t use `this`
+    anyway. Each bind produces a new function object, so they are considered distinct
+    callbacks for the purpose of `addEventListener` duplicate removal.\n\nNote that
+    in all cases, if you want to remove the handler later, you need to remember it
+    so that you can pass it to `removeEventListener`.\n\n### Category\n\n- [Old New
+    Thing](https://devblogs.microsoft.com/oldnewthing/category/oldnewthing/)\n\n###
+    Topics\n\n- [Code](https://devblogs.microsoft.com/oldnewthing/tag/code/)\n\n###
+    Share\n\n- \n- \n- \n\n## Author\n\n ![Raymond Chen](https://devblogs.microsoft.com/oldnewthing/wp-content/uploads/sites/38/2019/02/RaymondChen_5in-150x150.jpg)\n\n[Raymond
+    Chen](https://devblogs.microsoft.com/oldnewthing/author/oldnewthing)\n\nRaymond
+    has been involved in the evolution of Windows for more than 30 years. In 2003,
+    he began a Web site known as The Old New Thing which has grown in popularity far
+    beyond his wildest imagination, a development which still gives him the heebie-jeebies.
+    The Web site spawned a book, coincidentally also titled The Old New Thing (Addison
+    Wesley 2007). He occasionally appears on the Windows Dev Docs Twitter account
+    to tell stories which convey no useful information.\n\n## 3 comments \n\nJoin
+    the discussion.\n\n### [Leave a comment](javascript:void(0) \"Leave a comment\")[Cancel
+    reply](/oldnewthing/20261204-32/?p=112926%2F#respond)\n\n[Sign in](https://devblogs.microsoft.com/oldnewthing/wp-login.php?redirect_to=https%3A%2F%2Fdevblogs.microsoft.com%2Foldnewthing%2F20261204-32%2F%3Fp%3D112926%2F%23comments)\n\nSort
+    by :\n\nNewest\n\n[Newest](javascript:void(0))[Popular](javascript:void(0))[Oldest](javascript:void(0))\n\n-
+    \n\n ![](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAAAyAQMAAACQ++z9AAAAA1BMVEXW1taWrGEgAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAD0lEQVQokWNgGAWjYGgCAAK8AAGBAoNpAAAAAElFTkSuQmCC)\n\nI
+    don’t know what that\n\n    ⟦ ...\n\nis supposed to be, but it breaks the Atom
+    feed (XML documents are not allowed to contain control characters).\n\n  - \n\n
+    ![](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAAAyAQMAAACQ++z9AAAAA1BMVEXW1taWrGEgAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAD0lEQVQokWNgGAWjYGgCAAK8AAGBAoNpAAAAAElFTkSuQmCC)\n\nIt
+    seems to be an escape (‘\\x1b’), which is often ctrl-], rather than ‘]’.\n\nTypo?\n\nUntil
+    fixed RSS/atom is broken!\n\n- \n\n ![](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwAQMAAABtzGvEAAAAA1BMVEXW1taWrGEgAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAADUlEQVQYlWNgGAXUBAABUAABeLzIBgAAAABJRU5ErkJggg==)\n\n\\>
+    Note that in all cases, if you want to remove the handler later, you need to remember
+    it so that you can pass it to removeEventListener.\n\nOne of the recent[\\*] nice
+    DOM changes is that removeEventListener can take an AbortSignal inside its third
+    parameter now. This doesn't just mean you can forget the handler reference and
+    still be able to remove it later, but you can also add a bunch of event handlers
+    with the same signal and remove them all with a single abort() call. It can simplify
+    cleanup significantly.\n\n[\\*] \"Recent\" as in \"happened in the last five years\"....\n\n[Read
+    more](javascript:void(0))\n\n\\> Note that in all cases, if you want to remove
+    the handler later, you need to remember it so that you can pass it to removeEventListener.\n\nOne
+    of the recent[\\*] nice DOM changes is that removeEventListener can take an AbortSignal
+    inside its third parameter now. This doesn’t just mean you can forget the handler
+    reference and still be able to remove it later, but you can also add a bunch of
+    event handlers with the same signal and remove them all with a single abort()
+    call. It can simplify cleanup significantly.\n\n[\\*] “Recent” as in “happened
+    in the last five years”. Truly recent developments usually aren’t implemented
+    in all popular browsers yet, and if you have to polyfill it for some of your visitors,
+    you may as well avoid the feature and have everyone run the same code path.\n\n[Read
+    less](javascript:void(0))\n\n## Read next\n\nDecember 3, 2026\n\n### [What does
+    Windows “posix-style delete” mean, and how do I get it?](https://devblogs.microsoft.com/oldnewthing/20261203-00/?p=112918/)\n\n
+    ![](https://devblogs.microsoft.com/oldnewthing/wp-content/uploads/sites/38/2019/02/RaymondChen_5in-150x150.jpg)\nRaymond
+    Chen\n\nDecember 2, 2026\n\n### [The dialog manager doesn’t remember the resource
+    ID, but that doesn’t stop you from leaving your own breadcrumbs](https://devblogs.microsoft.com/oldnewthing/20261202-00/?p=112913/)\n\n
+    ![](https://devblogs.microsoft.com/oldnewthing/wp-content/uploads/sites/38/2019/02/RaymondChen_5in-150x150.jpg)\nRaymond
+    Chen\n\n## Stay informed\n\nGet notified when new posts are published.\n\nFollow
+    this blog\n\n- \n- [![youtube](https://devblogs.microsoft.com/oldnewthing/wp-content/themes/devblogs-evo/images/social-icons/youtube.svg)](https://www.youtube.com/playlist?list=PLlrxD0HtieHge3_8Dm48C0Ns61I6bHThc
+    \"youtube\")\n- \n- \n\nAre you sure you wish to delete this comment?"
+  error:
+  fetched_at: '2026-12-06T11:30:39Z'
+archived_at: '2026-12-06T11:30:39Z'

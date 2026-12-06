@@ -1,0 +1,97 @@
+---
+post:
+  id: lo-z7o2fl
+  source: lobsters
+  title: NixOS deployment tool Colmena 0.6.0 released
+  url: https://discourse.nixos.org/t/colmena-0-6-0-released/81681
+  hn_url: https://lobste.rs/s/z7o2fl
+  score: 10
+  author: ysun
+  posted_at: '2026-12-05T21:54:51Z'
+  fetched_at: '2026-12-06T11:30:37Z'
+  article_url: https://discourse.nixos.org/t/colmena-0-6-0-released/81681
+  article_fetch_status: success
+  article_fetched_at: '2026-12-06T11:30:40Z'
+  raw_comment_count: 3
+  tags:
+  - devops
+  - nix
+  - release
+comments:
+- id: lo-xgvspd
+  parent_id: '0'
+  author: altano
+  text: As a (mostly happy) user of deploy-rs I’m wondering if there’s anything that
+    should make me want to jump ship. Anyone make the switch and have thoughts?
+  score: 1
+  posted_at: '2026-12-05T23:52:32Z'
+- id: lo-dckyez
+  parent_id: '0'
+  author: ysun
+  text: |-
+    first it has to be parallelism, you will notice this if you have more than 2 or 3 nodes
+    also, non-flake users will like this, it’s got stable nix support
+    since colmena have a wrapper (makeHive) nodes can directly refer to each other thru the injected special argument https://colmena.cli.rs/unstable/tutorial/index.html?highlight=nodes%2C%20…#basic-configuration
+    and it’s got builtin secret management https://colmena.cli.rs/unstable/features/keys.html
+  score: 5
+  posted_at: '2026-12-06T00:07:35Z'
+- id: lo-2ewpwp
+  parent_id: '0'
+  author: altano
+  text: Thank you, that’s exactly the head start my research needed.
+  score: 1
+  posted_at: '2026-12-06T06:35:05Z'
+article:
+  url: https://discourse.nixos.org/t/colmena-0-6-0-released/81681
+  title: Colmena 0.6.0 released - Announcements - NixOS Discourse
+  fetch_status: success
+  content: "# [Colmena 0.6.0 released](/t/colmena-0-6-0-released/81681)\n\n[Announcements](/c/announcements/8)\n\n[StepBroBD](https://discourse.nixos.org/u/StepBroBD)1\n\nYour
+    best NixOS deployment tool’s got an update!\n\nThis release mainly contains bug
+    fixes and removes legacy code paths.  \nWe plan to stay on 0.6.x for a while,
+    and we expect all upcoming changes to stay fully backward compatible.  \nIn the
+    coming months, we plan to go through all open issues and PRs.  \nIf you have opened
+    an issue or PR, please test the new release and check whether it still applies
+    or needs a rebase.  \nIn the near future, we hope to bring nix-darwin support
+    ([#319](https://github.com/nix-community/colmena/pull/319)), automatic rollback
+    on deployment failure ([#38](https://github.com/nix-community/colmena/issues/38)),
+    detached activation ([#343](https://github.com/nix-community/colmena/issues/343)),
+    better node/tag selectors ([#151](https://github.com/nix-community/colmena/issues/151)),
+    staged deployments ([#254](https://github.com/nix-community/colmena/issues/254),
+    [#374](https://github.com/nix-community/colmena/issues/374)), plain `nixosConfigurations`
+    support ([#60](https://github.com/nix-community/colmena/issues/60)) and more.\n\nWe
+    have dropped support for `x86_64-darwin` in this release (following nixpkgs 26.11).
+    \ \n[Colmena 0.5.0](https://github.com/nix-community/colmena/releases/tag/v0.5.0)
+    is the last release with `x86_64-darwin` support and has been backported to nixpkgs
+    26.05.\n\nIn the nixpkgs packaging of Colmena, we now directly expose `colmena.lib.makeHive`
+    as `pkgs.colmena.makeHive` on master ([NixOS/nixpkgs#597178](https://github.com/NixOS/nixpkgs/pull/597178))
+    and 26.11/26.05 ([NixOS/nixpkgs#597697](https://github.com/NixOS/nixpkgs/pull/597697),
+    [NixOS/nixpkgs#597710](https://github.com/NixOS/nixpkgs/pull/597710)).  \nThis
+    requires [import from derivation](https://nix.dev/manual/nix/latest/language/import-from-derivation).
+    \ \nThe idea came from [#420](https://github.com/nix-community/colmena/issues/420)
+    by [@arunoruto](https://github.com/arunoruto).\n\n    {\n      inputs.nixpkgs.url
+    = \"github:NixOS/nixpkgs/nixos-unstable\";\n      outputs = { nixpkgs, ... }:
+    {\n        colmenaHive = nixpkgs.legacyPackages.x86_64-linux.colmena.makeHive
+    {\n          meta.nixpkgs = import nixpkgs { system = \"x86_64-linux\"; };\n          host-a
+    = {\n            deployment.targetHost = \"host-a.example.com\";\n            boot.isContainer
+    = true;\n          };\n        };\n      };\n    }\n\nThe progress spinner now
+    draws braille patterns by default.  \nThe idea came from [#146](https://github.com/nix-community/colmena/pull/146)
+    by [@AgathaSorceress](https://github.com/AgathaSorceress).  \nTo get the original
+    clock emoji back, pass `--spinner emoji`, or `--spinner ascii` for plain ASCII.\n\n`colmena
+    repl` and `colmena eval --instantiate` now work on flake hives ([#408](https://github.com/nix-community/colmena/pull/408)),
+    and a missing `eval` file or a command run outside a hive reports an error instead
+    of panicking ([#411](https://github.com/nix-community/colmena/pull/411)).  \nWith
+    the example above:\n\n    $ colmena eval -E '{ nodes, ... }: builtins.mapAttrs
+    (_: n: n.config.deployment.targetHost) nodes'\n    {\"host-a\":\"host-a.example.com\"}\n
+    \   $ colmena eval --instantiate -E '{ nodes, ... }: nodes.host-a.config.system.build.toplevel'\n
+    \   /nix/store/5dsccavlaxv0qb4mjl8ipxi4girqlg4w-nixos-system-nixos-27.05pre-git.drv\n
+    \   $ colmena repl\n    ...\n    Added 3 variables.\n    lib, nodes, pkgs\n    nix-repl>
+    nodes.host-a.config.deployment.targetHost\n    \"host-a.example.com\"\n\nLegacy
+    flake evaluation is now removed ([#409](https://github.com/nix-community/colmena/pull/409)),
+    all flake-based configurations must now expose `colmenaHive` in `outputs`.  \nThe
+    old flags `--legacy-flake-eval` and `--experimental-flake-eval` are now rejected
+    as unknown arguments.  \nSame as the old migration guide, old `colmena` output
+    attribute can be wrapped:\n\n    colmenaHive = nixpkgs.legacyPackages.x86_64-linux.colmena.makeHive
+    self.outputs.colmena;\n\n7 Likes"
+  error:
+  fetched_at: '2026-12-06T11:30:40Z'
+archived_at: '2026-12-06T11:30:40Z'
