@@ -1,0 +1,248 @@
+---
+post:
+  id: lo-hsfd0y
+  source: lobsters
+  title: For random numbers on the GPU, encrypt a counter
+  url: https://klauria.tech/for-random-numbers-on-the-gpu-encrypt-a-counter/
+  hn_url: https://lobste.rs/s/hsfd0y
+  score: 11
+  author: fanf
+  posted_at: '2026-12-06T15:03:52Z'
+  fetched_at: '2026-12-07T12:49:44Z'
+  article_url: https://klauria.tech/for-random-numbers-on-the-gpu-encrypt-a-counter/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-07T12:49:47Z'
+  raw_comment_count: 14
+  tags:
+  - programming
+comments:
+- id: lo-3hdy30
+  parent_id: '0'
+  author: viega
+  text: |-
+    Eh, stream ciphers are at their heart cryptographic PRNGs, including all block modes that result in a stream cipher. CTR mode has been in use as a CPRNG probably from before the time I first got into the field in the late 90's.
+    CTR mode is particularly well suited, not just because of the provable security (trivial under the assumption that AES is a PRP / its output for a known input is indistinguishable from random bits with any significant advantage to the attack), but also because it's trivial to parallelize it.
+    All that to say, I think the presentation is really muddy. What's the GPU got to do with it?
+  score: 1
+  posted_at: '2026-12-06T19:03:17Z'
+- id: lo-dizw3v
+  parent_id: '0'
+  author: wrs
+  text: 'You answered your own question: it’s trivial to parallelize it. GPU programs
+    care a lot about parallelizing things. (And also, they care about freeing up memory
+    bandwidth.)'
+  score: 7
+  posted_at: '2026-12-06T19:18:04Z'
+- id: lo-nm3xa8
+  parent_id: '0'
+  author: viega
+  text: |-
+    Ever since AES instructions started being pushed into hardware they've used the vector / FP registers on any major platform, which is nearly 20 years now. People have also been able to both precompute and parallelize.
+    Yet, most discussions on AES instructions and CTR implementations don't (unlike this article) make it seem like if you join the newer SIMD trend you're winning out. There's no other reasonable way to do it other than to use hardware support (due to both efficiency, and side channel risk).
+    I can break out in gory detail, but:
+
+    There are some excellent options so you don’t need to roll your own, called Philox and Threefry.
+
+    Well, most major crypto libraries including the ones shipped with your OS are probably already using NIST SP 800-90A around using AES-CTR (which is more defensive to entropy attacks). That includes OpenSSL, the Windows Crypto API, BoringSSL, MbedTLS, ...
+    It named none of these things, but talked about two things that aren't in anywhere near as common use because they are far less off the shelf than AES. One is a custom block cipher and the other is a reduced round non-AES block cipher; generally such things should not be recommended over what's already available and incredibly well vetted and supported, without good reason.
+  score: 1
+  posted_at: '2026-12-06T19:36:19Z'
+- id: lo-0fykpu
+  parent_id: '0'
+  author: viega
+  text: |-
+    If the point is that modern numerical applications that need repeatable random number streams can be using a block cipher in counter mode, that's much more simply said, but also better to just point people to an off-the-shelf AES-CTR implementation (or something ChaCha based).
+    I've long thought it's silly for pretty much any such application not to be using AES-CTR. The performance impact rarely is relevant to an app. The fact that Rust is still the only major programming language where the default for random numbers is a CPRNG is mind boggling... people can always pull in a library if they need to, so why not make it easier to do better automatically?
+  score: 0
+  posted_at: '2026-12-06T19:43:30Z'
+- id: lo-okd0k1
+  parent_id: '0'
+  author: wrs
+  text: |-
+    You’re saying GPUs have AES instructions? Because to my knowledge they don’t.
+    In case it wasn’t clear, this article is about generating random numbers inside a GPU kernel.
+  score: 5
+  posted_at: '2026-12-06T19:54:41Z'
+- id: lo-lhnuk0
+  parent_id: '0'
+  author: fanf
+  text: |-
+    What's the GPU got to do with it?
+
+    I thought it was worth sharing because it has a nice summary of why GPU code needs random numbers, why serial RNGs are problematic on GPUs, and some good hints and tips on how to make effective use of counter-based RNGs (like how to allocate counter values).
+    I wonder if there are any newer counter-based RNGs; it’s reasonable for this author to promote their ex-colleagues’ work, but hasn’t anyone else worked on this in the last 15 years? It’s striking that there’s been a fair amount of work on fast serial RNGs but not so much on counter-based RNGs. There’s a close relationship between fast hash functions and fast RNGs: fast hashes are often accompanied by an RNG implemented using the hash, but often they have nontrivial update functions.
+    Hmm, I just reminded myself of how wyrand and rapidrand work (they are similar to each other): their state update is basically seed += key[0] which is simpler than I thought, so they can easily be turned into counter-based RNGs by seed = counter * key[0]. But their state is only 64 bits which is small enough that you have to think carefully about how to partition the counter space.
+    (My erroneous thought was that the hash might be used as the update function, not the output function, which would be much less friendly to parallel running.)
+  score: 2
+  posted_at: '2026-12-06T19:57:52Z'
+- id: lo-kzl8qd
+  parent_id: '0'
+  author: viega
+  text: |-
+    Almost every piece of hardware you've bought in the last 15 years (including phones and plenty of IoT devices) have a set of instructions for cryptography, AES being the most basic capability. The push started from hardware companies by about 2002, not just w/ Intel working on it, but hardware manufacturers wanting 10G+ encrypted links (Cisco was deeply involved in 802.1ae/af), which relies heavily on the cryptography stack being in hardware. It was the big early push that got AES-GCM widespread adoption... where full cost effective hardware parallelization was 100% necessary to hit their performance goals. GCM uses AES-CTR as a stream cipher, plus the authentication is a parallelizable universal hash, all so that it was cheap to parallelize and make performant in hardware.
+    On the desktop OSes (where I know things the best), AES instructions use floating point registers. For example, on Intel's x86 platforms, the original AES-NI instructions use the registers XMM0-XXM15, which are the SSE instructions. And more recently, Intel has vectorized AES instructions that handle multiple blocks at once via the YMM or ZMM registers (VAES).
+    These are the "SIMD" registers. The relationship between FPUs and SIMD registers depends on the specific hardware you're using, but even for NVIDIA hardware, GPU encryption still leverages VAES.
+  score: 0
+  posted_at: '2026-12-06T20:25:10Z'
+- id: lo-p4oh8k
+  parent_id: '0'
+  author: fanf
+  text: |-
+    Golang is another:
+
+    we made ChaCha8 the default generator used in global functions, and we also changed the Go runtime to use it (replacing wyrand)
+  score: 1
+  posted_at: '2026-12-06T20:28:34Z'
+- id: lo-kvuief
+  parent_id: '0'
+  author: viega
+  text: |-
+    CTR mode is easy to prove optimally secure under the assumption that the block cipher is a PRP (about the easiest assumption to get confidence in, of all the assumptions in cryptography).  Plus, it's trivially parallelizable, and basically runs at raw AES-speed.
+    The only issues that AES itself doesn't have would be quality of entropy, which is something that is a separate concern, and it'd make analysis harder to intertwine, which is why the NIST standard just uses AES-CTR for the core expansion operation.
+  score: 0
+  posted_at: '2026-12-06T20:34:45Z'
+- id: lo-jsjeba
+  parent_id: '0'
+  author: viega
+  text: It's good to see they eventually came around!
+  score: 1
+  posted_at: '2026-12-06T20:37:29Z'
+- id: lo-stppzc
+  parent_id: '0'
+  author: fanf
+  text: |-
+    optimally secure
+
+    There are things that can be both mutually exclusive and yet simultaneously true in different situations. In the case of RNGs it’s true that the default RNG should be secure so that it’s safe against accidental misuse (which is what you are advocating) but it’s also true that many applications are not vulnerable to the kinds of attacks that safe RNGs defend against. Some of those applications need things like reproducibility (which implies unsafe seeding), and better performance than a cryptographic RNG can provide. (Or maybe different performance, preferring lower small-block latency rather than higher large-block throughput.)
+    The same kind of thing occurs with hash functions: the default should defend against HashDoS attacks (eg Rust std uses SipHash) but in many cases it’s worth using something faster when it isn’t exposed to an adversary (eg rustc uses fxhash). Or for another example, when aesni is used for hashing in ahash, the number of rounds is drastically reduced so that its performance is acceptable.
+  score: 4
+  posted_at: '2026-12-06T22:12:35Z'
+- id: lo-r7221x
+  parent_id: '0'
+  author: doug-moen
+  text: This technique is as old as GPU shader languages, but it was invented by graphics
+    programmers, and this person seems to not be part of that community. He uses GPUs
+    for non-graphical highly parallel compute tasks. If I'm generating smoke in a
+    3d environment, I'll hash the [x,y,z] coordinates the generate a “random” number
+    at that point. If the smoke is animated, I’ll hash the time coordinate as well.
+  score: 8
+  posted_at: '2026-12-07T00:24:28Z'
+- id: lo-dq8xpb
+  parent_id: '0'
+  author: wrs
+  text: You are still talking about CPUs. The article is about GPUs.
+  score: 12
+  posted_at: '2026-12-07T01:34:56Z'
+- id: lo-15162f
+  parent_id: '0'
+  author: pekkavaa
+  text: 'Indeed. Here''s a collection of some GLSL hash functions for those who are
+    interested: https://www.shadertoy.com/view/sdtczr'
+  score: 2
+  posted_at: '2026-12-07T10:12:26Z'
+article:
+  url: https://klauria.tech/for-random-numbers-on-the-gpu-encrypt-a-counter/
+  title: For random numbers on the GPU, encrypt a counter | Kshitij Lauria
+  fetch_status: success
+  content: "# For random numbers on the GPU, encrypt a counter\n[This piece has three
+    interactive demos!](#first-demo)\n\nI’m writing this to tell you about an elegant
+    and simple idea that might make your code go faster. Depending on how you use
+    GPUs, your code might already be using this idea: it has gone mainstream in ML
+    frameworks since I first heard about it and [wrote a library](https://github.com/kshitijl/curand-done-right)
+    ten years ago in 2016. The idea is not mine! I just find it aesthetically pleasing,
+    and so might you.\n\n(Don’t use my old library! It used unsupported internal cuRAND
+    functions. There are better options now, like cuRANDDx.)\n\nHere’s the idea: if
+    you’re generating random numbers on a GPU, by default you should avoid RNGs with
+    internal state that’s updated for every number produced. Instead, prefer a stateless
+    RNG that works by encrypting or hashing a counter. There are some excellent options
+    so you don’t need to roll your own, called Philox and Threefry. PyTorch, JAX and
+    cuRANDDx all use these counter-based RNGs.\n\nYou can tell you’re using a stateful
+    RNG if you have to allocate memory for per-thread RNG state, and then read and
+    write that state.\n\nWhy counters are nice: both VRAM and memory bandwidth are
+    scarce resources on the GPU. It’s likely that your GPU algorithm is memory bandwidth-bound,
+    or perhaps VRAM-bound. By using a counter-based RNG, each GPU thread can generate
+    its own sequence of random numbers using pure computation, without having to read
+    or write VRAM. You also avoid any stalls caused by waiting for those memory operations.
+    The amount of state can be large! Mersenne Twister needs 2.5 kB of state per thread,
+    which is why no-one uses it unmodified on GPUs.\n\nWhen this advice doesn’t apply:
+    counter-based RNGs do more computation, so if your benchmarks reveal that your
+    code is compute-bound, you might want to spend memory to save compute. In WGSL,
+    Philox is particularly slow because it needs 64-bit multiplies that need to be
+    emulated. Or if you initialize an RNG and use it for a single kernel launch and
+    never need random numbers after that, then you don’t need to persist state to
+    memory.\n\nIf you’ve read this far, I think I’ve communicated the main idea. If
+    you like, you can keep reading for more explanation and some tips, or you can
+    just play with these demos!\n\n## Demo time!\n\nAll these demos use WebGPU. They
+    compare three methods: a fast stateful RNG (XORWOW), a counter-based RNG but with
+    counter state stored in VRAM, and a counter-based RNG with no stored state. The
+    latter two give a clean measurement of the cost of reading and writing the state.
+    You’ll see that the stateless RNG doesn’t always win! Philox needs the top 32
+    bits of a 32x32-bit multiply. cuda has an instruction for that (`__umulhi`), but
+    WGSL doesn’t. So these browser demos somewhat exacerbate Philox’s higher compute
+    intensity because one of the key operations needs to be emulated using several
+    16-bit multiplies.\n\nThe first demo is really simple: it estimates pi by throwing
+    lots of random darts in a square and counting the ones that land inside the circle.
+    With Chrome on my 2021 M1 Pro, stateless Philox is about 70% faster than XORWOW:\n\nThis
+    next one shows ink diffusion. That sounds fancy! But this demo is super simple,
+    it has no fluid dynamics or anything like that. It models each particle of ink
+    as a jiggling wiggling random walker, being jostled by tiny molecules. (For fancier
+    and more accurate physics simulations, see some of my other projects). So at each
+    timestep, each ink particle gets a small random gaussian added to its position
+    in each dimension. On my machine, stateless Philox is about 75% faster than XORWOW
+    on this demo:\n\nThe two demos above use a lot of random numbers and do little
+    computation otherwise. Here’s something with more computation per random number
+    sampled. It’s a WebGPU port of a simple path tracer I wrote in cuda. It renders
+    an image by sending multiple rays through each pixel, each one slightly jittered,
+    and letting them bounce around several times. By doing this we get physical effects
+    like soft shadows and bounced colored light. On my laptop, the stateful XORWOW
+    RNG performs the best on this workload:\n\nYour results will be different depending
+    on your hardware and your browser’s WebGPU implementation; Philox performance
+    is worse on Firefox on my laptop. But the stateless version will always use less
+    memory (zero memory for RNG state).\n\n## Why do people need random numbers on
+    the GPU?\n\nThese days, the most common reason is probably machine learning. Most
+    famously, LLM inference uses random numbers to sample from the next-token distribution.
+    LLM training often uses dropout, which needs a lot of random numbers: every forward
+    pass needs a fresh random mask over activations. For image and audio models, the
+    training set is sometimes augmented on-device with random crops, flips and color
+    jitter, so that models learn to be invariant to those transformations. In diffusion
+    models, training adds random noise at a random timestep to each example, and sampling
+    starts from pure Gaussian noise and might inject more during denoising steps.
+    Reinforcement learning strategies often use huge amounts of random numbers. And
+    on and on. Modern ML is all on GPU and uses random numbers everywhere.\n\nThe
+    path tracer demo above is a simple example of physically based rendering, which
+    needs multiple random numbers for every pixel.\n\nGPU random numbers are pervasive
+    in physics simulations. I’ve used them for diffusion monte carlo for high-accuracy
+    quantum chemistry calculations, and also for setting the temperature in molecular
+    dynamics simulations, where you need to sample velocities from the Maxwell-Boltzmann
+    distribution.\n\nAnother place I’ve used random numbers is MCMC sampling of a
+    Bayesian model. For example, I designed this website by pitting pairs of designs
+    against each other and picking the winner, many times over. To pick the right
+    pair to compare I used MCMC to sample from the posterior distribution, after including
+    my votes. I’ll write about this elsewhere but yes, that’s right! Somehow even
+    _frontend design_ can use large amounts of random numbers! (My implementation
+    used numpy on the CPU, so it wasn’t, strictly speaking, GPU random numbers. But
+    Bayesian inference on the GPU is common.)\n\n## What’s wrong with using normal
+    RNGs on GPUs?\n\nMost RNGs have two main parts: state transition and output. There’s
+    some internal state `S`, a state transition function `t(S)`, and an output function
+    `o(S)`. The way you use the RNG is, you call `o(S)` to get the random numbers
+    you actually want, then you call `t(S)` to move the state along:\n\n    S = initialize_rng(seed)\n
+    \     \n      while (...):\n        r = o(S)\n        S = t(S)\n    \n        #
+    Use the random number r for whatever\n\nOn a GPU with many threads, each thread
+    needs its own independent sequence of random numbers. (If each thread generated
+    the _same_ sequence, the whatever you’re doing with the random numbers would break,
+    because they’re totally not random any more.) This looks something like:\n\n    #
+    threadIdx is some integer that identifies this thread.\n    \n      def concat_bits(a,b):\n
+    \       return (a << 32) + b\n      \n      def initialize(S):\n        # Each
+    thread gets initialized with a different value, so it'll\n        # generate a
+    different sequence.\n        S[threadIdx] = initialize_rng(concat_bits(threadIdx,
+    seed))\n      \n      def execute_step(S):\n        S_local = S[threadIdx]\n        r
+    = o(S_local)\n        S[threadIdx] = t(S_local)\n        # Use the random number
+    r for whatever\n    \n      def main():\n        S = allocate_on_gpu(num_threads)\n
+    \       \n        launch_kernel(initialize, S)\n    \n        while (...):\n          launch_kernel(execute_step,
+    S)\n\nThe code looks so innocuous! And for a serial machine like a CPU, it really
+    is. But there’s a big trap if you’re using this kind of RNG on the GPU. Do you
+    see it? Our programming languages hide what’s often the most expensive part of
+    a GPU program, t"
+  error:
+  fetched_at: '2026-12-07T12:49:47Z'
+archived_at: '2026-12-07T12:49:47Z'
