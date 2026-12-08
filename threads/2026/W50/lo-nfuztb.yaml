@@ -1,0 +1,138 @@
+---
+post:
+  id: lo-nfuztb
+  source: lobsters
+  title: How I Found an RCE on www.google.com
+  url: https://simonkoeck.com/writeups/google-formbox-django-template-rce
+  hn_url: https://lobste.rs/s/nfuztb
+  score: 17
+  author: ni5arga
+  posted_at: '2026-12-07T11:58:00Z'
+  fetched_at: '2026-12-08T04:02:19Z'
+  article_url: https://simonkoeck.com/writeups/google-formbox-django-template-rce
+  article_fetch_status: success
+  article_fetched_at: '2026-12-08T04:02:22Z'
+  raw_comment_count: 2
+  tags:
+  - security
+comments:
+- id: lo-mdmhxd
+  parent_id: '0'
+  author: LeahNeukirchen
+  text: One more bug and it would be cheaper for Google to hire him. ;)
+  score: 4
+  posted_at: '2026-12-07T15:59:08Z'
+- id: lo-qq7wl7
+  parent_id: '0'
+  author: simmsb
+  text: This is a good writeup, but I feel the initial premise is a little too short
+    and jumps a little too quickly. Could be that this part is not interesting to
+    the author, maybe already faint in their memory, or could be that the author knows
+    more than they want to tell :)
+  score: 1
+  posted_at: '2026-12-07T20:34:18Z'
+article:
+  url: https://simonkoeck.com/writeups/google-formbox-django-template-rce
+  title: How I Found an RCE on www.google.com | Simon Koeck
+  fetch_status: success
+  content: "## How I found it\n\nIt started with a Content Security Policy. The CSP
+    on `www.blog.youtube` listed a submission URL under `services.google.com/fb/`.
+    The root of `services.google.com` looked like a static site, but `/fb/` answered
+    with headers from a separate App Engine application, so I focused on `/fb/`.\n\nThat
+    application is Formbox, a service Google uses to host simple web forms, such as
+    newsletter sign-ups and contact forms. The YouTube blog’s CSP allowed it because
+    the blog sends a form submission there. Each form is a record in Datastore. Formbox
+    renders the form, validates the answers, and stores the submission, including
+    uploaded files. Some forms also pass submissions on to Marketo or Salesforce.\n\nI
+    requested nonexistent paths, a missing form name, and a live form, and compared
+    the responses. The differences gave me the route:\n\n    GET /fb/forms/<form-name>/\n
+    \   POST /fb/forms/<form-name>/\n\nBoth methods worked without authentication.
+    When the `token` field had the expected _shape_ but an invalid value, validation
+    failed and Formbox showed the form again with my input in it.\n\nThat error page
+    was a good test bench. I could change one field at a time and see what Formbox
+    did with it.\n\n## Testing the error page\n\nA template is a page with placeholders
+    that the server fills in before sending the result. That’s safe as long as user
+    input only goes **into** the placeholders. If user input becomes part of the template
+    itself, the user can write their own placeholders, and the server evaluates them.
+    This is called server-side template injection (SSTI).\n\nI started with plain
+    HTML. `<`, `>`, `&`, and quotes all came back escaped. Django template syntax
+    came back evaluated:\n\n    Submitted: {{ 6|add:7 }}\n    Returned: 13\n    \n
+    \   Submitted: {% if 1 %}YESYES{% endif %}\n    Returned: YESYES\n\nThe `|add:7`
+    filter syntax pointed to Django. Formbox was compiling my answer as a Django template,
+    so escaping the HTML output couldn’t help.\n\n### A second render\n\nThe HTML
+    escaping still got in the way, because it also changed quotes, so I couldn’t write
+    strings like `\"hello\"` inside my template.\n\nFormbox also registered a custom
+    tag library called `csp_render`. Its `render_csp` tag renders a value as a template.
+    I used one field to load the library and point the tag at a **second** POST parameter
+    of the same request, one that wasn’t a form field:\n\n    {% load csp_render %}{%
+    render_csp form.data.payload %}\n\n`form.data` holds the raw submitted values,
+    so the tag compiled `payload` as a fresh template, unescaped and with Formbox’s
+    full context.\n\n## What was in the template context\n\nIn a Django template,
+    `{{ user.name }}` reads `name` from `user`. If `name` is a method that takes no
+    arguments, Django calls the method and uses the result. Lookups chain, so `a.b.c`
+    resolves one step at a time.\n\nDjango’s [protections](https://docs.djangoproject.com/en/5.2/ref/templates/api/#variables-and-lookups)
+    are narrow. Django blocks names that **start** with `_`, and won’t call methods
+    marked with `alters_data`. Everything else on an object is reachable, so what
+    matters is which objects the template can see.\n\n### Reading files\n\nOne of
+    those objects was `form.renderer.engine.engine.dirs.0`, a Python `pathlib.Path`
+    pointing at Formbox’s template folder. Path objects can list folders and read
+    files, and Django called those methods for me:\n\n- `parents` walks up to `/`\n-
+    `iterdir` lists the files in a folder\n- `read_text` returns a file’s contents\n\nI
+    confirmed reads of `/etc/hostname`, `/proc/self/cmdline`, `/proc/version`, and
+    `/proc/self/environ`. These reads used the `Path` object directly, so the path
+    restriction in Django’s `{% include %}` loader never applied. I also read Formbox’s
+    Python source, which contained embedded production credentials.\n\n### Reading
+    other forms\n\nAnother object was `form_meta`, the Datastore record for the form
+    being shown. Its methods worked the same way:\n\n    form_meta.kind -> LiveFormDB\n
+    \   form_meta.properties -> model schema\n    form_meta.all.get.title -> a different
+    form's title\n\n`all()` queries **every** form, so the template reached other
+    forms’ stored settings without going through their access checks. I checked those
+    records for the presence of Marketo client secrets, Salesforce configuration,
+    and password-protected form settings.\n\n## From a Path object to sys.modules\n\nSo
+    far the template could only read. Next I looked for something in reach that could
+    do more.\n\nThat came from `iterdir`. When Django called `iterdir`, Python returned
+    a **generator** , an object that produces values one at a time. A generator keeps
+    a reference to its execution frame, and the frame holds the global variables of
+    `pathlib`, the module where `iterdir` is defined. Those globals include `sys`:\n\n
+    \   form.renderer.engine.engine.dirs.0 -> a Path object\n                             .iterdir
+    -> a generator\n                             .gi_frame -> its execution frame\n
+    \                            .f_globals -> pathlib's global variables\n                             .sys
+    -> the sys module\n                             .modules -> every loaded module\n\nNeither
+    `gi_frame` nor `f_globals` starts with `_`, so Django allowed both. Each step
+    is documented Python behavior ([generators](https://docs.python.org/3/library/inspect.html),
+    [frames](https://docs.python.org/3/reference/datamodel.html#frame-objects), [`sys.modules`](https://docs.python.org/3/library/sys.html#sys.modules)).
+    Through `sys.modules`, the template could now reach any module Formbox had loaded,
+    including its Datastore client and Python’s garbage collector.\n\n## Getting a
+    Datastore token\n\nThe template looped over `sys.modules`, found the Datastore
+    client module by name, and started and rolled back a transaction. A shortened
+    version:\n\n    {% with g=form.renderer.engine.engine.dirs.0.iterdir %}\n      {%
+    for kv in g.gi_frame.f_globals.sys.modules.items %}\n        {% if kv.0 == \"google.cloud.datastore.client\"
+    %}\n          {% with client=kv.1.Client %}\n            {% with transaction=client.transaction
+    %}\n              {% with started=transaction.begin %}{% endwith %}\n              {%
+    with rolled_back=transaction.rollback %}{% endwith %}\n            {% endwith
+    %}\n          {% endwith %}\n        {% endif %}\n      {% endfor %}\n    {% endwith
+    %}\n\nDjango called `Client`, `transaction`, `begin`, and `rollback` as it resolved
+    each name. The rollback meant no data changed, but the transaction made the client
+    refresh its application credential.\n\nTo find that credential, the template used
+    the `gc` module. [`gc.get_objects()`](https://docs.python.org/3/library/gc.html#gc.get_objects)
+    returns the objects tracked by Python’s garbage collector. The template searched
+    a limited slice of that list for a credential with a valid token and printed the
+    candidates into the page between marker strings. My local script checked each
+    candidate’s scopes with Google’s token-info endpoint and kept the Datastore-scoped
+    token in memory.\n\n## From Datastore to code execution\n\nThe Formbox source
+    showed that forms are loaded from Datastore, and when a form’s `form_definition_raw`
+    is empty, its stored `form_definition` is passed to `eval`:\n\n    deserialized
+    = eval(text)\n\n[`eval`](https://docs.python.org/3/library/functions.html#eval)
+    runs a string as Python code, so Datastore write access meant code execution in
+    Formbox. The token worked against the Datastore API from outside Formbox. I generated
+    a random form name, confirmed it didn’t exist, and inserted a form under that
+    name. The new form’s `form_definition_raw` was `[]`, and its `form_definition`
+    held my Python code.\n\n`eval` accepts a single expression, not statements, so
+    the whole payload had to fit in one expression. It used a lambda with ` __import__
+    ()` for the modules it needed, a tuple to run its steps in order, and `[-1]` to
+    return the form fields Formbox expected. `forms` didn’t need an import, because
+    it was already in scope where Formbox called `eval`. The core of the payload,
+    with repeated fields "
+  error:
+  fetched_at: '2026-12-08T04:02:22Z'
+archived_at: '2026-12-08T04:02:22Z'

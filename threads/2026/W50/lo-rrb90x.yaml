@@ -1,0 +1,129 @@
+---
+post:
+  id: lo-rrb90x
+  source: lobsters
+  title: Using 4016017 threads and asynchronous exceptions to solve AoC1.1
+  url: https://alt-romes.github.io/posts/2026-12-03-using-4016017-threads-and-asynchronous-exceptions.html
+  hn_url: https://lobste.rs/s/rrb90x
+  score: 11
+  author: romes
+  posted_at: '2026-12-07T08:50:45Z'
+  fetched_at: '2026-12-08T04:02:19Z'
+  article_url: https://alt-romes.github.io/posts/2026-12-03-using-4016017-threads-and-asynchronous-exceptions.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-08T04:02:22Z'
+  raw_comment_count: 1
+  tags:
+  - haskell
+comments:
+- id: lo-zaexg1
+  parent_id: '0'
+  author: Cajunvoodoo
+  text: I am curious how long it took to complete, even if it is a very contrived
+    solution! I can't imagine it would take more than a few seconds.
+  score: 1
+  posted_at: '2026-12-08T03:22:21Z'
+article:
+  url: https://alt-romes.github.io/posts/2026-12-03-using-4016017-threads-and-asynchronous-exceptions.html
+  title: Using 4016017 threads and asynchronous exceptions to solve AoC1.1
+  fetch_status: success
+  content: "Once in a while I feel like doing something silly.\n\nSo… here’s a solution
+    to the first and easiest Advent of Code challenge using threads and asynchronous
+    exceptions, uninterruptible masking, and even IO-fixpoints.\n\nBeware! The Haskell
+    in this post is not for the faint of heart.\n\n# 1 The obvious solution\n\nTo
+    get the problem statement out of the way, here’s my one-liner solution:\n\n    import
+    Data.List\n    main = print . product . map (read . head) . take 3 . reverse\n
+    \                . sortOn length . group . sort . lines =<< readFile \"i\"\n\nThe
+    input is given in a file called `i`, and it’s just a list of numbers like:\n\n
+    \   100\n    222\n    300\n    222\n    400\n\nIn this list, the number occurring
+    more often is `222`, which occurs twice. The problem is simply to take the three
+    numbers occurring more often and taking their product. The “official” input has
+    2004 lines.\n\nThis solution should be easy to read, even for non-Haskellers.
+    Just read it right to left, starting with `readFile` (because `f . g` stands for
+    function composition, “f after g”).\n\n# 2 Let’s get crazy\n\nNow, let’s try to
+    do the same thing, but as cursed as possible. Can we write this program without
+    `group`-ing and `sort`-ing entirely, nor using maps or other `Ord`-ered data structures
+    at all? And it must be wicked.\n\nI had a few good laughs to finally end up with
+    the following monstrosity. It will work roughly like this:\n\n1. Spawn a thread
+    off of main for every number in the input (for a total of 2004 workers).\n\n![Fig
+    1. Spawn](../images/using-threads-and-asynchronous-exceptions/1-spawn.svg)\n_Fig
+    1. Spawn_\n\n1. Throw an asynchronous exception from each thread to all the others
+    announcing each thread’s thread-id and input number.\n\n![Fig 2. Throw](../images/using-threads-and-asynchronous-exceptions/2-throw.svg)\n_Fig
+    2. Throw_\n\n1. Catch all exceptions thrown to each thread and accumulate a list
+    of the threads which have the same number as you.\n\n![Fig 3. Accumulate](../images/using-threads-and-asynchronous-exceptions/3-accumulate.svg)\n_Fig
+    3. Accumulate_\n\n1. For all threads with the same number, elect a leader, and
+    the leader throws to the main thread its number after sleeping an amount proportional
+    to the occurrences.\n\n![Fig 4. Elect](../images/using-threads-and-asynchronous-exceptions/4-elect.svg)\n_Fig
+    4. Elect_\n\n1. The main thread catches each number thrown to it and prepends
+    to a list. The last three numbers to arrive will be at the head of the list and
+    will be the three with most occurrences (the leader of the number with more occurrences
+    will have slept for more time, and thus sent its number later: the infamous_sleep
+    sort_)\n\n![Fig 5. Collect](../images/using-threads-and-asynchronous-exceptions/5-collect.svg)\n_Fig
+    5. Collect_\n\n# 3 The devil is in the deadlocks\n\nHow do we implement this?
+    It takes just about 30 Haskell lines! (And a lot of care to not deadlock the heck
+    out of them). Let’s start with the exception type we’ll throw to other threads:\n\n
+    \   data N = N ThreadId Int\n      deriving (Show, Exception)\n\nAn `N thread_id
+    333` is an exception capturing the id of the thread throwing that exception and
+    the number assigned to that thread.\n\nThe main thread reads the input as lines
+    and creates an IO reference to accumulate the results as the workers throw them
+    to us. Then, it spawns one thread per input number and sets up one catch frame
+    per worker. At the end, it takes the 3 most-recent (thus most-occurring) numbers
+    and multiplies them (`product`):\n\n    main = do\n      numbers <- lines <$>
+    readFile \"i\"\n      results <- newIORef []\n    \n      mid <- myThreadId\n
+    \   \n      uninterruptibleMask $ \\unmask -> mdo\n        ts <- mapM (\\t ->
+    forkIOWithUnmask (worker mid ts t)) numbers\n        catchN (\\(N _ m) -> modifyIORef
+    results (m:)) unmask ts\n    \n      print . product . take 3 =<< readIORef results\n\nThe
+    lines which are interesting to unpack capture the do-not-use-this-in-production-ever
+    idiom beautifully:\n\n    uninterruptibleMask $ \\unmask -> mdo\n        ts <-
+    mapM (\\t -> forkIOWithUnmask (worker mid ts t)) numbers\n        catchN (\\(N
+    _ m) -> modifyIORef results (m:)) unmask ts\n\n1. The veil of `uninterruptibleMask`
+    means we are unkillable. Anyone trying to throw us an exception will block waiting
+    to throw, and we won’t receive any of them! Even a `^C` won’t interrupt us for
+    now. The `unmask` function brought into scope allows us to go back to full-exception-receiving
+    mode.\n\n2. We `forkIOWithUnmask` one thread per number. This spawns a thread
+    with a worker that receives the number (`t`), the main thread id (`mid`), the
+    worker ids (`ts`) and an `unmask` action.\n\n3. Now, all workers have been spawned,
+    and we will block waiting to catch exceptions, one per worker. Every time we’re
+    ready to receive the next exception, we’ll call `unmask` (inside `catchN`).\n\n4.
+    Did you notice the list of thread-ids constructed from spawning all the workers
+    (`ts`) is fed as an input to each worker itself? Such is the dark magic of [RecursiveDo](https://ghc.gitlab.haskell.org/ghc/doc/users_guide/exts/recursive_do.html).\n\nThe
+    worker will use a pattern similar to main. It receives the main thread id (`sink`),
+    the thread id of all workers (`ws`), the number (`n`), and the action to unmask
+    exceptions (`unmask`). It creates an IO reference to accumulate a list of the
+    thread ids of all other workers that have the same number as itself. It’s split
+    across the next three code blocks:\n\n    worker sink ws (read -> n) (unmask ::
+    forall a. IO a -> IO a) = do\n      me <- myThreadId\n      group <- newIORef
+    []\n      -- ...\n\nThe worker throws to all other workers its number, then catches
+    the numbers all other workers send it. The forked worker inherits the `uninterruptibleMask`state
+    of the parent thread, and `unmask` was received as an argument:\n\n    -- ...\n
+    \     mapM (\\w -> forkIO (throwTo w (N me n))) ws {- forkIO: don't deadlock -}\n
+    \     catchN (\\(N f m) -> when (m == n) (modifyIORef group (f:))) unmask ws\n
+    \     -- ...\n\nTwo noteworthy things:\n\n- We must `forkIO` a thread to `throwTo`,
+    because `throwTo` blocks waiting for the exception to be delivered, but no worker
+    can receive an exception until it unmasks (which only happens after the worker
+    throws its number to all other threads). I expand on this deadlock in the conclusion.
+    That’s 2004 new threads per each of the 2004 workers :).\n\n- For each exception
+    caught, we receive the thread id of the worker who sent it (`f`) and that worker’s
+    number (`m`). If we have the same number, we add `f`to our list of workers with
+    the same numbers. We’ll call them our friends.\n\nEach worker will determine whether
+    they are a leader (the thread responsible for communicating the number shared
+    by a group of threads to main), or not a leader. Each worker determines this independently
+    by comparing its thread id against its friends. The thread with the highest`ThreadId`
+    is the leader of that group:\n\n    -- ...\n      friends <- filter (/= me) <$>
+    readIORef group\n    \n      let leader = all (\\f -> fromThreadId f < fromThreadId
+    me) friends\n      when leader $ do\n        mapM (\\_ -> throwTo sink (N me 0))
+    friends\n        threadDelay ((length friends + 1)*1_000_000)\n        throwTo
+    sink (N me n)\n\nThe leader throws immediately one zero-d exception per friend
+    in the group because main is expecting one exception per worker. Secondly, it
+    sleeps an amount of time proportional to the amount of friends (aka the amount
+    of occurrences of that number). This means a number with more occurrences will
+    be delivered later to main. Only afterwards, it throws its number to main. The
+    last thrown number is the one with most occurrences!\n\nFinally, we have `catchN`,
+    which just waits forever _unmasked_ (`unmask wait`) times, until an exception
+    is thrown times (if we hadn’t _unmasked_ the wait, no exception would ever arrive).
+    Every time the exception arrives, it aborts the wait, and runs the catch handler.
+    On the last `catch`, we stop waiting (this is when `i > 0`).\n\n    catchN handler
+    unmask = foldr c (unmask wait) . zipWith const [0..]"
+  error:
+  fetched_at: '2026-12-08T04:02:22Z'
+archived_at: '2026-12-08T04:02:23Z'

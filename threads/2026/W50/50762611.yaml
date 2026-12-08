@@ -1,0 +1,1035 @@
+---
+post:
+  id: '50762611'
+  title: If you use Tokio, you should override the default allocator
+  url: https://dial9-rs.github.io/blog/allocator-contention-in-a-tokio-service/
+  hn_url: https://news.ycombinator.com/item?id=50762611
+  score: 142
+  author: ''
+  posted_at: '2026-12-04T16:02:11Z'
+  fetched_at: '2026-12-08T04:02:18Z'
+  article_url: https://dial9-rs.github.io/blog/allocator-contention-in-a-tokio-service/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-08T04:02:18Z'
+  raw_comment_count: 95
+comments:
+- id: '50796846'
+  parent_id: '50762611'
+  author: __s
+  text: note you shouldn&#x27;t use mimalloc crate tho, which is stuck on 3.3.2. Microsoft
+    has since added a rust crate to upstream, but don&#x27;t publish it. Ended up
+    having to vendor it <a href="https:&#x2F;&#x2F;github.com&#x2F;ClickHouse&#x2F;walshadow&#x2F;pull&#x2F;339"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;ClickHouse&#x2F;walshadow&#x2F;pull&#x2F;339</a>
+  score: 0
+  posted_at: '2026-12-07T16:05:15Z'
+- id: '50796880'
+  parent_id: '50762611'
+  author: binaryturtle
+  text: Maybe a good idea to write a short introducing sentence (perhaps with an outgoing
+    link) about what this &quot;Tokio&quot; is. It&#x27;s just really confusing as
+    it is. Not everyone is deep into some odd frameworks or toolchains and knows all
+    those references.
+  score: 0
+  posted_at: '2026-12-07T16:08:57Z'
+- id: '50796968'
+  parent_id: '50762611'
+  author: jph
+  text: 'Context for newcomers: Tokio is an asynchronous runtime for the Rust programming
+    language. Tokio provides the building blocks needed for writing network applications.<p>The
+    article recommends changing from the default operating system memory allocator
+    to a custom memory allocator more-suitable for a production networking application.<p><a
+    href="https:&#x2F;&#x2F;crates.io&#x2F;crates&#x2F;tikv_jemallocator" rel="nofollow">https:&#x2F;&#x2F;crates.io&#x2F;crates&#x2F;tikv_jemallocator</a><p>-
+    The prefix &quot;tikv&quot; stands for &quot;Titanium Key Value&quot; which is
+    the database project that needed a better allocator.<p>- The suffix &quot;jemallocator&quot;
+    is because this is the Rust wrapper for the jemalloc memory allocator.<p>- The
+    &quot;je&quot; is because the author is Jason Evans, and the &quot;malloc&quot;
+    is because it&#x27;s a memory allocator.<p>The jemalloc has a 20+ year history
+    in FreeBSD and continues to improve:<p>- It&#x27;s fast be because it minimizes
+    lock contention and reduces memory fragmentation, and aims for high concurrency
+    predictable performance.<p>- It&#x27;s smart because it uses multiple tactics
+    for speed, including thread-local caching, heap partitioning into arenas, size
+    binning which makes reusing a memory block near-instant, slabish packing into
+    memory pages, async purges, transparent huge pages, and more.<p><a href="https:&#x2F;&#x2F;github.com&#x2F;jemalloc&#x2F;jemalloc"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;jemalloc&#x2F;jemalloc</a><p>Edit:
+    some readers are asking about jemalloc versus mimalloc. My experience with both
+    is jemalloc is faster for my needs with large projects, and also has more reliable
+    packaging (because there&#x27;s a crate upstream packaging issue with mimalloc
+    and a missing maintainer team).'
+  score: 0
+  posted_at: '2026-12-07T16:15:59Z'
+- id: '50796994'
+  parent_id: '50796880'
+  author: afdbcreid
+  text: I don&#x27;t think the writer intended this to reach the frontpage of HN.
+    Within Rust circles the terms are well-known.
+  score: 0
+  posted_at: '2026-12-07T16:17:59Z'
+- id: '50797027'
+  parent_id: '50796880'
+  author: thayne
+  text: Tokio isn&#x27;t really an &quot;odd&quot; framework. It is extremely prevalent
+    in the rust ecosystem. If you don&#x27;t know much about rust,  you might not
+    know what it is, but then you aren&#x27;t really the target audience for this
+    article.
+  score: 0
+  posted_at: '2026-12-07T16:20:45Z'
+- id: '50797032'
+  parent_id: '50796880'
+  author: r_lee
+  text: I think everyone who uses Rust knows what Tokio is
+  score: 0
+  posted_at: '2026-12-07T16:20:58Z'
+- id: '50797224'
+  parent_id: '50796880'
+  author: rusbus
+  text: yeah we never expected this post to get a lot of traction. I added a glossary
+    for future readers
+  score: 0
+  posted_at: '2026-12-07T16:36:20Z'
+- id: '50797233'
+  parent_id: '50796880'
+  author: satvikpendem
+  text: I&#x27;d assume if someone clicked on this they&#x27;d know what it was because
+    why would they click otherwise? One might say it&#x27;s because they wanted to
+    know what it was, but then, they can just google the term &quot;Tokio&quot; without
+    needing to write a comment about how &quot;not everyone is deep into some odd
+    frameworks or toolchains and knows all those references&quot; because again, they
+    are the ones who clicked on the link. While helpful if done, it&#x27;s not the
+    responsibility or obligation of other commenters to educate on a specific term.
+  score: 0
+  posted_at: '2026-12-07T16:36:49Z'
+- id: '50797363'
+  parent_id: '50796968'
+  author: VorpalWay
+  text: Sometimes (often for me) you use tokio because you have to use <i>something</i>
+    async, and tokio is the path of least resistance for that. Not everything is a
+    performance critical server. And for those cases, the allocator doesn&#x27;t really
+    matter.<p>Yes there is smol, and some other niche async runtimes. But usually
+    it is more work figuring out what is compatible with what. And your dependency
+    that forces you into async might pull in tokio anyway, making the point moot.
+  score: 0
+  posted_at: '2026-12-07T16:47:53Z'
+- id: '50797473'
+  parent_id: '50762611'
+  author: eptcyka
+  text: This makes me sad about how it is not always feasible to tie an arena to a
+    request for its whole lifetime. Really hate interfaces that return a slab of memory
+    that are allocated internally instead of allowing the caller to provide the memory.
+  score: 0
+  posted_at: '2026-12-07T16:56:37Z'
+- id: '50797504'
+  parent_id: '50796968'
+  author: antihero
+  text: I was under the impression that switching to mimalloc immediately as a default
+    for new projects was the generally done thing.
+  score: 0
+  posted_at: '2026-12-07T17:00:07Z'
+- id: '50797534'
+  parent_id: '50797027'
+  author: irishcoffee
+  text: These kinds of responses are why I dislike the rust culture. I&#x27;ve been
+    on this site a long time, and often my first exposure to a new technology (new
+    to me) came from here. &quot;If you don&#x27;t know you&#x27;re not worth wasting
+    time on writing a blurb about tokio&quot; is a really unfortunate way to operate.
+  score: 0
+  posted_at: '2026-12-07T17:02:25Z'
+- id: '50797574'
+  parent_id: '50762611'
+  author: burchr
+  text: |-
+    Familiar territory, from having hit problems with glibc&#x27;s malloc myself over this year.<p>glibc recently removed fastbins and malloc_consolidate, e.g: <a href="https:&#x2F;&#x2F;github.com&#x2F;bminor&#x2F;glibc&#x2F;commit&#x2F;e3062b06c5767f672baf9574c4d7cbebf7d0ee6e" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;bminor&#x2F;glibc&#x2F;commit&#x2F;e3062b06c5767f672baf9...</a>
+    <a href="https:&#x2F;&#x2F;github.com&#x2F;bminor&#x2F;glibc&#x2F;commit&#x2F;bb5a4f5295ced26532939703867c35f2ce8c149b" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;bminor&#x2F;glibc&#x2F;commit&#x2F;bb5a4f5295ced26532939...</a>
+    So it would be interesting to know what this looks like against a more recent glibc.
+  score: 0
+  posted_at: '2026-12-07T17:05:55Z'
+- id: '50797588'
+  parent_id: '50797534'
+  author: dymk
+  text: I understand the phenomenon you’re describing, but this just ain’t it
+  score: 0
+  posted_at: '2026-12-07T17:07:30Z'
+- id: '50797629'
+  parent_id: '50762611'
+  author: buckle8017
+  text: jemalloc tends to make exploiting use after free bugs easier
+  score: 0
+  posted_at: '2026-12-07T17:09:58Z'
+- id: '50797694'
+  parent_id: '50797534'
+  author: mamcx
+  text: This is not a &quot;rust culture&quot; thing. Is prevalent on any language
+    material everywhere.<p>I agree we should use more this old technology of hyperlink
+    when the concept is declared...
+  score: 0
+  posted_at: '2026-12-07T17:14:25Z'
+- id: '50797721'
+  parent_id: '50797629'
+  author: switchbak
+  text: But this is Rust - so if you&#x27;re not using unsafe isn&#x27;t that a non-issue?
+  score: 0
+  posted_at: '2026-12-07T17:16:23Z'
+- id: '50797745'
+  parent_id: '50797534'
+  author: switchbak
+  text: 'In the first page: &quot;Tokio is an async runtime for the Rust programming
+    language&quot;<p>What more are you asking for? The definition in the title? [edit:
+    this article may have been edited after the fact to address this issue]'
+  score: 0
+  posted_at: '2026-12-07T17:18:03Z'
+- id: '50797764'
+  parent_id: '50796968'
+  author: weinzierl
+  text: Small historical addition:<p>jemalloc used to be the default allocator in
+    Rust. Around 2019 they made the system allocator the default but before that it
+    was jemalloc.
+  score: 0
+  posted_at: '2026-12-07T17:19:51Z'
+- id: '50797814'
+  parent_id: '50762611'
+  author: dathinab
+  text: in general:<p>&quot;if you write web servers, override the default allocator&quot;<p>there
+    was a reason jemalloc was the default allocator in the past<p>&quot;if you write
+    a small coreutiles-esk cli tool, probably keep the default indicator&quot;<p>it&#x27;s
+    starts up faster and has smaller binary sizes
+  score: 0
+  posted_at: '2026-12-07T17:23:34Z'
+- id: '50797829'
+  parent_id: '50762611'
+  author: HackerThemAll
+  text: Requests of several hundred kb, deserialized even if it&#x27;s unknown if
+    the deserialized data is going to be needed is a blatant antipattern. It&#x27;s
+    maybe to ease the work for coders, not to support the app&#x27;s performance.
+  score: 0
+  posted_at: '2026-12-07T17:24:51Z'
+- id: '50797868'
+  parent_id: '50797504'
+  author: ryanatkn
+  text: It&#x27;s common, and what I sometimes do, if substantial for the project
+    and I don&#x27;t mind the C compiler requirement. From the article:<p>&gt; The
+    choice of jemalloc over mimalloc was arbitrary. Both represented a significant
+    improvement over the current state, and at the time we were just looking for improvement
+    rather than perfection.<p>The numbers the article shows are slightly in favor
+    of mimalloc single-threaded, and for jemalloc multi. The article has me curious
+    to do some comparisons for my use cases.<p><a href="https:&#x2F;&#x2F;crates.io&#x2F;crates&#x2F;mimalloc"
+    rel="nofollow">https:&#x2F;&#x2F;crates.io&#x2F;crates&#x2F;mimalloc</a>
+  score: 0
+  posted_at: '2026-12-07T17:28:02Z'
+- id: '50797882'
+  parent_id: '50797032'
+  author: tux1968
+  text: Everyone who uses Rust had to learn what Tokio is at some point. So there
+    are definitely people just starting out in Rust, using Rust, but who do not yet
+    know.  They may be a small contingent, but a valuable one, and worth supporting
+    since it requires such little effort.
+  score: 0
+  posted_at: '2026-12-07T17:29:47Z'
+- id: '50798014'
+  parent_id: '50797745'
+  author: carllerche
+  text: It was probably added after the fact, once the author noticed the article
+    reached HN.
+  score: 0
+  posted_at: '2026-12-07T17:40:13Z'
+- id: '50798084'
+  parent_id: '50797363'
+  author: dnautics
+  text: If performance isnt critical why aren&#x27;t you using some other memory safe
+    platform for your server, like go or erlang?<p>For everything else low level,
+    (like databases, language VMs), you really really should consider using multiple
+    allocators.
+  score: 0
+  posted_at: '2026-12-07T17:46:39Z'
+- id: '50798109'
+  parent_id: '50797534'
+  author: thayne
+  text: I think your complaint is more about hacker news than articles like this.
+    This came from a blog for a project that builds on top of tokio, I think it is
+    pretty reasonable for their target Audience to be people that know what tokio
+    is.<p>The real problem is that articles that were written for a specific audience
+    who are expected to know about certain things are shared on HN where they are
+    exposed to a broader audience that don&#x27;t all know about those things without
+    providing the context needed to understand.  And that isn&#x27;t a problem unique
+    to rust. I&#x27;m sure it had happened for links on HN for things you are very
+    knowledgeable about, but others aren&#x27;t and you didn&#x27;t even notice that
+    they didn&#x27;t bother to define certain terms or link to related projects.
+  score: 0
+  posted_at: '2026-12-07T17:48:39Z'
+- id: '50798119'
+  parent_id: '50797534'
+  author: bryanlarsen
+  text: When something is in the title of an article and you don&#x27;t know what
+    it is, it&#x27;s a strong indication that the article is not targeted at you,
+    that you may need to learn it before the article can be understood.<p>For example,
+    not everybody knows where &quot;Myanmar&quot; is nor anything about it, but an
+    article about Myanmar might not include a map of the area.
+  score: 0
+  posted_at: '2026-12-07T17:49:53Z'
+- id: '50798129'
+  parent_id: '50798084'
+  author: iknowstuff
+  text: Rust is more pleasant to write and more composable than either of those irrespective
+    of memory safety or performance.
+  score: 0
+  posted_at: '2026-12-07T17:50:35Z'
+- id: '50798153'
+  parent_id: '50762611'
+  author: zamalek
+  text: I&#x27;m not sure what the situation is right now, but my benchmarking a few
+    years ago with Tokio showed that mimalloc had better latency than jemalloc.
+  score: 0
+  posted_at: '2026-12-07T17:52:46Z'
+- id: '50798176'
+  parent_id: '50797764'
+  author: JoshTriplett
+  text: Ultimately, we decided that for a systems programming language, predictable
+    expected behavior (using the system allocator unless the user explicitly configures
+    otherwise) was better than trying to second-guess the user for performance.<p>That&#x27;s
+    not a <i>permanent</i> decision, and could change again if the balance changes.
+    But also, it&#x27;d be nice if system allocators were better.
+  score: 0
+  posted_at: '2026-12-07T17:54:47Z'
+- id: '50798201'
+  parent_id: '50762611'
+  author: Sytten
+  text: Am I crazy or jemalloc was abandoned last year? The repo seems active so I
+    guess I missed some news
+  score: 0
+  posted_at: '2026-12-07T17:57:03Z'
+- id: '50798210'
+  parent_id: '50798084'
+  author: nika1975
+  text: 'I know Go and Erlang, and I still reach for Rust for servers even when raw
+    performance isn&#x27;t the bottleneck. The reason is its type system catching
+    bugs at compile time that memory-safe GC languages still leave to runtime:<p>-
+    Data races: Go lets you share mutable state across goroutines and discover races
+    later under load. Rust enforces thread safety at compile time via Send and Sync.<p>-
+    Nil and unhandled states: Go&#x27;s nil pointers, nil interfaces, and default
+    zero-values compile cleanly and panic in production. Rust forces explicit handling
+    with Option and Result.<p>- Invalid state transitions: Sum types, exhaustive pattern
+    matching, and the typestate pattern (like Conn&lt;Unauthenticated&gt; vs Conn&lt;Authenticated&gt;)
+    make illegal states unrepresentable rather than runtime assertions.<p>- Aliasing
+    and iterator invalidation: Mutating a collection while iterating over it, or holding
+    a slice into a buffer that gets reallocated, is rejected before the binary even
+    builds.<p>- Mixed-up primitives: Zero-cost newtypes like UserId(u64) vs OrgId(u64)
+    prevent swapping arguments in large refactors.<p>Erlang&#x27;s supervision trees
+    are great for fault recovery, and Go is fast to write, but having the compiler
+    verify domain invariants across years of maintenance saves far more time than
+    a slightly simpler language buys upfront.<p>Agree on multiple allocators for DBs
+    and VMs. Per-query arenas are standard for a reason, and Rust&#x27;s lifetimes
+    actually make them much safer to use without dangling pointers.'
+  score: 0
+  posted_at: '2026-12-07T17:57:47Z'
+- id: '50798220'
+  parent_id: '50797534'
+  author: danudey
+  text: While I understand your point, the audience for this post is people who know
+    what tokio is and use it in their projects, or are considering using tokio in
+    their projects. It is not reasonable to expect every post about Rust targeted
+    towards Rust developers to get everyone up to speed on the technology. If you
+    don&#x27;t know what these things mean, it&#x27;s reasonable for you to either
+    skip the article or to type &#x27;tokio&#x27; into google and see that the first
+    result&#x27;s title is &#x27;Tokio - An asynchronous Rust runtime&#x27;.<p>Also,
+    for context, this post is from the developers of &#x27;dial9-rs&#x27;, which is
+    an in-flight profiler for tokio-based Rust programs. Expecting dial9 to explain
+    what tokio is in every blog post related to it (which is every single one of them)
+    would be much the same as expecting the OpenSSL team to explain how asymmetric
+    cryptography works every time they post about something.<p>Sometimes you&#x27;re
+    right and blog posts have no context for what they&#x27;re talking about and make
+    too many assumptions about niche context; in this case, you are just not the target
+    audience.<p>&gt; If you don&#x27;t know you&#x27;re not worth wasting time on
+    writing a blurb about tokio<p>For context, the tokio crate has 1.3bn downloads,
+    358m of them in the last 90 days. While I wouldn&#x27;t assume that every single
+    Rust developer knows about it it is also not a niche project by any stretch.
+  score: 0
+  posted_at: '2026-12-07T17:58:24Z'
+- id: '50798250'
+  parent_id: '50797882'
+  author: danudey
+  text: For what it&#x27;s worth, typing &#x27;tokio&#x27; into Google gives you a
+    result page where the very first result&#x27;s page title tells you exactly what
+    it is, and the description below it goes into more detail. In other words, all
+    of the context you need to know you can get from the first result of a google
+    search without even having to click through to the page itself. The second result
+    provides the same as well.
+  score: 0
+  posted_at: '2026-12-07T18:01:10Z'
+- id: '50798282'
+  parent_id: '50798201'
+  author: rwaksmunski
+  text: Jason archived it for a while, but others stepped up to maintain it.
+  score: 0
+  posted_at: '2026-12-07T18:03:39Z'
+- id: '50798299'
+  parent_id: '50798201'
+  author: ameliaquining
+  text: It was un-abandoned earlier this year. <a href="https:&#x2F;&#x2F;engineering.fb.com&#x2F;2026&#x2F;03&#x2F;02&#x2F;data-infrastructure&#x2F;investing-in-infrastructure-metas-renewed-commitment-to-jemalloc&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;engineering.fb.com&#x2F;2026&#x2F;03&#x2F;02&#x2F;data-infrastructure&#x2F;in...</a>
+  score: 0
+  posted_at: '2026-12-07T18:05:21Z'
+- id: '50798395'
+  parent_id: '50797721'
+  author: jodaco
+  text: Not if there are other libraries built in unsafe languages that your safe
+    Rust is depending on.
+  score: 0
+  posted_at: '2026-12-07T18:12:57Z'
+- id: '50798474'
+  parent_id: '50797882'
+  author: iaaan
+  text: I think my least favorite thing about learning any programming language is
+    figuring out what the hell all the &quot;tokios&quot; and &quot;serdes&quot; do
+    and which one is the canonical thing to use for a given task. Every language has
+    this problem. I wish there was at least a nice listing of adjacent or competing
+    solutions for a given problem.<p>When I search Kagi (or Google) for &quot;rust
+    json parser&quot;, the first non-AI-summary result is <a href="https:&#x2F;&#x2F;docs.rs&#x2F;json&#x2F;latest&#x2F;json&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;docs.rs&#x2F;json&#x2F;latest&#x2F;json&#x2F;</a>
+    which is unmaintained, so that&#x27;s also unfortunate.
+  score: 0
+  posted_at: '2026-12-07T18:18:42Z'
+- id: '50798500'
+  parent_id: '50762611'
+  author: maxjustus
+  text: A while back, I compared glibc malloc, jemalloc, mimalloc, and snmalloc on
+    a project involving concurrent streaming ZIP construction and uploads to S3, and
+    found that snmalloc nearly doubled upload throughput while using significantly
+    less CPU. Of course, every use case is different, and it’s possible that certain
+    aspects of my implementation gave rise to the performance gap, but snmalloc’s
+    design strikes me as particularly well suited to certain types of workloads you
+    end up running with Tokio.<p><a href="https:&#x2F;&#x2F;github.com&#x2F;microsoft&#x2F;snmalloc"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;microsoft&#x2F;snmalloc</a>
+  score: 0
+  posted_at: '2026-12-07T18:20:21Z'
+- id: '50798520'
+  parent_id: '50797534'
+  author: satvikpendem
+  text: Why would you click a link that has a term you&#x27;re not familiar with before
+    googling the term (as clearly you&#x27;re not the target audience)? Sounds like
+    a you problem, not an article problem.
+  score: 0
+  posted_at: '2026-12-07T18:21:49Z'
+- id: '50798528'
+  parent_id: '50796968'
+  author: iaaan
+  text: As someone coming from Go with little Rust experience, this explanation from
+    TFA confuses me:<p>&gt; In Rust, to use async fn you must use a runtime of some
+    kind. Although not the only async runtime, Tokio is one of the most popular options.<p>You
+    mean async isn&#x27;t usable out of the box in the stdlib? You have to install
+    a crate to use the syntax? Is this to grant the developer deeper control over
+    the scheduling (and allocator as the article mentions)?
+  score: 0
+  posted_at: '2026-12-07T18:22:15Z'
+- id: '50798541'
+  parent_id: '50798474'
+  author: satvikpendem
+  text: 'There are, if you searched for them: <a href="https:&#x2F;&#x2F;blessed.rs&#x2F;crates"
+    rel="nofollow">https:&#x2F;&#x2F;blessed.rs&#x2F;crates</a>. For specific domains,
+    <a href="https:&#x2F;&#x2F;wiki.mozilla.org&#x2F;Areweyet" rel="nofollow">https:&#x2F;&#x2F;wiki.mozilla.org&#x2F;Areweyet</a>.'
+  score: 0
+  posted_at: '2026-12-07T18:23:49Z'
+- id: '50798555'
+  parent_id: '50798528'
+  author: yababa_y
+  text: The syntax works just fine and you can drive the state machines by hand, but
+    it doesn&#x27;t come with an eventloop&#x2F;reactor.
+  score: 0
+  posted_at: '2026-12-07T18:24:59Z'
+- id: '50798599'
+  parent_id: '50797363'
+  author: PaoloBarbolini
+  text: 'It&#x27;s also hard to be on the other side of that: having to maintain a
+    library that works with multiple runtimes. I wish I could go back and not have
+    to deal with all of the complications that that creates.'
+  score: 0
+  posted_at: '2026-12-07T18:28:27Z'
+- id: '50798622'
+  parent_id: '50798528'
+  author: aseipp
+  text: You don&#x27;t &quot;need&quot; a crate, but more or less you are correct
+    yes. An `async` function in Rust compiles down to a state machine; mechanically
+    you can think of this as a compiler algorithm that turns every `async fn` into
+    a struct with some methods on it. One of those methods, `poll()`, will execute
+    the state machine and make progress until it either A) yields back to you, and
+    must be resumed later to finish, or B) finishes and gives you a result.<p>You
+    can implement the most basic blocking single-threaded version of this in like
+    50 lines of (reusable) code. You just write a loop that calls `poll()` over and
+    over again until it returns `Finished` and gives you a value. You could also just
+    write this manually every time you use an `async fn`, but code reuse is a nice
+    thing.
+  score: 0
+  posted_at: '2026-12-07T18:29:48Z'
+- id: '50798627'
+  parent_id: '50798541'
+  author: iaaan
+  text: Wow! Genuinely, thanks for linking those. I&#x27;m learning Rust and this
+    will be very helpful.
+  score: 0
+  posted_at: '2026-12-07T18:30:11Z'
+- id: '50798707'
+  parent_id: '50798528'
+  author: unsloppable
+  text: Yes, they never standardized on anything because they couldn&#x27;t agree
+    at the time and now it&#x27;s status quo.<p>No it&#x27;s nothing about developer
+    control.
+  score: 0
+  posted_at: '2026-12-07T18:36:46Z'
+- id: '50798735'
+  parent_id: '50762611'
+  author: hobofan
+  text: For server applications everyone should at least try jemalloc instead of glibc
+    once.<p>Not exactly the pattern outlined in the blog post, but there have been
+    almost a dozen projects I&#x27;ve joined over the years that for no obvious reasons
+    in the code appeared to have some kind of memory leak (memory profiling didn&#x27;t
+    yield any insights), and those memory leaks just disappeared when switching to
+    jemalloc.
+  score: 0
+  posted_at: '2026-12-07T18:39:06Z'
+- id: '50798763'
+  parent_id: '50798707'
+  author: iknowstuff
+  text: This hot take is wrong.<p><a href="https:&#x2F;&#x2F;embassy.dev" rel="nofollow">https:&#x2F;&#x2F;embassy.dev</a>
+    is popular in embedded contexts where there are no allocators.<p>Monoio &#x2F;
+    Glommio trade work stealing for thread-per-core with no Send bounds (tasks dont
+    move cores) and focus on io_uring
+  score: 0
+  posted_at: '2026-12-07T18:41:26Z'
+- id: '50798895'
+  parent_id: '50762611'
+  author: malkia
+  text: Mandatory on Windows. The default heap can&#x27;t scale well.
+  score: 0
+  posted_at: '2026-12-07T18:50:34Z'
+- id: '50798908'
+  parent_id: '50796880'
+  author: jjuel
+  text: Not sure if it was added after your comment, but there is a glossary that
+    has an information and link to what Tokio is.
+  score: 0
+  posted_at: '2026-12-07T18:51:40Z'
+- id: '50799153'
+  parent_id: '50798395'
+  author: switchbak
+  text: Sure - which is why I said &quot;so if you&#x27;re not using unsafe&quot;.
+    These days I think it&#x27;s actually quite achievable to be pure Rust (well,
+    depending on your app of course).<p>That makes sense otherwise though.
+  score: 0
+  posted_at: '2026-12-07T19:10:48Z'
+- id: '50799209'
+  parent_id: '50796880'
+  author: '0x457'
+  text: If you don&#x27;t know what Tokio is, this post does not affect you. If you&#x27;re
+    still curious then you can look it up quickly. Not everything needs to be targeting
+    wide audience.
+  score: 0
+  posted_at: '2026-12-07T19:15:40Z'
+- id: '50799221'
+  parent_id: '50798520'
+  author: irishcoffee
+  text: Oh, no I know exactly what rust and toiko are. I have many problems, the one
+    you described is not one of them.
+  score: 0
+  posted_at: '2026-12-07T19:16:32Z'
+- id: '50799289'
+  parent_id: '50762611'
+  author: jeffbee
+  text: If you use computers at all you should override the default allocator and
+    this is true across major language platforms.
+  score: 0
+  posted_at: '2026-12-07T19:22:38Z'
+- id: '50799404'
+  parent_id: '50798250'
+  author: binaryturtle
+  text: When I type &quot;Tokio&quot; into DuckDuckGo I get a lot of results about
+    the Japanese capital (yes, &quot;Tokio&quot; is the correct German spelling of
+    東京).<p>In general search results are localised and even personalised (in the case
+    of Google). What it serves on user at spot one the other user may never see. You
+    simply can&#x27;t go by that.
+  score: 0
+  posted_at: '2026-12-07T19:31:23Z'
+- id: '50799485'
+  parent_id: '50798622'
+  author: iaaan
+  text: |-
+    Is that to say that Javascript&#x27;s `.then()` and `.catch()` are not built in to Rust and it&#x27;d be up to you to define a runtime that provides equivalent methods (if you want to)?<p>In Javascript:<p><pre><code>    const x = myAsyncFunc()
+            .then((result) =&gt; result.text)
+            .catch(() =&gt; console.log(&quot;there was an error&quot;)
+    </code></pre>
+    I see in the Rust docs that `await` is built in, but otherwise the only other built-in thing is the `poll` function defined by the `Future` trait?<p>Docs I&#x27;m reading: <a href="https:&#x2F;&#x2F;rust-lang.github.io&#x2F;async-book&#x2F;01_getting_started&#x2F;04_async_await_primer.html" rel="nofollow">https:&#x2F;&#x2F;rust-lang.github.io&#x2F;async-book&#x2F;01_getting_started&#x2F;04...</a>
+  score: 0
+  posted_at: '2026-12-07T19:36:31Z'
+- id: '50799681'
+  parent_id: '50799485'
+  author: aseipp
+  text: 'Yeah, pretty much. You can build `then()` and other combinators for values
+    of type `Future` on top of these primitives, though, of course most people would
+    just use `let result = await myAsyncFunc()` or whatnot and be done with it.<p>Part
+    of the reason some of these aren&#x27;t included by default or are more complex
+    than they appear is simply because in Rust there are like, 20 major design decisions
+    regarding `async` that force particular requirements. You don&#x27;t have a GC,
+    but you also don&#x27;t want to require an allocator because maybe none exists
+    (bare metal microcontroller), but it needs to be memory safe with the borrow checker
+    and move-by-default semantics, and also maybe you want all async code on one thread,
+    but you could also use multiple threads so it needs to support things that are
+    Send+Sync as well as neither, and also it needs to handle x, and y, and z etc
+    etc.<p>If you relieve any of these constraints, the problem can be much simpler
+    in design and implementation. But these constraints are there in Rust on purpose,
+    obviously: were it the case, you could probably include a runtime that handled
+    many obvious use cases. But those requirements are there on purpose to handle
+    &quot;non-obvious&quot; use cases! So in that regard it kind of makes &quot;sense&quot;
+    that there isn&#x27;t an included asynchronous runtime, because the exact mechanics
+    and design requirements of any runtime are only informed by how people need it.
+    You aren&#x27;t going to use Tokio on a microcontroller, after all!'
+  score: 0
+  posted_at: '2026-12-07T19:51:21Z'
+- id: '50799768'
+  parent_id: '50799485'
+  author: dwattttt
+  text: The equivalent of &#x27;then&#x27; is defined by the language, but the things
+    you &#x27;then&#x27; are brought in by the runtime or other crates.<p>It&#x27;s
+    a little closer to using node vs a browser runtime, and you&#x27;re the one including
+    them in your app; Async is in JS, but the engine that runs the async functions
+    can be swapped, and you can get different things from the engine (E.g. node&#x27;s
+    fs functions).
+  score: 0
+  posted_at: '2026-12-07T19:58:10Z'
+- id: '50799914'
+  parent_id: '50798129'
+  author: dnautics
+  text: maybe it&#x27;s just me but I really <i>don&#x27;t</i> like how rust writes.  and
+    the composability is very suspect.  The trait system encodes such huge footguns
+    in the stdlib (copy&#x2F;iter, drop problems) that make me suspect that composing
+    userland traits may cause me (or an LLM) to write unsound code that is hidden
+    because the spooky action interaction lives outside the context window (impl code
+    isn&#x27;t necessarily  side by side).
+  score: 0
+  posted_at: '2026-12-07T20:08:47Z'
+- id: '50800151'
+  parent_id: '50798735'
+  author: favorited
+  text: jemalloc&#x27;s strategy for releasing free&#x27;d pages back to the kernel
+    is more granular than glibc&#x27;s allocator, so it&#x27;s possible that the &quot;leak&quot;
+    you were seeing was heap fragmentation preventing glibc&#x27;s allocator from
+    releasing freed chunks.<p>If that was the case, those chunks can be reused for
+    subsequent allocations that fit, which is why they don&#x27;t get reported as
+    leaks by instrumentation (it&#x27;s in a free list, so something knows about it).
+  score: 0
+  posted_at: '2026-12-07T20:25:55Z'
+- id: '50800260'
+  parent_id: '50762611'
+  author: epochbtc
+  text: Happened to me several times:<p>1. Write a new network service in Rust<p>2.
+    Put it into production<p>3. Hmmm. Memory usage seems to be climbing linearly over
+    time. Must be a memory leak.<p>4. Spend hours&#x2F;days tracing through the code,
+    trying to find the leak.<p>6. Out of frustration, finally just switch the allocator<p>7.
+    Magically solved! Memory gets periodically returned to the OS instead of climbing
+    forever.<p>I&#x27;m not entirely sure why the default allocator is like this but
+    I&#x27;m at the point of using jemalloc for every new project right at the start.
+  score: 0
+  posted_at: '2026-12-07T20:33:21Z'
+- id: '50800327'
+  parent_id: '50798084'
+  author: usefulcat
+  text: Performance and memory safety are only two of many aspects that could be relevant
+    to language choice.
+  score: 0
+  posted_at: '2026-12-07T20:38:40Z'
+- id: '50800372'
+  parent_id: '50797473'
+  author: laurencerowe
+  text: Rust 1.100 just stabilised the allocator_api so it should now be possible
+    to use this approach, although support will need to be added to libraries.
+  score: 0
+  posted_at: '2026-12-07T20:41:48Z'
+- id: '50800428'
+  parent_id: '50798763'
+  author: wasmperson
+  text: I once tried to implement a minimal zero-allocation async rust runtime as
+    a way of better understanding the APIs.  After several hours of struggling I started
+    to think it wasn&#x27;t possible without relying on hacks&#x2F;UB.  I was so sure
+    I was wrong, though, because of Embassy.  They somehow figured it out, right?  When
+    I go to look at the Embassy source code however, what do I find?  The exact same
+    hack I had to resort to to get my own code to work:<p><a href="https:&#x2F;&#x2F;github.com&#x2F;embassy-rs&#x2F;embassy&#x2F;blob&#x2F;be55d2a39eb399d693d11f37dfa4b87cd2bd3c7a&#x2F;embassy-executor&#x2F;src&#x2F;raw&#x2F;waker.rs#L41"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;embassy-rs&#x2F;embassy&#x2F;blob&#x2F;be55d2a39eb399d69...</a><p>`waker_getters`
+    was stabilized a couple years ago and fixes this particular issue, but that was
+    <i>years</i> after async&#x2F;await was stabilized, all the while people were
+    repeatedly citing Embassy as &quot;proof&quot; that rust&#x27;s async&#x2F;await
+    was well-suited to the zero-allocation use case.<p>In reality I think projects
+    like Embassy exist <i>in spite</i> of the design of rust&#x27;s async.  Had there
+    actually been much thought put into Embassy&#x27;s use case, really obvious issues
+    like &quot;it&#x27;s not possible to implement a zero-allocation runtime without
+    UB&quot; wouldn&#x27;t have been overlooked.
+  score: 0
+  posted_at: '2026-12-07T20:46:01Z'
+- id: '50800467'
+  parent_id: '50800327'
+  author: dnautics
+  text: 'exactly, and rust&#x27;s inexplictness is probably bad, and the language
+    keeps going through weird evolutions to cope with the inexplicitness.<p>For example:
+    keyword generics (which moved into an effects system proposal, also a cope)<p>I
+    guess i should put it this way.  Inexplicitness is a way to &quot;make life easier
+    for the programmer&quot; by not having to write XYZ code.  As LLMs are doing more
+    writing, and painlessly, too, maybe it would be better to force the LLM to <i>write
+    the thing</i> and instead have something check that it&#x27;s correct.  For example,
+    if you want memory safety, if <i>you had a drop-checker</i>, one could check that
+    the LLM&#x27;s explicit drops are all in the right place.  Then you don&#x27;t
+    have to worry about weird problems where language constructs don&#x27;t compose
+    cleanly.'
+  score: 0
+  posted_at: '2026-12-07T20:49:08Z'
+- id: '50800599'
+  parent_id: '50762611'
+  author: outpost_mystic2
+  text: Might be a naive question but what about tcmalloc?
+  score: 0
+  posted_at: '2026-12-07T21:00:03Z'
+- id: '50800780'
+  parent_id: '50800467'
+  author: lmm
+  text: "&gt; As LLMs are doing more writing, and painlessly, too, maybe it would
+    be better to force the LLM to write the thing and instead have something check
+    that it&#x27;s correct. For example, if you want memory safety, if you had a drop-checker,
+    one could check that the LLM&#x27;s explicit drops are all in the right place.
+    Then you don&#x27;t have to worry about weird problems where language constructs
+    don&#x27;t compose cleanly.<p>LLMs don&#x27;t make it any easier for the programmer
+    to read and understand the code - if anything they make that more of a bottleneck
+    - so adding more ceremony&#x2F;noise&#x2F;guff that the reader has to skip over
+    to understand the actual business logic is not a good strategy for the LLM age.
+    Probably you want <i>a</i> way to see where all the drops are - e.g. some kind
+    of IDE highlight where they show up on mouseover (easy to do in a language where
+    they&#x27;re managed by a type&#x2F;effect system) - but you don&#x27;t want them
+    taking up screen space by default."
+  score: 0
+  posted_at: '2026-12-07T21:16:23Z'
+- id: '50800815'
+  parent_id: '50798599'
+  author: derriz
+  text: Indeed - the idea that you can write non-trivial async Rust code that will
+    behave consistently with different runtimes is completely implausible when you
+    think about it.  Different runtimes have different behaviors (otherwise there
+    would be only one) and these differences affect how async Rust code behaves.  It
+    was always obvious to me that a single runtime would dominate and become de-facto
+    part of the language itself because of the difficulty you describe.  Yes embedded
+    is a thing but 2 built-in&#x2F;official runtimes would have been enough.
+  score: 0
+  posted_at: '2026-12-07T21:19:30Z'
+- id: '50800889'
+  parent_id: '50800428'
+  author: dwattttt
+  text: I don&#x27;t think that&#x27;s specifically UB (well; they should probe the
+    vtable before the transmute, that&#x27;s an obvious flaw, but that&#x27;s a simple
+    fix). It&#x27;s not perfect, but &quot;no allocation async runtime with no hacks&quot;
+    isn&#x27;t your average simple project.<p>And if you&#x27;d rather weaken the
+    &quot;no allocation&quot; constraint rather than the &quot;no hacks&quot; constraint,
+    you get fat pointers at 2 words size, rather than the &quot;no allocation&quot;
+    version with 1 word. That&#x27;s not a _terrible_ cost, if you want to be &quot;perfect&quot;
+    w.r.t. safety.
+  score: 0
+  posted_at: '2026-12-07T21:26:10Z'
+- id: '50800899'
+  parent_id: '50762611'
+  author: loeg
+  text: More or less any program should consider using any good allocator (jemalloc,
+    mimalloc) instead of glibc&#x27;s, yes. Not only Rust; not only Rust tokio.
+  score: 0
+  posted_at: '2026-12-07T21:27:29Z'
+- id: '50800913'
+  parent_id: '50800599'
+  author: loeg
+  text: Likely better than glibc, yes.
+  score: 0
+  posted_at: '2026-12-07T21:29:06Z'
+- id: '50801078'
+  parent_id: '50799914'
+  author: afdbcreid
+  text: Don&#x27;t write unsafe and you won&#x27;t write unsound code. It&#x27;s very
+    easy (and practical).
+  score: 0
+  posted_at: '2026-12-07T21:45:31Z'
+- id: '50801094'
+  parent_id: '50800467'
+  author: afdbcreid
+  text: Rust is <i>not</i> explicit? That&#x27;s a very weird take. What language
+    do you think <i>is</i> explicit?
+  score: 0
+  posted_at: '2026-12-07T21:47:10Z'
+- id: '50801122'
+  parent_id: '50798622'
+  author: afdbcreid
+  text: You do &quot;need&quot; a crate. Yes you can write a simple executor in very
+    few lines of code (but even that doesn&#x27;t ship in the stdlib, yet). But you
+    won&#x27;t be able to do any async I&#x2F;O with it, so it&#x27;ll be pretty useless.
+  score: 0
+  posted_at: '2026-12-07T21:49:27Z'
+- id: '50801135'
+  parent_id: '50798528'
+  author: afdbcreid
+  text: "&gt; You mean async isn&#x27;t usable out of the box in the stdlib?<p>Yes.<p>&gt;
+    Is this to grant the developer deeper control over the scheduling<p>Not only.
+    For example, there are work-stealing runtimes (like tokio) and also thread-per-core
+    runtime, but there are also for examples runtimes for embedded - Rust&#x27;s async
+    is very versatile and was designed for them all."
+  score: 0
+  posted_at: '2026-12-07T21:50:46Z'
+- id: '50801155'
+  parent_id: '50800260'
+  author: afdbcreid
+  text: The default allocator is whatever your OS or libc ships as default.
+  score: 0
+  posted_at: '2026-12-07T21:52:02Z'
+- id: '50801189'
+  parent_id: '50798395'
+  author: afdbcreid
+  text: Most projects using jemalloc (or any alternative allocator) for Rust replace
+    only Rust&#x27;s allocator; i.e. they use `#[global_allocator]` and do not override
+    the malloc&#x2F;free symbols.
+  score: 0
+  posted_at: '2026-12-07T21:54:56Z'
+- id: '50801289'
+  parent_id: '50800815'
+  author: hibikir
+  text: See the wonders (and horrors) of scala-land making libraries work under a
+    variety of effect systems, by relying just on simple category theory constructs,
+    and those getting shimmed into whichever effects library your user wants. It leads
+    to obtuse code (al lot of [F]s to pay respects) but it&#x27;s all relatively doable
+    when the type system is doing enough work. Not that I&#x27;d like to bolt all
+    of that into Rust, but there are ways to abstract away asynchronous libraries,
+    scheduling, logging and error handling to nebulous libraries to be determined
+    later.
+  score: 0
+  posted_at: '2026-12-07T22:04:19Z'
+- id: '50801437'
+  parent_id: '50800889'
+  author: wasmperson
+  text: Transmuting between two structs in rust is UB because rust doesn&#x27;t guarantee
+    the struct layouts will match even if their definitions are identical.  It works
+    fine in practice because rustc devs aren&#x27;t actually malicious and are aware
+    that people do hacks like this.
+  score: 0
+  posted_at: '2026-12-07T22:16:57Z'
+- id: '50801467'
+  parent_id: '50799485'
+  author: dabinat
+  text: |-
+    Although Rust does have .then() and similar methods on futures, it’s more idiomatic to match it:<p><pre><code>  let x = match myAsyncFunc().await {
+          Ok(val) =&gt; val.text,
+          Err(err) =&gt; return Err(“There was an error”),
+      };
+    </code></pre>
+    In the above code, Tokio is handling everything until the await returns, at which point it’s then just a standard Result that’s built into the language.
+  score: 0
+  posted_at: '2026-12-07T22:19:20Z'
+- id: '50801486'
+  parent_id: '50800815'
+  author: VorpalWay
+  text: There are some big issues with putting a runtime into std though. For example,
+    if it had been in std (which is stable forever) io-during support would be impossible
+    to add (and tokio is struggling with that). And who knows what this next innovation
+    will be.<p>And then there is embassy (which you seem to be aware of, but I&#x27;ll
+    cover it a bit more for the benefit of others reading this), the best and most
+    ergonomic async runtime I have used. In its niche, which is embedded microcontrollers.
+    You couldn&#x27;t run tokio there, and running embassy outside embedded wouldn&#x27;t
+    make sense.<p>So I think it is generally good to have this outside std, so that
+    things can evolve. I don&#x27;t think having defacto libraries outside of std
+    proper is a problem. What is a problem is the poor interoperability, and here
+    having some shared traits to abstract over the runtimes would help. That is what
+    is needed.
+  score: 0
+  posted_at: '2026-12-07T22:20:43Z'
+- id: '50801611'
+  parent_id: '50798084'
+  author: VorpalWay
+  text: 'There are so many reasons to use Rust even when you don&#x27;t have to. I&#x27;ll
+    turn the question around and ask why would I use Go or Erlang if I&#x27;m not
+    forced to? Also why are you assuming a server at all?<p>Another answer: I have
+    the option in this case to use the luxury car of programming languages, why would
+    I choose anything else? I would rather choose a language I enjoy and that makes
+    it easy to get code that works right on the first try.<p>As it happens this is
+    code that runs at early bootup to handle deciding between normal bootup or recovery
+    mode for an &quot;embedded&quot; Linux device. And I need to talk to systemd and
+    other services over dbus (using zbus in this case), configure network and other
+    hardware (over i2c, etc). The main requirement is for the program to be small,
+    and for what it does (a whole bunch of things) less than 2 MB is pretty good.
+    Could I do it even smaller in C or C++? Probably. Could I code it in less than
+    a week in those languages? No way.'
+  score: 0
+  posted_at: '2026-12-07T22:30:42Z'
+- id: '50801866'
+  parent_id: '50801437'
+  author: dwattttt
+  text: 'Only if they&#x27;re different types? Or are you saying these aren&#x27;t
+    created as the Embassy WakerHack type?<p>I thought the UB would occur if you transmuted
+    a waker of a type not created by Embassy.<p>EDIT: oh right, it&#x27;s already
+    a std Waker, and the transmute is to let them get the raw data out of it. And
+    it&#x27;s fixed by the std lib adding methods to get that raw data out. I had
+    thought it was an opaque type Embassy created.'
+  score: 0
+  posted_at: '2026-12-07T22:53:46Z'
+- id: '50802216'
+  parent_id: '50801078'
+  author: dnautics
+  text: Unsoundness is more than just memory safety.  Im taking about out of order
+    writes that can break a soft invariant in a database, for example.
+  score: 0
+  posted_at: '2026-12-07T23:35:15Z'
+- id: '50802223'
+  parent_id: '50801094'
+  author: dnautics
+  text: Drops are not explicit in rust, and there are several cves in the stdlib that
+    are a result of that.
+  score: 0
+  posted_at: '2026-12-07T23:35:59Z'
+- id: '50802447'
+  parent_id: '50801094'
+  author: antonvs
+  text: 'The usual objection here has to do with implicit trait method calls. For
+    loops might be a good example: ‘for x in y’ implicitly creates a mutable iterator
+    using ‘IntoIterator::into_iter’, and implicitly calls ‘next’ on that iterator
+    on every loop. It also implicitly pattern matches on the ‘Option’ result of ‘next’.<p>I
+    love this kind of thing because it allows you to write simple code that desugars
+    to something more complex, which you usually don’t have to worry about, and it
+    also gives the developer a lot of control. But some people consider this kind
+    of thing undesirable “magic” and would rather just see the explicit function calls
+    involved. (We call those people “Go programmers” hehe)<p>Another example is how
+    the ‘Deref’ trait can convert ‘&amp;String’ to ‘&amp;str’. Magic!<p>The Into&#x2F;From
+    traits can also trigger this reaction. Some people would prefer to call a plain
+    function, like ‘string_to_frobnish()’, than ‘frobnish = str.into()’.<p>Another
+    comment mentioned drop, which also gets called implicitly.<p>I think some of this
+    just comes from unfamiliarity with the language - for people encountering it for
+    the first time, it can seem confusing compared to more explicit alternatives.
+    But there are definitely people with a philosophical objection to this kind of
+    code.'
+  score: 0
+  posted_at: '2026-12-07T23:59:23Z'
+- id: '50802460'
+  parent_id: '50800780'
+  author: dnautics
+  text: I think its better to make the llm think about things than hide things from
+    the llm and encorage the llm to not think about it, but thats just me.
+  score: 0
+  posted_at: '2026-12-08T00:01:03Z'
+- id: '50803330'
+  parent_id: '50798500'
+  author: zX41ZdbW
+  text: We also compared almost every existing memory allocator in ClickHouse, and
+    found out that snmalloc can&#x27;t compare to jemalloc, which ClickHouse uses
+    by default.<p><a href="https:&#x2F;&#x2F;github.com&#x2F;ClickHouse&#x2F;ClickHouse&#x2F;pull&#x2F;62996"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;ClickHouse&#x2F;ClickHouse&#x2F;pull&#x2F;62996</a>
+  score: 0
+  posted_at: '2026-12-08T01:53:47Z'
+- id: '50803520'
+  parent_id: '50802447'
+  author: antonvs
+  text: 'A further note about the frobnish example: an interesting point about that
+    is that the type of a method call like ‘str.into()’ is not uniquely determined
+    without appearing in a context that gives it a type, even if you know the type
+    of ‘str’, because the Into trait has a type parameter which is determined from
+    the context. By contrast, in simple OO code, ‘str.method()’ is uniquely defined
+    all in its own,<p>This is a common consequence of type inference especially with
+    generics, but many people don’t have experience with that, so it ends up being
+    another brick in the “implicit” wall.<p>You do get similar situations in languages
+    like Java and to a lesser extent Go, but they’re not as common. In Rust, many
+    otherwise ordinary expressions have this property.'
+  score: 0
+  posted_at: '2026-12-08T02:22:38Z'
+- id: '50803630'
+  parent_id: '50802223'
+  author: afdbcreid
+  text: Drops are indeed a prime example of implicitness, and that is a problem in
+    unsafe code, though rarely in safe code.
+  score: 0
+  posted_at: '2026-12-08T02:43:22Z'
+- id: '50803634'
+  parent_id: '50802447'
+  author: afdbcreid
+  text: Go is indeed very explicit. But it&#x27;s the exception rather than the norm
+    (and many people dislike it). Even Java has `for` loop that runs user code now.
+  score: 0
+  posted_at: '2026-12-08T02:44:13Z'
+- id: '50803722'
+  parent_id: '50803630'
+  author: dnautics
+  text: and yet there are drop bugs in std.
+  score: 0
+  posted_at: '2026-12-08T02:58:44Z'
+- id: '50803844'
+  parent_id: '50801486'
+  author: mook
+  text: I am definitely out of my depth, but I was under the impression that the edition
+    system was meant to deal with ossification?<p>The ecosystem is stuck on one implementation,
+    so it not being in std doesn&#x27;t make that much of a difference.
+  score: 0
+  posted_at: '2026-12-08T03:18:22Z'
+- id: '50803987'
+  parent_id: '50803330'
+  author: maxjustus
+  text: Interesting! Yeah, snmalloc’s advantages are workload dependent I suppose
+  score: 0
+  posted_at: '2026-12-08T03:45:29Z'
+article:
+  url: https://dial9-rs.github.io/blog/allocator-contention-in-a-tokio-service/
+  title: If you use Tokio, you should override the default allocator
+  fetch_status: success
+  content: |-
+    Table of Contents
+
+    - [The problem](#the-problem)
+      - [Replicating the problem in production](#replicating-the-problem-in-production)
+      - [Normalizing by the amount of work](#normalizing-by-the-amount-of-work)
+      - [What dial9 showed](#what-dial9-showed)
+    - [Why freeing on another thread is expensive](#why-freeing-on-another-thread-is-expensive)
+    - [Confirming the hypothesis](#confirming-the-hypothesis)
+    - [Other fixes](#other-fixes)
+    - [Change Log](#change-log)
+
+    > This is a guest post from Matthew Pope. I spend a lot of time telling folks to not use the default allocator, this post captures a lot of the "why." — Russell
+
+    > _AI was used to assist with organizing and editing this post, and was especially helpful at criticizing me whenever I contradicted myself._
+
+    > Adding a glossary for folks not familiar with the Rust ecosystem — Russell
+
+    Glossary:
+
+    - [**Tokio**](https://dial9-rs.github.io/blog/allocator-contention-in-a-tokio-service/tokio.rs) is an async runtime for the Rust programming language. It's main job is running your code when some async event is ready (e.g. a network packet you were waiting on). In Rust, to use `async fn` you must use a runtime of some kind. Although not the only async runtime, Tokio is one of the most popular options.
+    - **`jemalloc`** is an alternative to the `glibc` allocator that Rust uses by default. `tikv-jemallocator` is a crate to make it usable in Rust; it was first used by the TiKV database (hence the name). JEMalloc is optimized for multithreaded applications where `glibc` malloc is not.
+
+    My team is building a multi-threaded Rust service on Tokio. Our serialization and deserialization were many times slower in production than in any benchmark I could run locally, and it was jeopardizing the entire project,but it turned out that the serialization library was only a minor part of the problem. Once we figured out that we were seeing symptoms of contention for the global allocator, one of the most impactful fixes ended up being very simple.
+
+        #[global_allocator]
+        static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
+    With a two-line change to replace the system allocator (glibc's `malloc`, since we run on Linux) with [`tikv-jemallocator`](https://crates.io/crates/tikv-jemallocator), we were able to cut serialization and deserialization time by more than half at the median and by about 40% at p99.
+
+    [![Hourly p50, p90, and p99 server-side latency for the identity operation from September 9 to 18. At the point marked switch to jemalloc, p50 drops from about 20 ms to 9 ms, p90 from about 30 ms to 15 ms, and p99 from about 49 ms to 28 ms, and all three stay flat afterward.](/blog/allocator-contention-in-a-tokio-service/latency-graph.png)](/blog/allocator-contention-in-a-tokio-service/latency-graph.png)
+    _Hourly server-side latency percentiles for the identity operation, which is almost entirely serialization and deserialization. Switching the global allocator to jemalloc cut latency by more than half at the median and by about 40% at p99, and it stayed there._
+
+    If you have a concurrent Rust application and allocator frames are noticeable in your flame graph, one of the first steps you should consider is [changing the global allocator](https://nnethercote.github.io/perf-book/build-configuration.html#alternative-allocators). Though it was not the only fix we needed, it was a simple change with a high payoff.
+
+    This problem is not caused by Tokio, nor is it unique to Tokio. It can happen whenever many heap allocations are passed or shared between threads, whether you use Tokio, Rayon, `std::thread`, or anything else that runs work on multiple threads. Tokio happens to make it easy to do without even trying.
+
+    ## The problem
+
+    We're building a service in Rust that runs pluggable business logic against structured data, at high request rates and with tight latency targets. Clients send requests to it as [Amazon Ion](https://amazon-ion.github.io/ion-docs/), which we chose for its rich types, self-describing nature, and efficient binary format. Every request takes the same path through the service. A Tokio worker reads the HTTP payload, deserializes it into our domain model using [ion-rs](https://github.com/amazon-ion/ion-rust), and dispatches the work to a separate worker pool (the business logic can't share threads with the async runtime). The worker pool runs the business logic and hands back a response, which a Tokio worker serializes and sends back to the client.
+
+    [![Sequence diagram with three participants: client, Tokio server worker, and business logic worker pool. The client sends an Ion request to the Tokio server worker, which deserializes it and allocates the domain model. The worker dispatches the work to the business logic worker pool, which runs the business logic, drops the request, and allocates the response. The pool returns the response to the Tokio server worker, which serializes it, drops the response, and sends the Ion response to the client.](/blog/allocator-contention-in-a-tokio-service/sequence-diagram.png)](/blog/allocator-contention-in-a-tokio-service/sequence-diagram.png)
+
+    We knew that `ion-rs` was not as fast as the more mature `ion-java`. On single-threaded tests, `ion-rs` 1.0.1 read our payloads at a little less than half the throughput of `ion-java`. However, it came as a surprise when some of our initial CPU profiles suggested that more than 40% of the total CPU work done in production was related to serialization and deserialization, so we started to dig deeper.
+
+    ### Replicating the problem in production
+
+    To measure Ion (de)serialization in isolation, we added an identity operation to the service. It deserializes an Ion request (ranging 40–400 kB in this case) into our domain model, performs trivial business logic (i.e., the identity function), and serializes it straight back. Nothing significant happens in the request, so changes to Ion (de)serialization show up directly in latency (and we have specific metrics for it too), and we can profile it under real load. We also have a traffic file that we captured from real-world traffic so that we know we have representative data. (The identity operation is also the worst case for Ion (de)serialization. More on that later.)
+
+    The identity operation confirmed the problem. Our server-side p50 latency was more than 9× the client-side p50 latency of the equivalent identity operation on the Java system the service is replacing. Comparing our server-side latency to their client-side latency understates the gap, so the real number is worse. However, a parser that is ~2.3× slower doesn't explain a 9× gap, and local benchmarks only confounded the problem. When I benchmarked the same payloads single-threaded on a development server with an older CPU (Graviton2 rather than the Graviton4 we run in production, but the same vCPU count and memory), the results were still much faster than in production.
+
+    ### Normalizing by the amount of work
+
+    It is hard to compare a benchmark with production using elapsed time alone. Real payloads vary in size and shape, so they don't all do the same amount of work. To get a slightly more stable point of comparison, I divided the request size by the deserialization time to get a throughput in MB/s.
+
+    | Workload | Binary Ion deserialization throughput |
+    | --- | --- |
+    | Identity operation in production (Graviton4) | 12 MB/s |
+    | Real traffic, where application code dominates (Graviton4) | 28 MB/s |
+    | Same payloads, single-threaded benchmark (Graviton2) | 38 MB/s |
+
+    The same deserialization code was more than twice as fast on real traffic as on the identity operation. In other words, deserialization got cheaper in_absolute_ terms when the requests also had real work to do. This suggested that the parser was not the (primary) bottleneck, and I began to suspect that some resource had contention that was specific to the Ion (de)serialization portion of the code. At first, I suspected thread oversubscription, with threads wait
+  error:
+  fetched_at: '2026-12-08T04:02:18Z'
+archived_at: '2026-12-08T04:02:18Z'

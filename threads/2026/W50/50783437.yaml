@@ -1,0 +1,224 @@
+---
+post:
+  id: '50783437'
+  title: A Better UTF-8 Automaton
+  url: https://orlp.net/blog/utf8-dfa/
+  hn_url: https://news.ycombinator.com/item?id=50783437
+  score: 96
+  author: ''
+  posted_at: '2026-12-06T12:55:15Z'
+  fetched_at: '2026-12-08T04:02:15Z'
+  article_url: https://orlp.net/blog/utf8-dfa/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-08T04:02:15Z'
+  raw_comment_count: 11
+comments:
+- id: '50732624'
+  parent_id: '50783437'
+  author: 7bit
+  text: Am I blind or does the article not explain why it is better? I&#x27;m no UTF
+    expert, so it&#x27;s not obvious to me.
+  score: 0
+  posted_at: '2026-12-02T17:44:21Z'
+- id: '50799333'
+  parent_id: '50783437'
+  author: Jaxan
+  text: 'Isn’t this exactly the same automaton as in <a href="https:&#x2F;&#x2F;bjoern.hoehrmann.de&#x2F;utf-8&#x2F;decoder&#x2F;dfa&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;bjoern.hoehrmann.de&#x2F;utf-8&#x2F;decoder&#x2F;dfa&#x2F;</a>
+    ? Only the sync state is added.<p>EDIT: oh the article also links to that. It
+    seems the automata are the same, but the implementation is different?'
+  score: 0
+  posted_at: '2026-12-07T19:26:53Z'
+- id: '50799378'
+  parent_id: '50732624'
+  author: racingmars
+  text: 'The article does explain why it&#x27;s better. The design allows for efficient
+    implementation and the example C code demonstrates that. The article says it is
+    only 2.5x slower than SIMD-based implementations, and &quot;Compared to Björn
+    Höhrmann’s minimal C UTF-8 validator, the above runs 9 times faster in the same
+    benchmark.&quot;<p>Then the article lists three nice properties that the state
+    machine has: the ability to be implemented with a relatively small lookup table,
+    error recovery is trivial, and it is &quot;super easy to do parallel validation,
+    allowing the shift-DFA to run almost twice as fast as previous shift-DFA UTF-8
+    validators due to instruction-level parallelism.&quot;'
+  score: 0
+  posted_at: '2026-12-07T19:29:35Z'
+- id: '50799692'
+  parent_id: '50799333'
+  author: dang
+  text: Looks like that link had been submitted a few times but never discussed on
+    HN. I&#x27;ll put it in the top text as well. Thanks!
+  score: 0
+  posted_at: '2026-12-07T19:51:54Z'
+- id: '50799924'
+  parent_id: '50799333'
+  author: orlp
+  text: No it&#x27;s not the same DFA. I explain it in the article, but to repeat
+    here, in addition to the sync state, this automaton has better error recovery
+    because it keeps states that have consumed a different amount of bytes separate.
+    Björn Höhrmann&#x27;s automaton merges those states so you actually have to backtrack
+    to find out on which byte exactly the error began.<p>This is also plain to see,
+    my automaton has 12 states, theirs has 8 (not counting the error state for either).<p>The
+    sync state is also rather important for  efficient evaluation. It lets you instantly
+    start parallel evaluation, without any setup. If that was the only novel part
+    I&#x27;d still be very happy with it.
+  score: 0
+  posted_at: '2026-12-07T20:09:17Z'
+- id: '50800047'
+  parent_id: '50799692'
+  author: orlp
+  text: Doesn&#x27;t this just create further confusion? My work is related to Björn
+    Höhrmann&#x27;s work (and I do cite+link them in my post), but it&#x27;s original,
+    different work.
+  score: 0
+  posted_at: '2026-12-07T20:18:36Z'
+- id: '50800628'
+  parent_id: '50783437'
+  author: i2talics
+  text: This is very cool, especially the part about using Z3 to generate constants.
+  score: 0
+  posted_at: '2026-12-07T21:02:13Z'
+- id: '50800943'
+  parent_id: '50800047'
+  author: dang
+  text: There&#x27;s no implication that your work isn&#x27;t original and different—just
+    that the other link is related in the sense that people might like to read both.<p>Sorry
+    if it seemed otherwise. Your post is super cool!<p>(I&#x27;ve taken the link out
+    of the toptext now)
+  score: 0
+  posted_at: '2026-12-07T21:33:33Z'
+- id: '50801644'
+  parent_id: '50783437'
+  author: ape4
+  text: |-
+    In case anyone doesn&#x27;t know, DFA is
+    <a href="https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Deterministic_finite_automaton" rel="nofollow">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Deterministic_finite_automaton</a>
+  score: 0
+  posted_at: '2026-12-07T22:32:39Z'
+- id: '50801667'
+  parent_id: '50799924'
+  author: samatman
+  text: 'The Höhrmann automaton is a natural fit for the substitution of maximal subparts
+    algorithm. There&#x27;s no need to backtrack: any time you enter an error state,
+    issue U+FFFD, reset to ACCEPT, and continue.<p>Yours being both faster and parallelizable
+    is interesting enough that I&#x27;m going to go ahead and kick the tires on it
+    as soon as I get a moment. But whether one has to backtrack using Höhrmann depends
+    on how one intends to recover from an error.<p>Edit: I didn&#x27;t notice in the
+    first read that this is just a validator, not a decoder. That does make the point
+    about substitution less relevant. Validation is kind of niche in my work, I follow
+    Unicode&#x27;s suggestion to just throw a replacement character for ill-formed
+    sequences. But for a language which insists that a string must be predetermined
+    to be valid, it does pay to do this as quickly as one can.'
+  score: 0
+  posted_at: '2026-12-07T22:34:57Z'
+- id: '50803615'
+  parent_id: '50783437'
+  author: housel
+  text: Another automaton, also inspired by Björn Höhrmann&#x27;s, provided along
+    with header-only C code for validation, indexing, and decoding, can be found at
+    <a href="https:&#x2F;&#x2F;github.com&#x2F;chansen&#x2F;c-utf8" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;chansen&#x2F;c-utf8</a>.
+  score: 0
+  posted_at: '2026-12-08T02:40:16Z'
+article:
+  url: https://orlp.net/blog/utf8-dfa/
+  title: A Better UTF-8 Automaton | orlp.net
+  fetch_status: success
+  content: "# [A Better UTF-8 Automaton](/blog/utf8-dfa/)\n\nWithout wasting your
+    time, here it is:\n\n![UTF-8 DFA](/blog/utf8-dfa/utf8-dfa.svg)\n\nAny edge not
+    shown goes to an error state. If you can start in `ACC`, follow the edges for
+    each byte in your input and end up back in `ACC`, your string is valid UTF-8.\n\nSome
+    C code implementing the above DFA is as follows. It highlights some of the neat
+    features that our new automaton supports, namely quick branchless transitions
+    as a [shift-DFA](https://gist.github.com/pervognsen/218ea17743e1442e59bb60d29b1aa725),
+    trivial parallel evaluation, and instant error recovery.\n\n    #include <stddef.h>\n
+    \   #include <stdint.h>\n    \n    enum { DFA_ACCEPT = 2, DFA_SYNC = 16 };\n    \n
+    \   static const uint32_t DFA[256] = {\n        [0x00 ... 0x7f] = 0xcae2bb8a,
+    [0x80 ... 0x8f] = 0xaef05f22,\n        [0x90 ... 0x9f] = 0xbff05f22, [0xa0 ...
+    0xbf] = 0xbf905f22,\n        [0xc0 ... 0xc1] = 0xc6318cbb, [0xc2 ... 0xdf] = 0xcb8dc637,\n
+    \       [0xe0] = 0xc6565dd9, [0xe1 ... 0xec] = 0xc8c7771d,\n        [0xed] = 0xc63318cc,
+    [0xee ... 0xef] = 0xc8c7771d,\n        [0xf0] = 0xcbbaeeeb, [0xf1 ... 0xf3] =
+    0xc8c97725,\n        [0xf4] = 0xc6546551, [0xf5 ... 0xff] = 0xc6318cbb,\n    };\n
+    \   \n    uint32_t step(uint32_t s, uint8_t b) { return DFA[b] >> (s & 31); }\n
+    \   int is_error(uint32_t s) { return !((0x4459a285 >> (s & 31)) & 1); }\n    int
+    partial(uint32_t s) { return (0x92283845 >> ((s + 12) & 31)) & 3; }\n    \n    size_t
+    utf8_valid_up_to(const uint8_t *buf, size_t len) {\n        uint32_t s = DFA_ACCEPT,
+    t;\n        size_t i = 0;\n        for (; i + 32 <= len; i += 32) {\n            uint32_t
+    s1 = s, s2 = DFA_SYNC;\n            for (int j = 0; j < 18; j++) {\n                s1
+    = step(s1, buf[i + j]);\n                s2 = step(s2, buf[i + j + 14]);\n            }\n
+    \           if (is_error(s1) | is_error(s2)) break;\n            s = s2;\n        }\n
+    \       for (; i < len && !is_error(t = step(s, buf[i])); i++) s = t;\n        return
+    i - partial(s);\n    }\n\nNote that a proper UTF-8 validation routine should at
+    the very least have hot paths for ASCII, this is just an example. And while the
+    above definitely doesn’t beat [simdutf](https://github.com/simdutf/simdutf), it
+    runs only ~2.5x slower on my Apple M5 laptop when validating Chinese, which isn’t
+    bad for ~30 lines of scalar code. Compared to Björn Höhrmann’s [minimal C UTF-8
+    validator](https://bjoern.hoehrmann.de/utf-8/decoder/dfa/), the above runs 9 times
+    faster in the same benchmark.\n\n## [State machine](#state-machine)\n\nOur state
+    machine isn’t minimal, but that’s on purpose. It has three nice properties:\n\n1.
+    Like Per Vognsen’s[shift-DFA](https://gist.github.com/pervognsen/218ea17743e1442e59bb60d29b1aa725),
+    this state machine can be encoded so each transition is a byte lookup into an
+    array of magic constants followed by a bit shift. Their original implementation
+    packed the constants as `uint64_t`s, this one fits them in`uint32_t`s through
+    the use of a SAT solver and overlapping the constants, reducing the lookup table
+    from 2&nbsp;→&nbsp;1 KiB.\n\n1. Because we do not merge states which have consumed
+    a different number of bytes of a partial codepoint, error recovery is trivial.
+    In case of an error we can directly read off from the state machine how many bytes
+    we consumed, go back that much, and insert a replacement character if desired.\n\n2.
+    An extra `SYNC` state is added to the state machine, which absorbs continuation
+    bytes. This makes it super easy to do parallel validation, allowing the shift-DFA
+    to run almost twice as fast as previous shift-DFA UTF-8 validators due to instruction-level
+    parallelism.\n\n## [Shift-DFA](#shift-dfa)\n\nI would highly recommend reading
+    Per Vognsen’s original[shift-DFA](https://gist.github.com/pervognsen/218ea17743e1442e59bb60d29b1aa725)exposition,
+    but in short, if you have a finite automaton with a limited number of states and
+    symbols, you can store a transition table.\n\nIt seems natural to store per state
+    what transition to take for each symbol: $$(\\mathrm{State} \\times \\mathrm{Symbol})
+    \\to \\mathrm{State},$$ but if you have a very small number of states it is actually
+    more efficient to store for each symbol how each state transitions: $$\\mathrm{Symbol}
+    \\to (\\mathrm{State} \\to \\mathrm{State}).$$ This is for two reasons:\n\n1.
+    The memory lookups can all be done in parallel, off the critical dependency chain,
+    as each lookup only depends on its symbol, not the previous state.\n\n2. All the
+    information needed for a $\\mathrm{State} \\to \\mathrm{State}$ function can be
+    stored in one register (naive encoding is $n \\cdot \\lceil \\log\\_2 n \\rceil$
+    bits for $n$ states).\n\nI’m not clever enough, so a SAT solver was used to pack
+    the shift-DFA transition table into `uint32_t` magic constants. It is somewhat
+    surprising this fit at all, since we have thirteen states, meaning we need 4 bits
+    to encode a transition target, and ${13 \\times 4 = 52}$ bits to store it naively.
+    Worse still, since we want to target `uint32_t` magic constants, our natural modulo
+    is 32, meaning five bits define a state. Luckily we can overlap the bits of neighboring
+    states, if the start of one matches the end of another.\n\nTo make it fit I still
+    had to be a bit creative: there isn’t a single error state. Instead, we have 32
+    possible states, of which 12 are valid and 20 are invalid. The only requirement
+    on the invalid states is that they remain invalid on every transition. Luckily
+    checking if a state is valid can still be done with just one shift into a bit
+    vector.\n\nWhat follows is the [Z3](https://en.wikipedia.org/wiki/Z3_Theorem_Prover)
+    code to find our magic DFA constants, it runs in ~15 minutes on my machine.\n\n
+    \   from z3 import *\n    \n    STATES = 'ACC SYNC 1/2 1/3 2/3 1/4 2/4 3/4 E0
+    ED F0 F4'.split()\n    CONT = {'SYNC': 'SYNC', '1/2': 'ACC', '1/3': '2/3', '2/3':
+    'ACC',\n            '1/4': '2/4', '2/4': '3/4', '3/4': 'ACC'}\n    CLASSES = {\n
+    \       '00-7f': {'ACC': 'ACC', 'SYNC': 'ACC'},\n        '80-8f': {**CONT, 'ED':
+    '2/3', 'F4': '2/4'},\n        '90-9f': {**CONT, 'ED': '2/3', 'F0': '2/4'},\n        'a0-bf':
+    {**CONT, 'E0': '2/3', 'F0': '2/4'},\n        'c0-c1 f5-ff': {},\n        'c2-df':
+    {'ACC': '1/2', 'SYNC': '1/2'},\n        'e0': {'ACC': 'E0', 'SYNC': 'E0'},\n        'e1-ec
+    ee-ef': {'ACC': '1/3', 'SYNC': '1/3'},\n        'ed': {'ACC': 'ED', 'SYNC': 'ED'},\n
+    \       'f0': {'ACC': 'F0', 'SYNC': 'F0'},\n        'f1-f3': {'ACC': '1/4', 'SYNC':
+    '1/4'},\n        'f4': {'ACC': 'F4', 'SYNC': 'F4'},\n    }\n    \n    # The offset
+    of valid state s, and the word of class c.\n    off = {s: BitVec(s, 32) for s
+    in STATES}\n    word = {c: BitVec(c, 32) for c in CLASSES}\n    valid = lambda
+    x: Or([x == o for o in off.values()])\n    \n    # Each state has a unique offset
+    below 32.\n    solver = Solver()\n    solver.add(*[ULT(o, 32) for o in off.values()])\n
+    \   solver.add(Distinct(*off.values()))\n    \n    for c, trans in CLASSES.items():\n
+    \       step = lambda o: LShR(word[c], o) & 31\n    \n        # State s should
+    go to its target state or error.\n        for s in STATES:\n            if s in
+    trans:\n                solver.add(step(off[s]) == off[trans[s]])\n            else:\n
+    \               solver.add(Not(valid(step(off[s]))))\n    \n        # Error states
+    only transition to error states.\n        for e in range(32):\n            e =
+    BitVecVal(e, 32)\n            solver.add(Or(valid(e), Not(valid(step(e)))))\n
+    \   \n    solver.check()\n    model = solver.model()\n    for s in STATES:\n        print(s,
+    model[off[s]])\n    for c in CLASSES:\n        print(c, f'{model[word[c]].as_long():08x}')\n\n##
+    [Acknowledgements](#acknowledgements)\n\nI’d like to thank Thom Chiovoloni for
+    their discussions and their earlier work on packing the lookup tables using Z3,
+    and Max Hollmann for bringing shift-DFA UTF-8 validation to my attention at RustWeek
+    2026 and exchanging further thoughts."
+  error:
+  fetched_at: '2026-12-08T04:02:15Z'
+archived_at: '2026-12-08T04:02:18Z'

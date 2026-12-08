@@ -1,0 +1,122 @@
+---
+post:
+  id: lo-hcx5ym
+  source: lobsters
+  title: The CertiRocq Verified Compiler
+  url: https://zoep.github.io/blog/2026/12/04/certirocq-verified-compiler/
+  hn_url: https://lobste.rs/s/hcx5ym
+  score: 15
+  author: joomy
+  posted_at: '2026-12-07T14:08:49Z'
+  fetched_at: '2026-12-08T04:02:19Z'
+  article_url: https://zoep.github.io/blog/2026/12/04/certirocq-verified-compiler/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-08T04:02:22Z'
+  raw_comment_count: 2
+  tags:
+  - compilers
+  - formalmethods
+comments:
+- id: lo-jvchaq
+  parent_id: '0'
+  author: jbeckford
+  text: This is awesome. If I'm reading it correctly the runtime memory is explicitly
+    passed as a parameter to the generated C function ... in particular,  I don't
+    see any global variables ... so the runtime integration looks light.
+  score: 1
+  posted_at: '2026-12-07T20:18:30Z'
+- id: lo-axpwr1
+  parent_id: '0'
+  author: joomy
+  text: |-
+    I'm not the author of the blog post, but I have worked on CertiRocq's FFI in the past. Yes, CertiRocq doesn't emit freestanding, runtime-free C at the moment. This makes it easier to prove things about it, because all the relevant CertiRocq runtime info is carried inside that thread_info parameter.
+    But it's still possible to have CertiRocq-generated code interact with C/C++ code:
+
+    https://github.com/joom/vim-in-coq/tree/8c3aae0215dba29a7235b60078f92c45a6277a95
+    https://github.com/jpaykin/certicoq-set-library
+  score: 2
+  posted_at: '2026-12-07T20:52:29Z'
+article:
+  url: https://zoep.github.io/blog/2026/12/04/certirocq-verified-compiler/
+  title: The CertiRocq Verified Compiler | Zoe Paraskevopoulou
+  fetch_status: success
+  content: |-
+    # The CertiRocq Verified Compiler
+
+    December 04, 2026
+
+    ![CertiRocq](/assets/img/certirocq-logo.svg)[CertiRocq](https://github.com/CertiRocq/certirocq) is a compiler for programs written in the [Rocq](https://rocq-prover.org) proof assistant.
+
+    It compiles Rocq programs to C, and it comes with a machine-checked proof that the C code computes the same results as the original program. As of December 2026, this proof covers every pass of the compiler, from the Rocq program to the C code. A second proof connects CertiRocq’s theorem with [CompCert](https://compcert.org)’s, providing a verified pipeline from Rocq all the way to assembly language.
+
+    The project started in 2014. I started working on it in 2015, when I started my PhD at Princeton. Since then, the team has changed many times, and so has the pipeline.
+
+    For many years, my collaborators and I produced manual proofs for different parts of CertiRocq [[1](#savary-belanger-ppdp17), [2](#paraskevopoulou-icfp19),[3](#paraskevopoulou-icfp21), [4](#paraskevopoulou-oopsla21),[5](#meier-cpp25)]. The first end-to-end proof of its correctness was completed this week, with the help of LLM agents.
+
+    This post explains why Rocq needs a verified compiler, what the compiler’s correctness theorem says, how the compiler works, how fast the code it generates is, and how AI helped complete the proof.
+
+    ## Why a verified compiler?
+
+    Rocq lets you write a program and prove that it is correct. For example, you can write a sorting function and prove that it always returns a sorted permutation of its input. The Rocq kernel checks every step of the proof, so you do not need to trust whoever wrote it, whether a human or an AI agent.
+
+    But the proof is about the Rocq program, not about the code that runs on your computer. The usual way to run a Rocq program is through _extraction_. Rocq translates the program to OCaml (or Haskell, or Scheme), and a compiler for that language turns it into machine code. Neither step is verified. The extraction, the compiler of the target language, and its runtime all become part of the trusted computing base, i.e., the code you have to trust without a proof.
+
+    Rocq’s extraction alone is about 9,200 lines of OCaml, and the OCaml compiler is much larger. A bug in any of them can produce an executable that does not do what the proof says. For example, extraction turns a definition of an infinite stream into OCaml code that loops forever, although Rocq computes the first element of the stream ([rocq#18827](https://github.com/rocq-prover/rocq/issues/18827), reported in 2024 and still open). The OCaml compiler compiles a `match` on an integer so that it takes the wrong branch ([ocaml#15443](https://github.com/ocaml/ocaml/issues/15443), reported on December 1, 2026).
+
+    A verified compiler closes this gap. It comes with a machine-checked proof that the code it generates behaves like the source program. Combined with a proof about the source program, this gives a guarantee about the code that actually runs. [CompCert](https://compcert.org)[[7](#leroy-cacm09)], written in Rocq, does this for C, and[CakeML](https://cakeml.org), written in HOL4, does it for ML. CertiRocq does it for Rocq.
+
+    AI now writes much of the world’s software [[8](#github26), [9](#pichai26)], including compilers [[10](#carlini26)] and runtimes [[11](#lucas26)]. There is an emerging idea that AI should use proof assistants like Rocq, Lean, or Isabelle/HOL to verify the software it writes. The proof checker removes the need to trust the AI. A verified compiler removes the need to trust the tools between the verified program and the executable. What is left to trust is the statement of the theorem, the semantics of the target code, and the proof checker.
+
+    ## What does the end-to-end theorem say?
+
+    In plain words, the theorem guarantees that **if a well-typed Rocq program evaluates to a value, then the C code that CertiRocq generates for it returns the same value, unless the garbage collector runs out of memory and aborts.**
+
+    What does “the same value” mean? For programs that return plain data (i.e., first-order data, such as numbers, booleans, lists, or trees), the answer is simple: the C code computes, laid out in memory, exactly the tree of constructors that Rocq computes.
+
+    For other results, such as functions, the C code returns a closure, but the theorem does not say what the closure computes.
+
+    Here is the statement of the theorem, from [`theories/Codegen/pipeline_correctness_C.v`](https://github.com/CertiRocq/certirocq/blob/main/theories/Codegen/pipeline_correctness_C.v):
+
+        Theorem CertiRocq_C_correct (o : Options)
+            (p : Ast.Env.program) (* The AST of the typed Rocq term *)
+            (pc : Clight.program) (* The compiled C program *)
+            gc_inv tb tofs h m v
+            (* [p] is well-typed *)
+            (hwt : ∥ @TemplateProgram.wt_template_program config.extraction_checker_flags p ∥)
+            (* The inductive mapping of [o] is well-formed *)
+            (hmap : wf_template_inductives_mapping p.1 (Pipeline_utils.inductives_mapping o)) :
+          (* CertiRocq, with the verified passes only, compiles [p] to [pc] *)
+          verified_options o ->
+          C_program o p hwt hmap = Some pc ->
+          (* The collector and the pointer test of the runtime meet their specifications, and the
+             thread info at [tb, tofs] is set up in the memory [m] *)
+          (forall cenv, collector_ok cenv (globalenv pc) gc_inv (gc_aborted pc)) ->
+          is_ptr_spec (globalenv pc) ->
+          (forall cenv, tinfo_ok cenv (globalenv pc) gc_inv h [] m tb tofs) ->
+          (* [p] evaluates to [v] *)
+          TemplateProgram.eval_template_program p v ->
+          (* [body] returns the layout of [v], or the collector aborts the program *)
+          (exists w m', call_evaluates pc bodyId [Vptr tb (Ptrofs.repr tofs)] m w m' /\
+                        layout p.1 (globalenv pc) m' v w) \/
+          collector_aborts_in pc bodyId [Vptr tb (Ptrofs.repr tofs)] m.
+
+    In words, the hypotheses require that:
+
+    - the program `p` is well-typed,
+    - CertiRocq compiles `p` to the C program `pc` with the verified passes only,
+    - the program uses no registered primitives and no inductive types remapped by`CertiRocq Extract Inductives`, and
+    - the garbage collector and the runtime’s pointer test meet their specifications, and the memory is set up before the call.
+
+    The conclusion says that if `p` evaluates to `v`, then the C function `body` of the compiled program `pc` returns a value `w` that represents `v` in memory (defined by the `layout` relation), unless the garbage collector aborts the program.
+
+    ### Down to assembly code
+
+    A second theorem, in[`theories/Compiler/compile_io_correct.v`](https://github.com/CertiRocq/certirocq/blob/end-to-end/theories/Compiler/compile_io_correct.v), composes CertiRocq’s proof with CompCert’s. For a function `f : A -> B` on first-order data, CertiRocq generates a whole C program that reads a value `a`of type `A` from its standard input and prints the value of `f a`. If the input is the printed form of a well-typed value `a`, the assembly code that CompCert generates from this program prints exactly the value of `f a` and exits with code 0, or runs out of memory.
+
+    ### Assumptions and limitations
+
+    - **The runtime.** The garbage collector and the pointer test are written in C, and the theorem assumes that they meet their specifications. For the second theorem, the same holds for the functions that read and print characters. The garbage collector has its own correctness proof [[12](#wang-oopsla19), [13](#wang-arxiv26)], but the two proofs are not connected yet. Connecting them is not straightforward. Each proof describes the collector in its own terms, and one has to prove that what the collector’s proof guarantees is exactly what the compiler’s proof assumes. Specifications of separately verified components rarely line up out of the box.
+    - **Quoting, printing, and running the compiler.** These steps around the proved passes are not verified. Quoting the Rocq program into MetaRocq’s syntax tree and
+  error:
+  fetched_at: '2026-12-08T04:02:22Z'
+archived_at: '2026-12-08T04:02:22Z'
