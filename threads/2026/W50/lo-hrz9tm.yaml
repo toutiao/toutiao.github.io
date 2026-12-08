@@ -1,0 +1,141 @@
+---
+post:
+  id: lo-hrz9tm
+  source: lobsters
+  title: 'What AI math is like: a look into the sub-n-log-n multiplication algorithm'
+  url: https://vitalik.eth.limo/general/2026/12/07/what_ai_math_is_like_a_look_into_the_sub-n-log-n_multiplication_algorithm.html
+  hn_url: https://lobste.rs/s/hrz9tm
+  score: 13
+  author: andyc
+  posted_at: '2026-12-08T00:14:13Z'
+  fetched_at: '2026-12-08T17:49:15Z'
+  article_url: https://vitalik.eth.limo/general/2026/12/07/what_ai_math_is_like_a_look_into_the_sub-n-log-n_multiplication_algorithm.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-08T17:49:28Z'
+  raw_comment_count: 2
+  tags:
+  - ai
+  - math
+comments:
+- id: lo-psk1oo
+  parent_id: '0'
+  author: k749gtnc9l3w
+  text: |-
+    This might be more of a confirmation example (a lot of time what gives LLMs advantage is the readiness to smash together known things in a way that is just necessarily complex and painful enough to write down to remain underprioritised by entities with qualia; and also the ability to pattern-match across the entire literature). On the other hand, this part might be there to stay whatever happens to huge-model economics.
+    And in the conclusion the crypto rumours are hypothesized as being N^1/2 → N^1/3 improvement in ECC attacks (N being more or less 2 to the power of number of bits).
+  score: 5
+  posted_at: '2026-12-08T07:53:10Z'
+- id: lo-bsc6vd
+  parent_id: '0'
+  author: sfp
+  text: |-
+    My hot take is that fixation on f(n) = O(g(n)) is ultimately a waste of time, despite being an absolutely essential tool that all programmers should understand.
+    I say this having worked on fast algorithms for solving PDEs in academia, where the entire game is trying to put these lego bricks together in clever ways to see if you can get an O(n log^2 n) down to O(n log n). At least in applied math, we do numerical studies where we measure the runtime of our code after implementing it. This rarely happens in TCS, as far as I can tell, where the only game is trying to make the function in your Landau smaller.
+    There are other, more precise ways of doing asymptotics. Instead of figuring out f(n) = O(g(n)), you could shoot for f(n) = g(n) + O(h(n)), where now you've gone through the trouble of figuring out what your leading term actually is. This is much more useful and precise, but also quite a lot more work. In applied math, at least, many classical algorithms in numerical linear algebra (think algorithms for computing LU decompositions or SVDs) are done this way, but the algorithms are much simpler and more structured.
+    There is also the field of analytic combinatorics which is supposed to provide some useful tools for getting more precise asymptotic estimates for other kinds of algorithms.
+    Maybe with LLMs we can now get the hard work done in order to improve the quality of these estimates instead of continuing to sweep these crazy constants under the rug.
+  score: 2
+  posted_at: '2026-12-08T17:07:42Z'
+article:
+  url: https://vitalik.eth.limo/general/2026/12/07/what_ai_math_is_like_a_look_into_the_sub-n-log-n_multiplication_algorithm.html
+  title: 'What AI math is like: a look into the sub-n-log-n multiplication algorithm'
+  fetch_status: success
+  content: "# What AI math is like: a look into the sub-n-log-n multiplication algorithm
+    \n  \n   \n   \n\nRecently, AI has made a significant number of algorithmic discoveries:
+    [sub-n-log-n integer multiplication](https://github.com/openai/math/tree/main/preprints/Integer-multiplication-below-n-log-n-September-23-2026),
+    [matrix multiplication in O(n)](https://github.com/openai/math/blob/main/preprints/Matrix-Multiplication-Nine-Fourths-October-2-2026/README.md),
+    [disproving the exponential time hypothesis](https://openai.com/index/building-scientific-understanding-with-academic-communities/),
+    a [quantum quasi-polynomial attack on lattices](https://quantumcomputingreport.com/anthropic-publishes-ai-discovered-quasi-polynomial-quantum-algorithm-for-structured-lattices/),
+    and there are reports of more cryptographic attacks soon to come. As of the time
+    of this writing, the most-feared is a rumored O(n) attack on elliptic curves,
+    which would move some existing real-world cryptography deployments into the realm
+    of (albeit very very expensive) practical attackability. However, most - but not
+    all - of the results appear \"galactic\" - impressive asymptotic runtimes, but
+    with constant factors so large that they do not matter at any practical sizes.\n\n**This
+    article will describe in detail one of the above results - specifically, how sub-n-log-n
+    multiplication works**. The goal of this is not to gain any direct value from
+    a particular multiplication algorithm that is galactic and in any case [already
+    not optimal](https://binaryverseai.com/fft-complexity-openai-proof/). Rather,
+    it's to shine a light on some deeper questions that the above results have caused
+    many of us to start pondering:\n\n- What is AI math like? What _kind_ of algorithms
+    are the AIs coming up with?\n- Where does the galacticness come from?\n- What
+    does this imply about advancements that AI will bring in the future? Where might
+    the ceilings be?\n\n## Sub n-log-n multiplication, at a high level\n\nTo understand
+    sub-n-log-n multiplication, we need to first understand the \"classic\", quite
+    elegant, \\(O(n \\* log(n)^{1+\\epsilon})\\) algorithm for multiplying two integers.
+    Here is how it works:\n\nThe core ingredient is the [Fast Fourier Transform (FFT)](https://vitalik.eth.limo/general/2019/05/12/fft.html)
+    (note: sometimes you will see people saying \"number-theoretic transform\" (NTT)
+    instead). The algorithm:\n\n- Split two integers into a base \\(b\\), each with
+    \\(w\\)digits\n- Choose a modulus \\(m\\) such that \\(w\\*(b-1)² \\lt m\\)\n-
+    FFT the values. This reversibly converts the digits into a form in which multiplication
+    can be done point-by-point, with no cross-terms\n- Multiply point-by-point\n-
+    Inverse-FFT the values back\n- Read the new digits off, applying carries\n\nThe
+    algorithm is \\(O(n \\* log(n)^{1+\\epsilon})\\) because:\n\n- Each FFT has width
+    \\(\\frac{n}{log(n)}\\) values (modulus is \\(\\approx log(n)\\) bits to avoid
+    overflows)-\n- Depth \\(\\approx log(n)\\)\n- The multiplications over the modulus
+    are themselves \\(O(log(n)^{1+\\epsilon})\\)\n- Hence, the total work is \\(\\frac{n}{log(n)}
+    \\* log(n) \\* log(n)^{1 + \\epsilon} = O(n \\* log(n)^{1+\\epsilon})\\)\n\n##
+    Implementing an FFT with Walshes\n\nIn our improved algorithm, we will keep the
+    above fundamental structure, except we will implement the FFT (and inverse FFT,
+    which as you can see above is basically the same thing with a tiny tweak) in a
+    different and asymptotically more efficient way.\n\nHere, instead of working over
+    a power-of-two width, we will work over a width that is a product of distinct
+    primes. As it turns out, if you reorder \\(p\\_1 \\* p\\_2 \\* ... \\* p\\_k\\)
+    values into a k-dimensional hyper-rectangle, where index \\(x\\) in the full list
+    gets put into position \\((x\\ mod\\ p\\_1, x\\ mod\\ p\\_2\\ ...\\ x\\ mod\\
+    p\\_k)\\), then you do a size \\(p\\_i\\) FFT along each axis, and then you shift
+    back, you get a valid FFT of the whole thing. Here's what this looks like for
+    3 × 5:\n\nFor this kind of decomposition, you can only use each prime once. Hence,
+    as the width goes up, the primes you use will get bigger and bigger - scaling
+    roughly with \\(log(w)\\). Fortunately, we have efficient - less _concretely_
+    efficient but still asymptotically\\(O(n \\* log(n)^{1+\\epsilon})\\) - ways to
+    do these FFTs. One of these is [Rader's algorithm](https://en.wikipedia.org/wiki/Rader's_FFT_algorithm).
+    Here's what a size-3 Rader looks like internally:\n\nThe core ingredient in each
+    of the Raders is the \"\\(\\sqrt{NOT}\\) gate\", the 2×2 matrix that we multiply
+    the pair of values by in each \"butterfly\" step. This matrix is called \\(\\sqrt{NOT}\\)
+    because if you apply it twice it sends \\((a, b)\\) to \\((b, a)\\). Larger Raders
+    are similarly a mix of \\(\\sqrt{NOT}\\) matrices and per-item multiplications
+    at specific points.\n\nNow, here is the core trick. Instead of doing the FFTs
+    along each dimension (ie. each prime) one after the other, we do all of them in
+    parallel. We structure it so that the butterflies are done _at the same time_
+    wherever possible. Whenever there are butterflies happening along k dimensions
+    simultaneously, we replace them with a k-dimensional Walsh transform.\n\nThe paper
+    also uses a different advanced FFT algorithm that similarly can be broken down
+    into parts that get tensored with each other: [Bluestein's algorithm](https://en.wikipedia.org/wiki/Bluestein's_FFT_algorithm).\n\nNow,
+    what is a k-dimensional Walsh transform? The simplest definition to understand
+    is: it's the function that you get by arranging \\(2^k\\)numbers into a \\(k\\)-dimensional
+    hypercube and then applying the \\(\\sqrt{NOT}\\) matrix along one dimension at
+    a time. But the point here is that we will have an algorithm that can do k-dimensional
+    Walsh transforms - at least if \\(k\\) is large and there's a heck of a whole
+    lot of transforms that can be run in a batch - _just a little bit faster_.\n\n(_Technically,
+    this is slightly different from what's formally called a Walsh transform, but
+    the two are equivalent and can be transformed into each other with a simple per-element
+    multiplication layer)_\n\n## Implementing a Walsh with slightly less than O(n
+    \\* log(n)) work\n\nNow, let's focus on the remaining problem. You have a heck
+    of a lot of Walshes, and you want to compute them slightly faster. First, let's
+    remember what a Walsh is. You have \\(2^k\\) values in a \\(k\\)-dimensional hybercube,
+    and you apply the \\(\\sqrt{NOT}\\) matrix along one axis (ie. dimension) at a
+    time.\n\nWe'll depict it like this:\n\nAt each point, we track each hypercube's
+    \"type\" (the AI paper uses \"frame\"). The type refers to the \"step\" along
+    a Walsh that a partially-Walshed hypercube is at. You can add or subtract together
+    hypercubes of the same type, but not of different types. For now, we are representing
+    types via a bitfield, the 1s are the axes that have already been transformed along.\n\nNow,
+    let's do something that is not yet useful, but is interesting. Let's say we have
+    two Walshes. One thing that is valid to do is: instead of treating the starting
+    state as \\(000...0\\) and the ending state as\\(111...1\\), you can make the
+    starting state whatever you want, as long as the ending state is the exact opposite.
+    Here, we'll make the starting state \\(100...0\\) and the ending state \\(011...1\\):\n\nNow,
+    let's add some more moving parts. We will introduce a \"shear\" phase that does
+    a series of additions and subtractions, to put X into the position of the Y and
+    vice versa:\n\nHere, you can already see the goal that we are getting towards.
+    The left value starts at \\(100...0\\) and ends at \\(111...1\\), and the right
+    value starts at \\(000...0\\) and ends at \\(011...1\\). So in principle, we're
+    only moving \\(2k-2\\) steps. But there's a problem: to get the right value to
+    be in a compatible \"type\" to the left value, we need to flip its first bit to
+    \\(1\\) at some point, and then we need to flip it back to \\(0\\). So we're still
+    doing \\(2k\\) steps. That is what the remaining construction will be fixing.\n\n(We're
+    also doing extra linear work with the shears, but remember: Walshes are super-linear
+    and linear work is linear, so rea"
+  error:
+  fetched_at: '2026-12-08T17:49:28Z'
+archived_at: '2026-12-08T17:49:28Z'

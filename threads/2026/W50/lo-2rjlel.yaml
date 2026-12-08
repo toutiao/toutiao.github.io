@@ -1,0 +1,219 @@
+---
+post:
+  id: lo-2rjlel
+  source: lobsters
+  title: Modern cryptography is fast, so you have no excuse for continuing to use
+    C and Assembly
+  url: https://kerkour.com/rust-fast-cryptography
+  hn_url: https://lobste.rs/s/2rjlel
+  score: 16
+  author: blainehansen
+  posted_at: '2026-12-07T20:22:45Z'
+  fetched_at: '2026-12-08T17:49:15Z'
+  article_url: https://kerkour.com/rust-fast-cryptography
+  article_fetch_status: error
+  article_fetched_at: '2026-12-08T17:49:27Z'
+  raw_comment_count: 17
+  tags:
+  - cryptography
+  - rust
+comments:
+- id: lo-d2o2dz
+  parent_id: '0'
+  author: orib
+  text: |-
+    Often, the reason for assembly isn't performance, but timing guarantees.
+    It's worth reading what goes into it: https://www.bearssl.org/constanttime.html
+    C already gives insufficient control in many cases.
+  score: 48
+  posted_at: '2026-12-07T21:22:37Z'
+- id: lo-zrsfbt
+  parent_id: '0'
+  author: fazalmajid
+  text: There is such a thing as side-channels, and a high-level language cannot give
+    you guarantees against it.
+  score: 9
+  posted_at: '2026-12-07T21:31:33Z'
+- id: lo-axyvbm
+  parent_id: '0'
+  author: bitshift
+  text: |-
+    37.2% of vulnerabilities in cryptographic libraries are memory safety issues, while only 27.2% are cryptographic issues.
+
+    It's a bigger number of issues, and they're still important to address, but it's only bigger by ten percentage points. Kind of a weak start to the article.
+
+    Today, C and Assembly are the most used languages to develop cryptographic libraries because "we need to squeeze every CPU cycle" (there also are concerns about constant-time operations, but it will be the topic of a future article).
+
+    That's a shame, because constant-time operations are IMHO the stronger argument for why assembly: in order to have complete control over how the computer does what it does (for some definition of "complete"). To me, which languages provide constant-time guarantees is more interesting than which language is fastest or most readable.
+    And to be clear, I think that high-level is still the way to go—overall I agree with their conclusion! I just feel like they could have made a better argument for it.
+  score: 13
+  posted_at: '2026-12-07T21:39:55Z'
+- id: lo-6ubiac
+  parent_id: '0'
+  author: chinmay
+  text: |-
+    Here is the pure-Rust version:
+
+
+    $a = _mm256_add_epi32($a, $b);
+
+
+    Another great perk of pure-Rust cryptography is its portability: the same code compiles and works on the 300 platforms that the Rust compiler can target. This is not the case for cryptographic libraries written in C / Assembly which at least need a C compiler, even if they have a Rust wrapper.
+
+    How is it any more portable if you're using intrinsics anyway? And what do the latter two sentences even mean? C needs a C compiler, Rust needs a Rust compiler, yes.
+  score: 23
+  posted_at: '2026-12-07T22:10:27Z'
+- id: lo-zszhi5
+  parent_id: '0'
+  author: dzwdz
+  text: |-
+    Today, C and Assembly are the most used languages to develop cryptographic libraries because "we need to squeeze every CPU cycle"
+
+    Who are you quoting?
+    I did a quick search online to find some justifications why crypto libraries still use C. The first result I found was WolfSSL's Why C Remains the Gold Standard for Cryptographic Software. It doesn't mention performance at all; its other arguments seem pretty sensible to me. Monocypher also comes to mind.
+
+    The comparison between languages doesn't feel fair. The OpenSSL asm-in-perl mess is notoriously hard to read - I don't think it's a good example of what crypto written in C/Assembly looks like. (For starters, it's written in Perl). libsodium's implementation would be a more fair comparison.
+    There's also Monocypher, which is probably as clean as it gets. Admittedly, it's not vectorized. but modern cryptography is fast, so you have no excuse-
+    I'm not sure if comparing cryptographic primitives makes much sense anyways? They're going to usually be pretty straightforward code, with no branches or input-dependent memory accesses - so you're very unlikely to have memory safety errors there.
+    Issues are instead going to occur in the "glue" between them, and implementations of higher level protocols (TLS?) - and memory safe languages do have an advantage there! Remember the recent OpenSSL issue?
+    edit: I've realized that the example Rust code can be directly ported to C. Not tested, obviously. Maybe you could get by without using a macro too? Point being, this comparison is pointless.
+
+
+    Another great perk of pure-Rust cryptography is its portability: the same code compiles and works on the 300 platforms that the Rust compiler can target. This is not the case for cryptographic libraries written in C / Assembly which at least need a C compiler, even if they have a Rust wrapper.
+
+    What platform has a Rust compiler but doesn't have a C compiler? I usually see portability used as an argument against Rust, so this is odd to see.
+
+    Our world is running on software, so we'd better make it safe, and the only way forward is pure Rust [emphasis mine], not C or Assembly wrappers.
+
+    I'm pretty sure there are some other memory-safe languages out there, come on.
+  score: 12
+  posted_at: '2026-12-07T22:16:39Z'
+- id: lo-yhffuc
+  parent_id: '0'
+  author: tuxes
+  text: |-
+    I'm not so sure. If optimising compilers need to be aware of these side-effects anyway (see below) is it so strange to imagine this for other languages?
+    From https://www.cl.cam.ac.uk/archive/rja14/Papers/whatyouc.pdf
+
+    Many code properties that are critical to security and safety, such as the time code takes to execute, are hard for a programmer to control because of the side-effects of compiler optimizations.
+    Previous work has tried to deal with side-effects by distrusting the compiler and verifying the generated code. However this leads to secure code being broken by compiler updates.
+    The arms race between attacker and defender may be inevitable, but the defender
+    should not have to fight her toolsmith as well.
+    We propose that compilers should explicitly support controls for implicit properties such as execution time and the zeroing of sensitive data after use.
+  score: 8
+  posted_at: '2026-12-07T23:04:19Z'
+- id: lo-59yp58
+  parent_id: '0'
+  author: muvlon
+  text: I mean it could. It's just that none of the ones people use (C included) can.
+    There are high-level languages designed with this specific goal in mind, such
+    as FaCT, but they're mostly of academic interest so far.
+  score: 4
+  posted_at: '2026-12-07T23:13:20Z'
+- id: lo-z9okqq
+  parent_id: '0'
+  author: chinmay
+  text: Ok I think the second sentence means that you need to have a (finicky) C toolchain
+    as part of your build even if your application is written in Rust if you're using
+    wrappers.
+  score: 3
+  posted_at: '2026-12-07T23:50:21Z'
+- id: lo-7f86px
+  parent_id: '0'
+  author: johnklos
+  text: Yeah. That's marketing bullshit meant to trick Rust fanbois who don't know
+    any better.
+  score: -6
+  posted_at: '2026-12-08T00:47:07Z'
+- id: lo-yh1wlx
+  parent_id: '0'
+  author: clflushopt
+  text: Thomas Pornin wrote a nice paper on the subject https://eprint.iacr.org/2025/435.pdf
+    where he discusses the  pessimistic case where at some point it will be infeasible
+    to do so, he covers the case of JIT'd code in general where runtime information
+    gathering can cause scenarios where e.g. if a key is used repeatedly the compiler
+    treats it as a constant and re-uses to further optimize more code. Most tools
+    designed for this sit on the verification side but not the annotation side see
+    https://crocs-muni.github.io/ct-tools/. In LLVM I recall there was a push for
+    adding constant-time annotations to the IR https://discourse.llvm.org/t/rfc-constant-time-coding-support/87781
+    but I don't know how far it got or if it was accepted.
+  score: 3
+  posted_at: '2026-12-08T01:26:45Z'
+- id: lo-rzldrw
+  parent_id: '0'
+  author: rtpg
+  text: |-
+    I remember once trying to intentionally make a timing attack on a python script. It was just a flask server and it took a string and it did a character-by-character comparison, and I was just querying via an attack script on localhost.
+    For the life of me I could not see any visible difference in timing. It really sucked cuz I was really trying to convince myself that you can't handwave all the layering.
+    But this link to the 2003 paper in that article might give me space to retry!
+  score: 5
+  posted_at: '2026-12-08T01:56:57Z'
+- id: lo-36brko
+  parent_id: '0'
+  author: rtpg
+  text: |-
+    I think the idea here is that if you have some ASM/C crypto lib with Rust bindings, it might be a bit futzy to point your Rust program to wasm and "just" have it all work. Toolchain messiness.
+    In a sense if it's all Rust you "just" have to solve Rust problems. If it's Rust + ASM/C now you're solving Rust problems and "how do I tie this all together" problems and ASM/C problems.
+    Like if you're using intrinsics in Rust then you reach for the right little macro directives and you're done for your weirdo wasm target
+  score: 2
+  posted_at: '2026-12-08T01:58:42Z'
+- id: lo-juojh6
+  parent_id: '0'
+  author: BenjaminRi
+  text: Network latency is often much higher than the CPU time difference for different
+    non-matching strings. Because the measurements are so noisy, perhaps you have
+    more luck with an approach where you sample many times, filter outliers and average
+    the time of the remaining data points. This is roughly what I do when I want to
+    synchronize time across networked devices to a high degree of accuracy. But, quite
+    frankly, getting down to nanoseconds precision is nigh impossible, even on LAN.
+    And this is what you may need if the timing of executing a few more CPU instructions
+    has to be measured.
+  score: 6
+  posted_at: '2026-12-08T10:10:30Z'
+- id: lo-92yocq
+  parent_id: '0'
+  author: essen
+  text: Is it just me or is the suggested alternative to using pure assembly and C
+    just using Rust wrapper functions calling pure assembly?
+  score: 1
+  posted_at: '2026-12-08T15:13:48Z'
+- id: lo-eewohp
+  parent_id: '0'
+  author: essen
+  text: |-
+    My thoughts exactly.
+    No offense to the author but this makes zero sense.
+    Also, is the rust compiler back-end not sharing the same gcc back-end as with C?
+  score: 2
+  posted_at: '2026-12-08T15:21:00Z'
+- id: lo-4ntdit
+  parent_id: '0'
+  author: toastal
+  text: |-
+    Today, C and Assembly are the most used languages to develop cryptographic libraries because "we need to squeeze every CPU cycle"
+
+
+    But the world has moved on
+
+    Correct me if I’m wrong, but I can link to OpenSSL, LibreSSL, BearSSL, WolfSSL, libsodium, & friends from any language with C bindings (so basically all of them)—which is good reason to have shared crypto libraries everyone in C & Assembly, which most language often default to wrapping. What good are these Rust libraries at large if they are on a Rust island?
+  score: 1
+  posted_at: '2026-12-08T15:27:00Z'
+- id: lo-xuuftp
+  parent_id: '0'
+  author: fanf
+  text: The Rust example uses SIMD intrinsics which are somewhat like writing the
+    corresponding instruction using inline asm. The difference is that the intrinsic
+    corresponds to a model of what the instruction does, and the optimizer is able
+    to understand that model whereas inline asm is treated as an opaque blob. So the
+    optimizer is able to take care of register selection, and sometimes it can optimize
+    a sequence of intrinsics to fewer instructions than the programmer wrote.
+  score: 1
+  posted_at: '2026-12-08T17:09:40Z'
+article:
+  url: https://kerkour.com/rust-fast-cryptography
+  title:
+  fetch_status: error
+  content:
+  error: 'gate: too_short'
+  fetched_at: '2026-12-08T17:49:27Z'
+archived_at: '2026-12-08T17:49:28Z'

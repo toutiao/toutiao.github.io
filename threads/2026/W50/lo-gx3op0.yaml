@@ -1,0 +1,137 @@
+---
+post:
+  id: lo-gx3op0
+  source: lobsters
+  title: How to Stop Generic Type Explosion in Rust
+  url: https://edvong.com/stop-generic-type-explosion/
+  hn_url: https://lobste.rs/s/gx3op0
+  score: 15
+  author: blainehansen
+  posted_at: '2026-12-07T20:28:11Z'
+  fetched_at: '2026-12-08T17:49:15Z'
+  article_url: https://edvong.com/stop-generic-type-explosion/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-08T17:49:29Z'
+  raw_comment_count: 2
+  tags:
+  - compilers
+  - rust
+comments:
+- id: lo-zjhbpm
+  parent_id: '0'
+  author: tad
+  text: |-
+    I have gone down this rabbit hole many times. It stopped when I started asking myself what it is that I am building: is this an API for users of a library, or is this a programming language that needs to compile down to my API?
+    Viewed that way, most of these rules-engine-shaped things either end up as poorly-implemented DSLs with witness types and Ctx-like objects passed around, or they end up as config files and "type-checked" when loading from disk. I am not sure anyone likes fighting a type checker for a DSL that itself is built on a type-checked language, but we find ourselves building these things because we started out with a programming API and we want to make invalid constructions impossible with a type system for that API, whether or not the underlying language makes that easy (or possible) to do.
+    So maybe do yourself a favor and work at a lower level of abstraction in Rust, and build your DSL in something more suitable for building and type-checking DSLs. Or not, sometimes these rabbit-holes are fun!
+  score: 8
+  posted_at: '2026-12-08T01:13:04Z'
+- id: lo-83ihhw
+  parent_id: '0'
+  author: lilyball
+  text: The Erase trait doesn’t seem to be doing anything here, the code that calls
+    the method is doing so on a concrete type rather than a generic one.
+  score: 2
+  posted_at: '2026-12-08T11:09:37Z'
+article:
+  url: https://edvong.com/stop-generic-type-explosion/
+  title: How to Stop Generic Type Explosion in Rust - Edmond Vong
+  fetch_status: success
+  content: "# How to Stop Generic Type Explosion in Rust\nContents \n1. [How Generics
+    Spiral Out of Control](https://edvong.com/stop-generic-type-explosion/#how-generics-spiral-out-of-control)
+    \n  1. [1. Control Flow and Function Abstraction Hit a Wall](https://edvong.com/stop-generic-type-explosion/#1-control-flow-and-function-abstraction-hit-a-wall)\n
+    \ 2. [2. Monomorphization Bloat in the Compiler Backend](https://edvong.com/stop-generic-type-explosion/#2-monomorphization-bloat-in-the-compiler-backend)\n2.
+    [Generics Belong Only at the Type-Safety Boundary](https://edvong.com/stop-generic-type-explosion/#generics-belong-only-at-the-type-safety-boundary)\n3.
+    [Breaking the Chain with an Erase Trait](https://edvong.com/stop-generic-type-explosion/#breaking-the-chain-with-an-erase-trait)\n4.
+    [Lazy Error Sealing](https://edvong.com/stop-generic-type-explosion/#lazy-error-sealing)\n5.
+    [Putting This Architecture to Work in Kova](https://edvong.com/stop-generic-type-explosion/#putting-this-architecture-to-work-in-kova)\n\nThere
+    is a popular tendency in the Rust ecosystem, often treated as a mark of clever
+    design: stuffing all state and syntax structure into generic type parameters.\n\nMany
+    type-heavy designs get carried away with this kind of \"compile-time magic,\"
+    wrapping another layer of generics around the return type on every method call.
+    It feels neat until the compiler spits out dozens of lines of nested type errors,
+    or outright refuses to build just because you tried to append a filter dynamically
+    inside an `if` branch.\n\nIn [the previous post](/bypass-orphan-rule), we opened
+    a generic `<Ctx>` slot on our core traits to hand third-party type extensibility
+    back to the user. That got us around the orphan rule, but it immediately introduces
+    another hazard: generics in Rust are **contagious**. Once a low-level trait takes
+    a generic parameter, the outer structs that hold or pass it around are usually
+    forced to carry that parameter too. Without clear boundaries, a local type marker
+    will creep up the call chain and drag the entire library into a mire of heavy
+    generics.\n\nTo cut off generic contagion, you need a clear view of your type-safety
+    boundaries: **where a generic parameter should appear, and the exact instant it
+    must disappear**.\n\n* * *\n\n## How Generics Spiral Out of Control\n\nLet's start
+    with a familiar engineering scenario.\n\nSuppose we are writing a compile-time
+    checked rule matcher, such as a route filter or query builder. Carrying over the
+    design from the last post, we have a value conversion trait `ToVal<Ctx>` parameterized
+    by a context marker `Ctx`, a trait `Compatible<T>` that checks type compatibility,
+    and a strongly typed field definition `Field<T>`:\n\n    pub trait ToVal<Ctx =
+    ()> {\n        fn to_val(&self) -> Value;\n    }\n    \n    pub trait Compatible<T>
+    {}\n    \n    pub struct Field<T> {\n        pub name: &'static str,\n        _marker:
+    PhantomData<T>,\n    }\n\nNow we want to express a comparison rule like `age.gt(18)`.
+    The most intuitive approach is to define a `Rule` struct that verifies the input
+    value `V` is compatible with the field type `T`, and then stores the field, operator,
+    and value:\n\n    pub struct Rule<T, V, Ctx> {\n        pub field: Field<T>,\n
+    \       pub op: &'static str,\n        pub val: V,\n        _marker: PhantomData<Ctx>,\n
+    \   }\n    \n    impl<T> Field<T> {\n        pub fn gt<V, Ctx>(self, val: V) ->
+    Rule<T, V, Ctx>\n            where\n                V: Compatible<T> + ToVal<Ctx>
+    {\n            Rule { field: self, op: \">\", val, _marker: PhantomData }\n        }\n
+    \   }\n\nTaken alone, this step looks harmless. The trouble starts when users
+    need to combine rules across different fields.\n\nSuppose a user writes two rules:
+    `age.gt(18)` and `name.eq(\"alice\")`. The first has the type `Rule<i32, i32,
+    Ctx>`, while the second has the type `Rule<String, &str, Ctx>`. In Rust, these
+    are two completely different, **heterogeneous types**. They cannot live in the
+    same `Vec`.\n\nTo combine heterogeneous rules inside a single `Matcher` builder,
+    you are usually forced to introduce a recursive generic container like `And<L,
+    R>` to bind them together at the type level:\n\n    pub struct And<L, R>(pub L,
+    pub R);\n    \n    pub struct Matcher<R> {\n        pub rule: R,\n    }\n    \n
+    \   impl<R> Matcher<R> {\n        pub fn and<T, V, Ctx>(self, next: Rule<T, V,
+    Ctx>) -> Matcher<And<R, Rule<T, V, Ctx>>> {\n            Matcher { rule: And(self.rule,
+    next) }\n        }\n    }\n\nLook closely at the return type of `.and()`: `Matcher<And<R,
+    Rule<T, V, Ctx>>>`.\n\nWith just two rules, the type signature is already nesting
+    inward. Worse, every subsequent method call appends the static types of its current
+    arguments straight onto the outer container's type signature.\n\nIn the current
+    Rust ecosystem, plenty of libraries that rely heavily on recursive generic modeling,
+    such as certain parser combinators, web routing trees, or compile-time checked
+    ORMs, go all the way down this road. They not only pack every syntax node into
+    generics, but also encode the entire trajectory of a method chain into the builder's
+    return type.\n\nThis design looks fine in a simple demo, but the moment you put
+    it into a real production project, you hit two dead ends:\n\n### 1. Control Flow
+    and Function Abstraction Hit a Wall\n\nBecause each `.and()` call returns a brand-new
+    Rust type, you cannot even write a basic `if` branch:\n\n    let mut matcher =
+    Matcher::new();\n    \n    if let Some(min_age) = req.min_age {\n        // ❌
+    Compile error: expected `Matcher<()>`, found `Matcher<And<(), Rule<i32, i32, AppCtx>>>`\n
+    \       matcher = matcher.and(age.gt(min_age));\n    }\n\nThe `matcher` variable
+    does not have the same type before and after entering the `if` branch. For the
+    same reason, you cannot stack conditions dynamically in a `for` loop, nor can
+    you pass `matcher` to a regular helper function `fn apply_filter(m: ???) -> ???`.
+    A matcher with seven or eight rules expands into a generic tree nested more than
+    a dozen levels deep, which is impossible to write out by hand.\n\nIn the end,
+    these libraries are forced to provide an `.into_boxed()` escape hatch to box the
+    statically dispatched generic tree back into a dynamically dispatched trait object
+    (`Box<dyn Trait>`). As a result, you still pay the compile-time cost of generic
+    inference for the first half of the chain, and then take on the runtime cost of
+    vtable dispatch anyway.\n\n### 2. Monomorphization Bloat in the Compiler Backend\n\nRust
+    handles generics through monomorphization: every distinct combination of generic
+    parameters generates a separate copy of function machine code in the LLVM backend.\n\nIn
+    the type-accumulating design above, `Matcher` eventually has to call `.compile()`
+    or `.eval()` to execute the syntax tree. Because every rule chain produces a unique
+    `Matcher<And<And<...>>>` type, LLVM is forced to duplicate the entire underlying
+    processing pipeline hundreds of times and compile it from scratch over and over,
+    even though every copy is doing the exact same tree traversal and rendering work.
+    Once a project pulls in a library like this, incremental compile times quickly
+    spiral out of control. Change a single line in a filter condition, and compilation
+    and linking stall.\n\n* * *\n\n## Generics Belong Only at the Type-Safety Boundary\n\nOrdinary
+    static type checking ends up in this state because many heavily generic designs
+    fall into a common misconception: assuming that strict compile-time checking requires
+    keeping the field type `T` and the input value type `V` attached to the struct
+    all the way to the final step.\n\nKeeping `T` and `V` on the `Rule` struct is
+    what turns `age > 18` and `name == \"alice\"` into heterogeneous types. Because
+    they are heterogeneous, the design is forced to invent the recursive `And<L, R>`
+    container. And once you step onto that path, the type gymnastics never stop.\n\nTo
+    fix this, let's step back and trace `age.gt(18)` from creation to execution, to
+    see the exact moments when those generic parameters actually do real work.\n\n1.
+    **The first boundary (when `age.gt(18)` is call"
+  error:
+  fetched_at: '2026-12-08T17:49:29Z'
+archived_at: '2026-12-08T17:49:29Z'

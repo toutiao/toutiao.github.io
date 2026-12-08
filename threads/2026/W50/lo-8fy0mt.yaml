@@ -1,0 +1,139 @@
+---
+post:
+  id: lo-8fy0mt
+  source: lobsters
+  title: Finding a zero-day RCE in Zoom's custom video codec
+  url: https://mrbruh.com/zoom/
+  hn_url: https://lobste.rs/s/8fy0mt
+  score: 25
+  author: mtlynch
+  posted_at: '2026-12-08T01:29:41Z'
+  fetched_at: '2026-12-08T17:49:15Z'
+  article_url: https://mrbruh.com/zoom/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-08T17:49:26Z'
+  raw_comment_count: 1
+  tags:
+  - security
+comments:
+- id: lo-sdbzfb
+  parent_id: '0'
+  author: eyberg
+  text: '"I reported this and basically showed that I could get remote code execution
+    locally by injecting a malicious video frame into the decoder function. But I
+    couldn’t do it remotely because"'
+  score: 2
+  posted_at: '2026-12-08T15:14:39Z'
+article:
+  url: https://mrbruh.com/zoom/
+  title: Finding a zero-day RCE in Zoom's custom video codec | MrBruh's Epic Blog
+  fetch_status: success
+  content: |-
+    # Finding a zero-day RCE in Zoom’s custom video codec
+
+    TLDR: Found a Zoom zero-day RCE that is still unpatched.
+
+    I had recently read A Security’s writeup where they used AI to find a Zoom zero-day RCE in under 24 hours. I thought it’d be funny if a human could do the same and time how long it took for comparison.
+
+    I do not recommend anyone else do this, but I ended up working on this for four days straight, starting at 8 am each day and finishing at around 2 am the following morning. In total I estimate I spent about 60 to 70 hours researching.
+
+    So to start with, I went ahead and loaded the Linux zoom binary in IDA Pro. One slight problem: the zoom binary was over 300 Megabytes and ended up taking over 3 hours for my poor laptop to finish loading.
+
+    IDA Pro had found 500 thousand functions, I spent a couple hours digging through it but I could feel my remaining brain cells turning to mush by the second. So I decided to work smarter, not harder.
+
+    I extracted Zoom for the other three platforms (Windows, macOS and Android) and found that they are all modular instead of being one big monolithic executable.
+
+    The nice thing about modular software is that the libraries they use need to “export” the name and location of any functions they intend to use. Zoom’s first-party binaries and libraries export a total of 70 thousand function names and locations across 148 files. This is extremely useful in figuring out what files do what functionality.
+
+    Part way through my four day marathon, one of the files I looked at was zlt.dll.
+
+    I checked the exports and saw several references to a “Decoder” and “Encoder”. Given that Zoom is used for teleconferencing, I figured that zlt.dll was either a video or audio codec.
+
+    So I searched the strings for “codec”, and what do you know, I found a bunch of strings containing stuff like “Width”, “Height”, “Framerate” and reference to a video file format called .yuv. So at this point it was pretty clear zlt.dll is a video encoder/decoder.
+
+    A custom video encoder/decoder made by Zoom is a goldmine for vulnerabilities, it is such a well known issue that in 2025 a $20k bounty was announced if someone was able to make the memory safe (rust) variant of FFMpegs AV1 encoder as quick as the existing C implementation.
+
+    To be precise, this seems to be a custom implementation of an H.264 video decoder/encoder written by Zoom in C++.
+
+    So after a bunch more digging, I found a video-decoder-related (virtual) function table that looked like this:
+
+    In C++ it would look something like this:
+
+    class zltCDecodeSession { public: virtual ~zltCDecodeSession(); virtual int Init(); virtual int Uninit(); virtual int Decode(zltFrameIn*, zltFrameOut*); // sub_1800307E0 virtual int Dispatch(uint32_t cmd, void* in, void* out); virtual int GetParam(int id, void* out); virtual int SetParam(int id, int* arg); };
+
+    If we follow the “Decode” function down the chain, we find something interesting.
+
+    Decode internal
+
+    Software decoding
+
+    Frame Init
+
+    There are two different types of “frames” we care about in the FrameInit function, an SPS and SEI frame.
+
+    An SPS frame contains metadata for the video frames that follow it, for example it contains the width and height of the video. SEI frames follow an SPS frame and contain additional video metadata such as captions or HDR information.
+
+    For any non SPS frames, the width and height are pulled from the last SPS frame and bitpacked into “picDims”.
+
+    Further through the function, for SPS frames they hardcode a 5120 byte buffer size. For all other frames, the buffer size is set to 2 * Width * Height that the previous SPS frame specified.
+
+    This size is then passed into sub_180097D90 which allocates the memory for the frame to be loaded into.
+
+    The problem with this is that attackers could trigger a buffer overflow in two separate ways.
+
+    - Create a SPS frame that is larger than 5120 bytes in size
+
+    - Create a valid SPS frame stating that the video has dimensions of 1x1, meaning that only a couple of bytes are allocated for the subsequent SEI frame. Then follow that up with a SEI frame larger than the buffer.
+
+    ## Exploitation
+
+    Now to be completely honest, this is where my skills start to run dry. Binary exploitation is by far my biggest weakness.
+
+    In CTFs I have been able to find the vulnerable code, but I never seem to be able to turn that into a shell. So I at this point, turn to a Chinese LLM model to help PoC this so I can report it to Zoom.
+
+    What the Chinese model (no not Alice Huang) came up with was actually pretty smart. After the video frame in loaded in the buffer, is it then parsed by a subsequent function.
+
+    What you could do is overwrite the vtable that pointed to that function’s location with the location of malicious shellcode, which you could also embed in the malicious video frame.
+
+    After the buffer is overflowed with our malicious payload, it gets “parsed” but execution instead jumps into our malicious shellcode. Once that happens, you could do anything such as launching calculator, or installing remote access software onto their system.
+
+    GLM managed to create a shoddy proof of concept that would load Zoom into memory and then jump execution to the decoder function with a malicious video frame as the input. This would reliably run shellcode and lead a Linux command of my choice to run.
+
+    ## Live proof of concept
+
+    The obvious next step is to trigger this live, and remotely from a different device. This, unfortunately, is where issues started to occur.
+
+    This specific path to trigger the vulnerable decoder requires a setting called “Scalable Video Coding” to be enabled. This is where anyone in the meeting can upload multiple different video “layers”.
+
+    Each layer has a different video quality, such as 1080p, 720p and 360p. Other clients in the meeting can choose which video quality they want to receive. This allows for flexibility, as some people may have better or worse internet connections than others.
+
+    The problem is that Zoom’s servers decide if, per client, the multi-layer path is enabled. There is almost zero transparency on what is required for Zoom to enable this.
+
+    My best guess is that it depends on the quality of your internet connection, and how powerful your computer is.
+
+    I spent about two weeks all up, and even with the help of the LLMs I was not able to get Zoom to enable SVC in a real meeting. I assume it was because my laptop had a pretty weak iGPU or because my internet is really slow.
+
+    I did not realise this until writing this up, but Zoom on macOS does not require SVC to be enabled for the vulnerable parser to be used. It’s still not of any use though as I don’t own a Mac and am not going to buy one just for this.
+
+    ## Reporting
+
+    I reported this four months ago in August, and given that I wasn’t able to trigger this remotely I was not expecting a bug bounty payout. Or even if I did, I was not expecting to get the full $50k payout.
+
+    So anyhow, I reported this and basically showed that I could get remote code execution locally by injecting a malicious video frame into the decoder function. But I couldn’t do it remotely because of the SVC bit not being enabled, and asked Zoom for what the requirements were to enable it and if they could tell me I would return with a full proof of concept.
+
+    Zoom responded two months later.
+
+    Client does not have an overflow issue. The POC invokes the encoding interface directly via a hook, thereby bypassing the pre-encoding stream check;
+
+    (and closed the report as Informative - Closed)
+
+    In short, Zoom was saying that this buffer overflow was not exploitable because the attacker does sanitisation before encoding the video to make sure that it’s not corrupted in any way.
+
+    The problem is that this does not matter in the slightest, as any real attacker can just bypass or disable any client side sanitisation.
+
+    I confirmed that there was no sanitisation that I had missed on the victim’s end, and there is nothing that would prevent a custom crafted video frame from reaching them.
+
+    So I
+  error:
+  fetched_at: '2026-12-08T17:49:26Z'
+archived_at: '2026-12-08T17:49:27Z'

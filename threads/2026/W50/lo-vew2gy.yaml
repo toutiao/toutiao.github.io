@@ -1,0 +1,161 @@
+---
+post:
+  id: lo-vew2gy
+  source: lobsters
+  title: If you use Tokio, you should override the default allocator
+  url: https://dial9-rs.github.io/blog/allocator-contention-in-a-tokio-service/
+  hn_url: https://lobste.rs/s/vew2gy
+  score: 18
+  author: fanf
+  posted_at: '2026-12-07T22:33:54Z'
+  fetched_at: '2026-12-08T17:49:15Z'
+  article_url: https://dial9-rs.github.io/blog/allocator-contention-in-a-tokio-service/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-08T17:49:27Z'
+  raw_comment_count: 9
+  tags:
+  - performance
+  - rust
+comments:
+- id: lo-w4b5mo
+  parent_id: '0'
+  author: riking
+  text: |-
+    Severe copy editing issues, e.g.:
+
+    jemalloc is an alternative to the glibc allocator that Rust uses by default.
+
+    But a few paragraphs later, explaining how it isn't used by default and you need to enable it.
+    The true sentence is "that the Rust compiler uses".
+  score: 5
+  posted_at: '2026-12-08T07:11:09Z'
+- id: lo-owujof
+  parent_id: '0'
+  author: veqq
+  text: Very tangential, but I run Janet with jemalloc which gives like 50% speedups
+    on anything big enough to need GC. It's just `make LDFLAGS='-rdynamic -ljemalloc'
+    when building.
+  score: 3
+  posted_at: '2026-12-08T09:05:54Z'
+- id: lo-1xgq1n
+  parent_id: '0'
+  author: invlpg
+  text: |-
+    That sentence is unclear, granted, but I believe the intended reading is that the glibc allocator is the one that rust uses by default; i.e. grouped like:
+
+    jemalloc is an alternative to the (glibc allocator that Rust uses by default)
+  score: 16
+  posted_at: '2026-12-08T09:20:01Z'
+- id: lo-ngnoxq
+  parent_id: '0'
+  author: m0th
+  text: Rust uses the system allocator by default. On systems where glibc is the default,
+    it's that. It's not glibc on windows, musl-based distributions, etc.
+  score: 3
+  posted_at: '2026-12-08T10:27:52Z'
+- id: lo-o4lbbz
+  parent_id: '0'
+  author: xx
+  text: Only tangentially related, but for those of you using Amazon Ion in production,
+    how is it? What made you choose it over something like msgpack or CBOR?
+  score: 2
+  posted_at: '2026-12-08T12:31:04Z'
+- id: lo-mzro7o
+  parent_id: '0'
+  author: remmyfoo
+  text: |-
+    This seeming resurgence of people (re)discovering this feels vaguely ironic.  I guess Rust's switch away from using jemalloc by default on supported targets some 8 years ago has fallen out of the collective memory by now.  Overall it was the right choice of course, but I wonder what can be done to make this less of a pitfall.
+    On the other hand, the state of the issue trackers for both the jemalloc and mimalloc crates make me feel a bit uncomfortable.  Feel like parts of the Rust ecosystem which could do with more love.
+  score: 3
+  posted_at: '2026-12-08T13:13:23Z'
+- id: lo-9z0qop
+  parent_id: '0'
+  author: valdemar
+  text: 'It used to be the default, but Rust was changed to use the system allocator
+    back in 2019: https://blog.rust-lang.org/2019/01/17/Rust-1.32.0/#jemalloc-is-removed-by-default'
+  score: 3
+  posted_at: '2026-12-08T13:53:32Z'
+- id: lo-pkte55
+  parent_id: '0'
+  author: mqudsi
+  text: You might want to look at/play with snmalloc instead; it’s a much smaller
+    codebase (with 34 open issues on GitHub).
+  score: 1
+  posted_at: '2026-12-08T16:20:34Z'
+- id: lo-vu5reo
+  parent_id: '0'
+  author: mqudsi
+  text: |-
+    Came across this on Twitter a few days ago; it’s a very painful read but makes a good point. The analysis could use additional rigor however; I feel like the specific structures they are (de)serializing and the allocation patterns used by the ion serde impl crate are possibly surfacing specifically worst-case behavior here.
+    One thing about the tokio multithreaded runtime is that it employs work stealing only as an optimization; at least on paper, it tries to keep tasks on the same core they started on when/where possible, so really pathological cross-core alloc/dealloc patterns (which are a well-known Achilles heel of many allocators not designed to handle that scenario from the very start) aren’t supposed to crop up in standard backend processing patterns. While this particular slowdown might be alleviated by using a more modern allocator, it would probably behoove anyone similarly affected to explore how tasks are being dispatched/distributed/resumed across cores as there is a whole host of other slowdowns associated with moving work between cores.
+  score: 1
+  posted_at: '2026-12-08T16:32:11Z'
+article:
+  url: https://dial9-rs.github.io/blog/allocator-contention-in-a-tokio-service/
+  title: If you use Tokio, you should override the default allocator
+  fetch_status: success
+  content: |-
+    Table of Contents
+
+    - [The problem](#the-problem)
+      - [Replicating the problem in production](#replicating-the-problem-in-production)
+      - [Normalizing by the amount of work](#normalizing-by-the-amount-of-work)
+      - [What dial9 showed](#what-dial9-showed)
+    - [Why freeing on another thread is expensive](#why-freeing-on-another-thread-is-expensive)
+    - [Confirming the hypothesis](#confirming-the-hypothesis)
+    - [Other fixes](#other-fixes)
+    - [Change Log](#change-log)
+
+    > This is a guest post from Matthew Pope. I spend a lot of time telling folks to not use the default allocator, this post captures a lot of the "why." — Russell
+
+    > _AI was used to assist with organizing and editing this post, and was especially helpful at criticizing me whenever I contradicted myself._
+
+    > Adding a glossary for folks not familiar with the Rust ecosystem — Russell
+
+    Glossary:
+
+    - [**Tokio**](https://dial9-rs.github.io/blog/allocator-contention-in-a-tokio-service/tokio.rs) is an async runtime for the Rust programming language. It's main job is running your code when some async event is ready (e.g. a network packet you were waiting on). In Rust, to use `async fn` you must use a runtime of some kind. Although not the only async runtime, Tokio is one of the most popular options.
+    - **`jemalloc`** is an alternative to the `glibc` allocator that Rust uses by default. `tikv-jemallocator` is a crate to make it usable in Rust; it was first used by the TiKV database (hence the name). JEMalloc is optimized for multithreaded applications where `glibc` malloc is not.
+
+    My team is building a multi-threaded Rust service on Tokio. Our serialization and deserialization were many times slower in production than in any benchmark I could run locally, and it was jeopardizing the entire project,but it turned out that the serialization library was only a minor part of the problem. Once we figured out that we were seeing symptoms of contention for the global allocator, one of the most impactful fixes ended up being very simple.
+
+        #[global_allocator]
+        static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
+
+    With a two-line change to replace the system allocator (glibc's `malloc`, since we run on Linux) with [`tikv-jemallocator`](https://crates.io/crates/tikv-jemallocator), we were able to cut serialization and deserialization time by more than half at the median and by about 40% at p99.
+
+    [![Hourly p50, p90, and p99 server-side latency for the identity operation from September 9 to 18. At the point marked switch to jemalloc, p50 drops from about 20 ms to 9 ms, p90 from about 30 ms to 15 ms, and p99 from about 49 ms to 28 ms, and all three stay flat afterward.](/blog/allocator-contention-in-a-tokio-service/latency-graph.png)](/blog/allocator-contention-in-a-tokio-service/latency-graph.png)
+    _Hourly server-side latency percentiles for the identity operation, which is almost entirely serialization and deserialization. Switching the global allocator to jemalloc cut latency by more than half at the median and by about 40% at p99, and it stayed there._
+
+    If you have a concurrent Rust application and allocator frames are noticeable in your flame graph, one of the first steps you should consider is [changing the global allocator](https://nnethercote.github.io/perf-book/build-configuration.html#alternative-allocators). Though it was not the only fix we needed, it was a simple change with a high payoff.
+
+    This problem is not caused by Tokio, nor is it unique to Tokio. It can happen whenever many heap allocations are passed or shared between threads, whether you use Tokio, Rayon, `std::thread`, or anything else that runs work on multiple threads. Tokio happens to make it easy to do without even trying.
+
+    ## The problem
+
+    We're building a service in Rust that runs pluggable business logic against structured data, at high request rates and with tight latency targets. Clients send requests to it as [Amazon Ion](https://amazon-ion.github.io/ion-docs/), which we chose for its rich types, self-describing nature, and efficient binary format. Every request takes the same path through the service. A Tokio worker reads the HTTP payload, deserializes it into our domain model using [ion-rs](https://github.com/amazon-ion/ion-rust), and dispatches the work to a separate worker pool (the business logic can't share threads with the async runtime). The worker pool runs the business logic and hands back a response, which a Tokio worker serializes and sends back to the client.
+
+    [![Sequence diagram with three participants: client, Tokio server worker, and business logic worker pool. The client sends an Ion request to the Tokio server worker, which deserializes it and allocates the domain model. The worker dispatches the work to the business logic worker pool, which runs the business logic, drops the request, and allocates the response. The pool returns the response to the Tokio server worker, which serializes it, drops the response, and sends the Ion response to the client.](/blog/allocator-contention-in-a-tokio-service/sequence-diagram.png)](/blog/allocator-contention-in-a-tokio-service/sequence-diagram.png)
+
+    We knew that `ion-rs` was not as fast as the more mature `ion-java`. On single-threaded tests, `ion-rs` 1.0.1 read our payloads at a little less than half the throughput of `ion-java`. However, it came as a surprise when some of our initial CPU profiles suggested that more than 40% of the total CPU work done in production was related to serialization and deserialization, so we started to dig deeper.
+
+    ### Replicating the problem in production
+
+    To measure Ion (de)serialization in isolation, we added an identity operation to the service. It deserializes an Ion request (ranging 40–400 kB in this case) into our domain model, performs trivial business logic (i.e., the identity function), and serializes it straight back. Nothing significant happens in the request, so changes to Ion (de)serialization show up directly in latency (and we have specific metrics for it too), and we can profile it under real load. We also have a traffic file that we captured from real-world traffic so that we know we have representative data. (The identity operation is also the worst case for Ion (de)serialization. More on that later.)
+
+    The identity operation confirmed the problem. Our server-side p50 latency was more than 9× the client-side p50 latency of the equivalent identity operation on the Java system the service is replacing. Comparing our server-side latency to their client-side latency understates the gap, so the real number is worse. However, a parser that is ~2.3× slower doesn't explain a 9× gap, and local benchmarks only confounded the problem. When I benchmarked the same payloads single-threaded on a development server with an older CPU (Graviton2 rather than the Graviton4 we run in production, but the same vCPU count and memory), the results were still much faster than in production.
+
+    ### Normalizing by the amount of work
+
+    It is hard to compare a benchmark with production using elapsed time alone. Real payloads vary in size and shape, so they don't all do the same amount of work. To get a slightly more stable point of comparison, I divided the request size by the deserialization time to get a throughput in MB/s.
+
+    | Workload | Binary Ion deserialization throughput |
+    | --- | --- |
+    | Identity operation in production (Graviton4) | 12 MB/s |
+    | Real traffic, where application code dominates (Graviton4) | 28 MB/s |
+    | Same payloads, single-threaded benchmark (Graviton2) | 38 MB/s |
+
+    The same deserialization code was more than twice as fast on real traffic as on the identity operation. In other words, deserialization got cheaper in_absolute_ terms when the requests also had real work to do. This suggested that the parser was not the (primary) bottleneck, and I began to suspect that some resource had contention that was specific to the Ion (de)serialization portion of the code. At first, I suspected thread oversubscription, with threads wait
+  error:
+  fetched_at: '2026-12-08T17:49:27Z'
+archived_at: '2026-12-08T17:49:27Z'
