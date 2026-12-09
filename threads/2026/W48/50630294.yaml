@@ -5,14 +5,11 @@ post:
     storage'
   url: https://masondata.ai/
   hn_url: https://news.ycombinator.com/item?id=50630294
-  score: 88
-  author: ''
+  score: 114
+  author: tagspace
   posted_at: '2026-11-24T16:11:52Z'
-  fetched_at: '2026-11-25T03:58:44Z'
-  article_url: https://masondata.ai/
-  article_fetch_status: success
-  article_fetched_at: '2026-11-25T03:58:44Z'
-  raw_comment_count: 16
+  fetched_at: '2026-12-09T20:09:35Z'
+  raw_comment_count: 23
 comments:
 - id: '50632359'
   parent_id: '50630294'
@@ -143,6 +140,143 @@ comments:
   text: There are too many software projects…
   score: 0
   posted_at: '2026-11-25T01:12:45Z'
+- id: '50639297'
+  parent_id: '50630294'
+  author: aiexplore369
+  text: this seems to be promising with clickhouse great work !keep t rolling !
+  score: 0
+  posted_at: '2026-11-25T06:46:47Z'
+- id: '50639510'
+  parent_id: '50630294'
+  author: kfk
+  text: Have you considered other data sources? The idea is solid, I design Enterprise
+    data warehouses for a living and with AI I have been wondering what&#x27;s going
+    to be next. Redshift&#x2F;Snowflake, etc., have their pros but they don&#x27;t
+    come with predefined ingestion and access control.<p>Another question, how do
+    you scale duckdb to multi user reads? I guess for you it&#x27;s 1 file behind
+    a node service? A typical data warehouse could have 1,000 concurrent users on
+    a Monday morning.<p>And any thoughts on temporary access tokens for odbc? A la
+    <a href="https:&#x2F;&#x2F;medium.com&#x2F;@shashwat_singh&#x2F;hashicorp-vaults-dynamic-secrets-for-temporary-access-6e2391bd8ef9"
+    rel="nofollow">https:&#x2F;&#x2F;medium.com&#x2F;@shashwat_singh&#x2F;hashicorp-vaults-dynamic-...</a>.
+    This is because I would rather not give any real password to AI agents.
+  score: 0
+  posted_at: '2026-11-25T07:18:54Z'
+- id: '50640238'
+  parent_id: '50639510'
+  author: tagspace
+  text: 'hey kfk. Yeah, we&#x27;ve definitely been thinking about the potential for
+    other datasources.  E.g. we already have use-cases internally where being able
+    to ingest from clickhouse, SQS and S3 would be big wins.  Do you have particular
+    sources in mind?<p>Great question about scalability.  Mason right now has really
+    been built for the BI use case, where you have lots of sporadic adhoc queries.  It
+    does this really well by dedicating every CPU to every query as it comes in, so
+    it responds as quickly as possible. But, internally we also deal with lots of
+    customer-facing analytics usecases, which is more like the case you describe:
+    1,000 concurrent users accessing a dashboard concurrently.  For that case, the
+    easiest thing to do is to simply give your machine more CPU and RAM (that will
+    get to surprisingly far), but then beyond that we&#x27;d need to allow scaling
+    the Mason readers horizontally.  Definitely something we&#x27;re going to look
+    into.<p>ODBC is an interesting use-case.  Not something we come across alot.  Can
+    i ask what your use-cases are there?'
+  score: 0
+  posted_at: '2026-11-25T09:17:58Z'
+- id: '50641623'
+  parent_id: '50630294'
+  author: guy_louzon
+  text: |-
+    Sounds cool. so basically you created a PostgreSQL compatible layer on columnar db
+    so any software on top it is &quot;mostly&quot; indifferent ?
+  score: 0
+  posted_at: '2026-11-25T12:42:54Z'
+- id: '50641933'
+  parent_id: '50641623'
+  author: tagspace
+  text: Exactly.  Any tool that can talk to postgres can talk to it.
+  score: 0
+  posted_at: '2026-11-25T13:18:38Z'
+- id: '50680454'
+  parent_id: '50630294'
+  author: hodgesrm
+  text: 'Hi! Looks like a fun project. The quick setup is very attractive. Question:
+    I get that you convert from row to column format, but it leaves me curious about
+    the following issues.<p>1. Data partitioning. OLTP databases tend to partition
+    by primary keys, whereas real-time analytics databases partition by time, and
+    also depend on correct ordering of rows for fast query and good compression. How
+    do you optimize the layout so that the column store achieves optimal performance?<p>2.
+    Updates to data. For similar reasons updates are very expensive in column storage.
+    ClickHouse (my &quot;home&quot; database) largely operates on immutable data for
+    this reason. How do you handle this?<p>3. Schema migration. What happens when
+    the upstream schema changes?<p>These weren&#x27;t prominent in your docs so I
+    figured it would be best to ask directly.'
+  score: 0
+  posted_at: '2026-11-28T18:22:10Z'
+- id: '50762021'
+  parent_id: '50680454'
+  author: tagspace
+  text: Hi @hodgesrm. Yeah, good questions. We actually spent quite a bit of time
+    on exactly these topics.<p>What Mason is optimised for:<p>- We&#x27;ve purposefully
+    optimised Mason for BI use-cases, rather than dashboard use-cases. i.e. we wanted
+    it to be fast for p95 of all adhoc queries thrown at it, rather than being fast
+    for p99 of a fixed set of queries. Optimising to be fast for dashboards (where
+    you know the shapes to expect) is very different to optimising for humans and
+    agents throwing different queries at it every day. We wanted Mason to be ideal
+    for the latter.<p>Storing data for optimal performance:<p>- i&#x27;m sure you
+    know this, but just for context for anyone else reading this comment - OLAP (column-based)
+    databases (like Duckdb and Clickhouse) store their data as columns, rather than
+    rows, and each column is split into &quot;chunks&quot; of values (~8k rows per
+    chunk in clickhouse, or ~122k rows per chunk in duckdb) and the primary way to
+    make queries fast is to reduce the number of chunks that need to be processed
+    by the engine to answer any given query.<p>- we tested storing data in primary-key
+    order, but what we found is that for most production postgres databases, the order
+    in which the rows were inserted into the database aligns very closely with the
+    time column that we usually want to filter on (usually created_at). And duckdb
+    automatically stores min-max values for every column of every chunk, with nothing
+    to declare. So, by storing data in duckdb in the order they&#x27;re stored in
+    postgres, most time-based filters instantly reduce the number of chunks that need
+    to be processed down to just a few. Making it typically very fast for time-based
+    queries.<p>- where the above sort order falls down is for pk-based row lookups
+    when the key is random (e.g. UUIDs), which we found are still remarkably common
+    in BI-like query loads (usually you start by doing an aggregate, but then you
+    want to drill down into particular rows). For these tables Mason stores a sorted
+    pk-to-row lookup, and rewrites incoming queries to use it to find the row. This
+    took a single-row lookup on 100M rows from ~13 seconds to ~100ms.<p>- beyond sort-order,
+    the other way to get more performance out of duckdb is to reduce how much data
+    each chunk takes, so that less is read from disk and more fits in memory. This
+    is where compression comes in, and mason will automatically sample each column,
+    during the first sync, and choose the appropriate compression method for that
+    column (e.g. short or repeated values get dictionary compression, long unique
+    values get ZSTD)<p>- a 3rd type of query that is remarkably common is aggregating
+    by time (day &#x2F; week &#x2F; month &#x2F; etc.) and doing so for different
+    timezones. We found that a significant amount of the query processing time was
+    spent converting timestamps to the appropriate granularity (especially when the
+    query isn&#x27;t for UTC). Mason now automatically stores, beside every timestamptz
+    column, a 15-min bucketed version of that column. And Mason rewrites incoming
+    GROUP BY time queries to use that column instead. On a sample of 50M rows, this
+    sped up non-UTC queries by 6-7x (less once joins are involved). The column is
+    written at insert (or update) time, so the read queries never need to pay the
+    cost.<p>Handling updates:<p>- most of the production databases we work with have
+    a mix of inserts and updates, so it was important for us that Mason handles update
+    workloads correctly, and keeps up with them.<p>- our decision (described above)
+    to store data in the order they were inserted into postgres was also driven by
+    this requirement. By storing in that order, it means that inserts can just be
+    appended to the end of our duckdb tables, so staying in-sync with postgres is
+    not a processing-heavy operation.<p>- for updates in duckdb, the expensive part
+    is usually finding the row (and chunks) to update. For tables with random keys,
+    Mason uses the pk-to-row lookup (described above) to find the rows to update,
+    rather than scanning the whole key column, which keeps the steady trickle of updates
+    fast. Large batches of changes are grouped together and applied every few seconds.<p>-
+    the one part that is harder to keep up-to-date is the pk-to-row lookup itself.
+    We don&#x27;t write to it on every insert. Instead, rows added since it was last
+    built are read directly from the end of the table, and the lookup is rebuilt in
+    the background once those new rows pass 1% of the table. So lookups and updates
+    are never delayed waiting for it.<p>- updates do leave dead rows behind in duckdb,
+    so Mason also watches each table and compacts it in the background when enough
+    space is wasted, without interrupting the main flow.<p>Schema migration:<p>- we
+    don&#x27;t currently do anything clever here. When a postgres table is changed,
+    Mason will automatically resync the new table in full. The previous synced data
+    keeps serving until the new data is swapped in.
+  score: 0
+  posted_at: '2026-12-04T15:21:16Z'
 article:
   url: https://masondata.ai/
   title: 'Mason: a drop-in Postgres read replica for analytics'
@@ -174,4 +308,4 @@ article:
     · 4&nbsp;vCPU · 16&nbsp;GiB&nbsp;RAM · EBS&nbsp;gp3"
   error:
   fetched_at: '2026-11-25T03:58:44Z'
-archived_at: '2026-11-25T03:58:53Z'
+archived_at: '2026-12-09T20:10:08Z'

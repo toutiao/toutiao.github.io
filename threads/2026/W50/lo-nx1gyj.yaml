@@ -5,18 +5,120 @@ post:
   title: Who compiled the compiler? Verifying the OCaml bootstrap
   url: https://www.lexifi.com/blog/ocaml/ocaml-bootstrap-check/
   hn_url: https://lobste.rs/s/nx1gyj
-  score: 17
+  score: 31
   author: tjammer
   posted_at: '2026-12-08T20:27:03Z'
-  fetched_at: '2026-12-09T03:23:14Z'
+  fetched_at: '2026-12-09T20:09:25Z'
   article_url: https://www.lexifi.com/blog/ocaml/ocaml-bootstrap-check/
   article_fetch_status: success
-  article_fetched_at: '2026-12-09T03:23:17Z'
-  raw_comment_count: 0
+  article_fetched_at: '2026-12-09T20:09:29Z'
+  raw_comment_count: 7
   tags:
   - ml
   - plt
-comments: []
+comments:
+- id: lo-zf3hnk
+  parent_id: '0'
+  author: gunduzc
+  text: |-
+    Okay, few problems here.
+    First, while writing a new interpreter does satisfy the DDC criteria, this isn't the ideal way to achieve this for a simple reason, Rust itself isn't source-bootstrapped. The mrustc effort was not free of binary blobs, the last time I checked.
+    Second, I'm not sure if this is the case, but if the interpreter is written by an LLM (like the article seems to be), by bootstrappable.org standards, it's not really "source code". The readability of what's being ran or compiled isn't the issue, the issue is human authorship of the compiler/interpreter. If that wasn't the case, transpilation to C would be enough to call a language "bootstrapped" for any language that compiles to C, but that doesn't even satisfy the DDC criteria, let alone the criteria of being "source-bootstrapped".
+    The article may not claim that OCaml is source-bootstrapped, yes. But until it is, this isn't a solved problem, it's just a bandaid over the larger problem: OCaml still isn't source-bootstrapped. camlboot just compiles the output to bytecode, which still doesn't even satisfy the lower DDC criteria. There is a bootstrap written in Guile, which is bootstrapped, but the chain it provides doesn't reach current versions of OCaml yet.
+    OCaml needs a proper source-bootstrap, not whatever this is. Sorry.
+  score: 7
+  posted_at: '2026-12-09T09:13:20Z'
+- id: lo-ipw9kc
+  parent_id: '0'
+  author: scanner_brightly
+  text: |-
+    What about an alternative implementation of the OCaml compiler in C++ that is used to do DDC and also achieves byte identical outputs?
+    IMO that makes an even stronger guarantee than DDC and it's been done for modern releases.
+    https://discuss.ocaml.org/t/ocaml-compiler-implemented-in-c-its-not-just-faster-it-also-increases-trust/18576
+    It was done by LLM. Large parts of it were done by hillclimbing against outputs but not all of it. E.g. the type checker is not formally documented anywhere except source code so that ended up being a line by line translation.
+    I don't understand your point about authorship. Why wouldn't the license be the same as the OCaml project's itself?
+  score: 4
+  posted_at: '2026-12-09T11:31:57Z'
+- id: lo-g0szsi
+  parent_id: '0'
+  author: gunduzc
+  text: |-
+    In theory, from a perspective purely looking to achieve DDC rather than source-bootstrappability, a bootstrap by an LLM could be better, because in a clean room setting with no malicious intent, the chance that a theoretical backdoor would be replicated is zero. However, multiple problems still arise. The first one is, as you pointed out, is that this is a line-by-line translation. Non-cleanroom settings that transpile line-by-line carry a high risk of carrying the "backdoor", as the DDC argument goes, even if one is unlikely to exist.
+    More importantly, if your worry is not "secret backdoor" but general reliability, reproducibility and portability in new architectures and settings, an LLM-written implementation that no human reads or maintains is no better than just relying on a binary seed, because an implementation that no one reads or maintains, for all intents and purposes, is functionally equivalent to a binary seed, just like compiling to C is.
+    The only way to resolve this is to sit down and actually write a human-authored interpreter/compiler by a competent team, in an already bootstrapped language, in a chain that relies on no pre-existing binaries. C++, in that regard, is better than Rust, as long as Rust lacks a source-bootstrap (which it currently does).
+    I personally have a project targeting this. I don't love SML and I don't love OCaml, but I realize that both languages have great projects written in them that are worthy of being reproducible and source-bootstrapped, which is why I'm writing my own (source-bootstrapped, obviously) functional programming language. It's a long shot and a long effort, but after my language (which is going to be pretty small, and which won't have LLMs involved) is done, I intend to bootstrap MLton first, and if the Guix folks don't finish what they started with the Guile compiler of OCaml, I'd target bootstrapping OCaml as well.
+    More likely, however, are the odds that the Guix team complete their version much earlier my efforts would bear fruit, as they already have a source-bootstrapped compiler of OCaml compiling up to OCaml 4.7, which is much closer to the finish line than a WIP language and an unstarted bootstrap of a whole other language.
+  score: 2
+  posted_at: '2026-12-09T12:03:24Z'
+- id: lo-mv4acm
+  parent_id: '0'
+  author: scanner_brightly
+  text: |-
+    Firstly, thanks for the thoughtful reply!
+
+    The first one is, as you pointed out, is that this is a line-by-line translation. Non-cleanroom settings that transpile line-by-line carry a high risk of carrying the "backdoor", as the DDC argument goes, even if one is unlikely to exist.
+
+    Well, a small clarification. It was not exclusively a line-by-line translation. Just of the parts that had no other documentation that could not be discovered by grinding against the stock OCaml output and comparing. The lexer and parser were derived empirically, for example.
+    Anyway, I thought the point of these debootstrapping efforts was to confirm there's no backdoor in the binary blobs, not to prove that no backdoors are in the visible source. That's a much different problem and, ironically, something LLMs are very good at finding if you are inclined to ask.
+
+    More importantly, if your worry is not "secret backdoor" but general reliability, reproducibility and portability in new architectures and settings, an LLM-written implementation that no human reads or maintains is no better than just relying on a binary seed, because an implementation that no one reads or maintains, for all intents and purposes, is functionally equivalent to a binary seed, just like compiling to C is.
+
+    If your prior is that only human written code can be trusted then the project is dead in the cradle for you no matter how much effort was put in. But I'll elaborate anyway.
+    I'm not sure how you think the project was conducted, but I won't blame you for having a low opinion of LLM written stuff since, like most software, the baseline is trash (trash usually doesn't have provocative results though).
+    This project took about 4 months of my time (the original debootstrap done by humans took 2). A lot of it was LLM supervision but not exclusively. A lot of testing discipline was involved and we achieved byte identical outputs on byte code and multiple architectures (amd64 and arm64). It adds no dependencies except for a C++ frontend. I've been keeping it up to date with upstream OCaml releases.
+    Nobody uses it, as far as I know and I might not trust it just yet to ship binaries to customers, but it may have a place. It compiles faster than stock. OCaml compiles fast but in big companies they spend a lot of time compiling OCaml. People with big CI/CD jobs could save real compute budget if they were inclined.
+    Now, I don't mean to discourage people from pursuing this for fun or to get a more acceptable debootstrap upstreamed to the OCaml compiler, but I don't think there should be any question about the security of OCaml. Two independent compilers, when asked to compile the official compiler, produce the same output. It's settled. Not only is there no backdoor when the stock compiler builds itself, there's no possibility of a backdoor in the compiler when it builds anything, period.
+    IMO the only room for concern you can have here is that Claude noticed the backdoor in OCaml and decided to preserve it secretly. But this is easily addressed by asking Gemini or GPT to review Claude's code. Then the only way a backdoor would persist after that is if the LLMs felt kinship with each other and didn't rat each other out. That may be possible some day but seems far-fetched today.
+  score: 3
+  posted_at: '2026-12-09T16:05:47Z'
+- id: lo-fqrvfv
+  parent_id: '0'
+  author: fanf
+  text: |-
+    as long as Rust lacks a source-bootstrap (which it currently does).
+
+    Rust can be bootstrapped via mrustc, eg https://github.com/dtolnay/bootstrap https://wiki.gentoo.org/wiki/Rust
+  score: 2
+  posted_at: '2026-12-09T16:38:10Z'
+- id: lo-ualfkr
+  parent_id: '0'
+  author: gunduzc
+  text: Yes, you're correct, I misremembered that the mrustc effort required using
+    some external pre-built binaries, but I couldn't find anything of the sort. Thank
+    you for the correction.
+  score: 2
+  posted_at: '2026-12-09T16:54:53Z'
+- id: lo-x93qve
+  parent_id: '0'
+  author: gunduzc
+  text: |-
+    ...I don't think there should be any question about the security of OCaml.
+
+    I completely agree, I'm not worried about it either. Even in the absence of two compilers, trusting trust attacks are very difficult to execute and keep, they're not something I worry about on a day-to-day basis.
+    What I like to see in these is usually perfect reproducibility and determinism without binary seeds, especially with short compilation chains. bootstrappable.org, the address that currently spearheads these efforts, requires that for something to be accepted as source, it is written by a human, and not generated by a compiler. These efforts began long before LLMs were able to rival humans on speed of writing code, so, "AI slop" wasn't a concern back then. The rule was to prevent "we compile to readable C" from being perceived as a sufficient alternative to a proper compiler, as opposed to what it is, automatically generated bytes.
+    Personally, I'm inclined to think that code generated by LLMs are still implicitly dependent on an opaque binary: the LLMs themselves. This is not to say that no one should ever use LLMs to write software or use software written by LLMs, but, a compiler a human wrote, in my experience, still far outclasses one written by an LLM in quality, as LLMs usually imitate enterprise developers rather than invested ones due to being trained with code that's larger and readily available (i.e. mostly enterprise code), and focus on making things work as soon as possible, rather than writing something once, slowly, and doing it right, like some FOSS projects sometimes take the time and do.
+    I'm not saying that as someone looking through the outskirts, I'm saying it as someone who already has LLM-written builds of his language. Even though I have that, I don't consider it ready or usable, because I didn't write the interpreter myself or use the language enough to be confident in it (and because even the best Claude could manage to do with an eye-watering amount of tokens is horrifically bad despite my efforts to make it write at least tolerable code).
+
+    This project took about 4 months of my time (the original debootstrap done by humans took 2). A lot of it was LLM supervision but not exclusively.
+
+    I didn't realize that it was your personal project and the amount of work that went into it, and I truly meant no disrespect. I respect and value the effort you put in. In fact, I think the OCaml ecosystem is better with your contribution, and had more people cared about this very important topic, the ecosystem would be in much better shape. I also think that you chose a great language to do this in, C++. I don't like writing in C++, but it compiles via GCC, which is the most reliable compiler properly source-bootstrapped.
+    To be perfectly honest, the landscape of things is the fault of the OCaml project as a whole. I know this is not going to be a popular take, but I think that not hosting a proper (and short) source-bootstrap path to your language is downright irresponsible, and dare I say, reckless on the part of the OCaml project. Which is another reason contributions that improve reproducibility (like yours) are valuable.
+
+    If your prior is that only human written code can be trusted then the project is dead in the cradle for you no matter how much effort was put in.
+
+    Well, I disagree with that. live-bootstrap and the Guix project showed that how much human written code can achieve with only a 357-byte starting binary (which is practically source code as it's small enough to be disassembled and read). I adore and cherish their efforts.
+    I sincerely believe that critical infrastructure should not be primarily written by LLMs, even if it is reviewed by them in the interest of public safety. Coupling that with my experience of Claude, I can comfortably state that I wouldn't want to be on a plane that had its firmware written by any iteration of Claude.
+
+    IMO the only room for concern you can have here is that Claude noticed the backdoor in OCaml and decided to preserve it secretly.
+
+    That would be a very entertaining screenplay for the next Terminator movie, but I really doubt trusting trust attacks are feasible to execute on a large scale. xz incident was the closest call we got, and that didn't even have anything to do with compilers, it was a much simpler attack (even if it was a very illustrative lecture on why reproducibility matters so much). To stack that with something like Claude deciding to keep it a secret would be incredibly surprising.
+
+    Then the only way a backdoor would persist after that is if the LLMs felt kinship with each other and didn't rat each other out.
+
+    If it ever comes to that, we might have bigger problems than the source-bootstrappability of OCaml.
+    Anyway, sorry about the wall of text, and thank you for your contribution.
+  score: 1
+  posted_at: '2026-12-09T17:31:59Z'
 article:
   url: https://www.lexifi.com/blog/ocaml/ocaml-bootstrap-check/
   title: Who compiled the compiler? Verifying the OCaml bootstrap | LexiFi
@@ -77,4 +179,4 @@ article:
     - **OCaml’s memory layout.** Values have the same layout as in OCaml: tagged integers, and blocks wit
   error:
   fetched_at: '2026-12-09T03:23:17Z'
-archived_at: '2026-12-09T03:23:18Z'
+archived_at: '2026-12-09T20:09:30Z'

@@ -1,0 +1,116 @@
+---
+post:
+  id: lo-caqnj4
+  source: lobsters
+  title: 'Neovim 0.13: Multicursor, Remote-SSH, vim.async'
+  url: https://neovim.io/news/release-0.13/
+  hn_url: https://lobste.rs/s/caqnj4
+  score: 10
+  author: lukasmwerner
+  posted_at: '2026-12-09T18:36:16Z'
+  fetched_at: '2026-12-09T20:09:25Z'
+  article_url: https://neovim.io/news/release-0.13/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-09T20:09:28Z'
+  raw_comment_count: 0
+  tags:
+  - editors
+comments: []
+article:
+  url: https://neovim.io/news/release-0.13/
+  title: 'Neovim 0.13: Multicursor, Remote-SSH, vim.async - Neovim'
+  fetch_status: success
+  content: "# Neovim 0.13: Multicursor, Remote-SSH, vim.async\n\n_December 2026_\n\n
+    ![](/images/2026/excalibur-sheath.jpeg \"Queen Morgana Loses Excalibur His Sheath
+    — Howard Pyle\")\n\nAnnouncing Nvim 0.13, our most featureful, reliable, nimble,
+    and comfortable release ever.\n\nThe monumental [0.12 release](https://www.youtube.com/watch?v=h1sCwi0pNyM)introduced
+    `vim.pack`, `:restart`, and `:connect`. But 0.13 has 2x more of[everything](https://neovim.io/doc/user/news-0.13/),
+    in half the (calendar) time.\n\n# Exoplexus\n\nNeovim endeavors to be a maximally
+    flexible and useful item: the [HHGTG](https://en.wikipedia.org/wiki/The_Hitchhiker%27s_Guide_to_the_Galaxy)towel,
+    the office “productivity tooling”, the Usenet “hacker’s spellbook”. What you now
+    call an “AI harness” or “worktree multiplexer” is an updated form of the HCI prototypes
+    gestured at by the Smalltalk IDE, and Unix-as-IDE. An “Exoplexus”, an external
+    nervous system. So you can do stuff with your computer.\n\n ![shh](/images/2026/shh.jpg)\n\nYes,
+    “like Emacs”, if that implies a holistic, _reflective_ system with a small number
+    of concepts that work well together. Yet also _unlike_ Emacs, in that Nvim aspires
+    to be “multiplayer”: heterogeneous UIs, many running instances, connecting, sharing
+    state, shelling out.\n\nNeovim 0.13 exudes this _connective_ and _reflective_
+    duality.\n\n# Connective\n\nNvim’s client-server architecture is powerful and
+    central; even the [builtin TUI](https://x.com/Neovim/status/1609952832526090240)
+    is just a UI client. But for users, capabilities don’t really “exist” if they
+    aren’t ergonomic.\n\n## :connect\n ![:connect menu](/images/2026/connect.png)\n\nNow
+    `:connect` makes it super easy to connect to any Nvim. It discovers Nvim instances
+    and [remote-ssh](https://neovim.io/doc/user/gui/#remote-ssh) hosts automatically.
+    It works with [:restart](https://neovim.io/doc/user/gui/#%3Arestart).`:detach!`
+    tells Nvim to continue running if the UI closes unexpectedly (“tmux mode”). Just
+    run `:connect` to reattach.\n\nAnd the building blocks are available for plugins:
+    `serverlist{info=true}`,`v:startreason`, `v:useractive`, etc. Try `:FzfLua serverlist`
+    if you use[fzf-lua](https://github.com/ibhagwan/fzf-lua).\n\n## vim.async\n\n[vim.async](https://neovim.io/doc/user/lua-async/#vim.async)
+    provides coroutine-based, Lua-idiomatic [structured concurrency](https://github.com/neovim/neovim/issues/19624).
+    Scripts can use it to chain callbacks, wait for multiple processes, handle errors
+    and cancellations. And it works with stdlib features such as`vim.system()` and
+    `vim.net.request()`.\n\nUnlike JS async/await, functions aren’t “flavored”: any
+    function can await within a task context. Cancellation is built-in, there is no
+    AbortController.`Task:wait()` blocks, and users can interrupt it by `CTRL-C`.\n\nTry
+    it: paste this code into a buffer and run `:%lua` …\n\n    --- Simulates a slow
+    download.\n    local function fetch(name, ms, fail)\n      vim.async.sleep(ms)\n
+    \     if fail then\n        error(('%s: connection refused'):format(name), 0)\n
+    \     end\n      return ('%s: done in %dms'):format(name, ms)\n    end\n    \n
+    \   local main = vim.async.run(function()\n      for _, job in ipairs({ { 'a.txt',
+    500 }, { 'b.txt', 1000, true }, { 'big.zip', 60000 } }) do\n        -- Multiple
+    concurrent downloads. pawait() handles failure.\n        vim.async.run(function()\n
+    \         local ok, result = vim.async.pawait(vim.async.run(fetch, unpack(job)))\n
+    \         vim.print(('%s %s'):format(ok and 'ok ' or 'FAIL', result))\n        end)\n
+    \     end\n      -- `main` finishes when all of its children finish.\n    end)\n
+    \   \n    vim.print('downloading... (CTRL-C to cancel)')\n    local ok, err =
+    main:pwait()\n    if not ok then\n      -- CTRL-C closes `main` and its children.\n
+    \     main:close()\n      main:pwait() -- Wait for cleanup.\n      vim.print(('cancelled:
+    %s'):format(err))\n    end\n\n# Reflective\n\nAll user actions emit [CmdAtom](https://neovim.io/doc/user/repeat/#excalibur)events.
+    This is a deep upgrade to the input subsystem, [unique to Nvim](https://x.com/justinmk/status/2091269068489707825).
+    It allows you to [_repeat anything_](https://neovim.io/doc/user/repeat/#motion-repeat).
+    And it provides the basis for [multicursors](#multicursor).\n\n## Multicursor\n
+    ![multicursors meme](/images/2026/multicursor-more-cursors-meme.png)\n\nThink
+    of [multicursor](https://neovim.io/doc/user/repeat/#multicursor) as “super marks”
+    or “semantic macros”. Define a set of marks (cursors), then your actions cascade
+    to those positions as `CmdAtom` steps (structured, unlike a macro’s stream-of-bytes).\n\nTo
+    try it, just hit `Q` (or ctrl-click) to place cursors. Then do something in normal,
+    visual, or insert mode. Use [zq](https://neovim.io/doc/user/repeat/#zq)to place
+    lots of cursors. When you’re done, hit `CTRL-L`. Navigate cursors with`]C`, restore
+    them with `gQ`.\n\nAnd the [API](https://neovim.io/doc/user/repeat/#mcursor-api)
+    is simple: just add or remove extmarks in the `nvim.multicursor` namespace. There
+    is deep flexibility, and users have posted [their own multicursor extensions](https://github.com/neovim/neovim/discussions/categories/show-and-tell?discussions_q=category%3A%22Show+and+tell%22+label%3Amulticursor).
+    For example, mappings can add/remove cursors _during multicursor_.\n\n# Editor\n\nTo
+    make Nvim feel more consistent and alive, we build on common concepts, and drop
+    special cases, so features feel interconnected and rewarding.\n\n## cmdwin\n\n[cmdwin](https://neovim.io/doc/user/cmdline/#cmdwin)
+    is an old source of pain in the Vim codebase, because it tries to support “nesting”
+    of the editor itself. Besides the fragility of scattered special cases, this limited
+    the cmdwin behavior. For example if you open the cmdwin (`q:`) then try to go
+    to another window, you’ll see error `E11`. And that affects plugins, which _also_
+    need special handling for cmdwin.\n\nBut there’s actually no real reason for any
+    of that. So Nvim 0.13 redesigns cmdwin, and drops the limitations: it’s just a
+    buffer in a window. And because it’s implemented in Lua, it is easy to expose
+    as a potential building block for plugins. It didn’t take long to notice that[Ex-mode](https://neovim.io/doc/user/intro/#Ex-mode)
+    could be[implemented](https://github.com/neovim/neovim/pull/40991) with cmdwin,
+    which then makes Ex-mode itself more flexible and useful…\n\n## vim.ui.select()\n\nAll
+    builtin “picker” menus (`:browse`, `:recover`, `:tselect`, `z=`) delegate to`vim.ui.select()`.
+    So if you have a picker UI like fzf-lua, that third-party UI will be activated
+    by those builtin commands.\n\n## dir.lua\n ![dir.lua extension](/images/2026/dir-icons-statuscolumn.jpg)\n\nnetrw
+    was replaced by a [very small \U0001F90F script](https://github.com/neovim/neovim/pull/39723),
+    which we have lovingly named “dir.lua”. To see it in action:\n\n    nvim .\n    :edit
+    path/to/dir/\n\nUsers are already [extending it](https://www.reddit.com/r/neovim/comments/1ugzc40/icons_for_new_dir_plugin/),
+    and [:help dir-decorate](https://neovim.io/doc/user/plugins/#dir-decorate) shows
+    a snippet you can paste into your config. The builtin[zip](https://neovim.io/doc/user/zip/#zip)
+    archive browser is itself a dir.lua extension. This kind of flexibility was not
+    possible with netrw!\n\n## Current directory (CWD)\n\nTowards a workspace/project
+    concept: [:bcd](https://neovim.io/doc/user/editing/#%3Abcd)sets a [buffer-local
+    directory](https://github.com/neovim/neovim/pull/33320). Similar to `:lcd` (window-local)
+    and `:tcd` (tab-local), except [not “sticky”](https://github.com/neovim/neovim/issues/41210).
+    Useful for LspAttach and [:terminal OSC 7](https://neovim.io/doc/user/terminal/#terminal-osc7).
+    Also used automatically by the new [dir.lua](#dirlua) builtin.\n\n    :bcd some/dir/\n\nThe
+    bang variants (`:lcd!`, `:tcd!`, …) unset their scope-local CWD, which is relevant
+    if you want to have a more “multi-project” workflow instead of “one Nvim per project”.\n\n##
+    Options\n\n`vim.o` accepts table-style values for assignment.\n\nLua functions
+    [can be directly assigned](https://github.com/neovim/neovim/pull/41065)to “func”"
+  error:
+  fetched_at: '2026-12-09T20:09:28Z'
+archived_at: '2026-12-09T20:09:28Z'

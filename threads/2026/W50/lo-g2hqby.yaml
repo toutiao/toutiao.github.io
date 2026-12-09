@@ -1,0 +1,69 @@
+---
+post:
+  id: lo-g2hqby
+  source: lobsters
+  title: 'Inside the Intel 8087 chip: logarithm algorithms'
+  url: http://www.righto.com/2026/12/intel-8087-logarithm-microcode.html
+  hn_url: https://lobste.rs/s/g2hqby
+  score: 17
+  author: calvin
+  posted_at: '2026-12-08T18:49:35Z'
+  fetched_at: '2026-12-09T20:09:25Z'
+  article_url: http://www.righto.com/2026/12/intel-8087-logarithm-microcode.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-09T20:09:33Z'
+  raw_comment_count: 0
+  tags:
+  - hardware
+  - historical
+  - reversing
+comments: []
+article:
+  url: http://www.righto.com/2026/12/intel-8087-logarithm-microcode.html
+  title: 'Inside the Intel 8087 chip: logarithm algorithms'
+  fetch_status: success
+  content: |-
+    ### Inside the Intel 8087 chip: logarithm algorithms
+
+    In 1980, Intel introduced the 8087 floating-point coprocessor chip, a partner to the 8086 microprocessor that powered the IBM PC and other systems. The 8087 was highly desirable for numerical applications such as CAD and spreadsheets because it sped up floating-point operations by a factor of 100.[1](#fn:speedup)
+
+    The 8087 provides two logarithm instructions, the slowest and most complicated of all its instructions.[2](#fn:complexity)The difficulty is that the logarithm is a transcendental function, so it can't be computed with elementary functions, but must be approximated. The challenge for the 8087's designers was to develop a highly accurate algorithm that was as fast as possible given the hardware at the time. They developed a complicated hybrid algorithm based on an efficient technique called CORDIC, combined with a rational polynomial approximation that dramatically improves the accuracy.
+
+    In this article, I examine the microcode that implements the logarithm, which turned out to be much more complicated than I expected. I'll also discuss the history of the 8087's logarithm algorithm, which dates back to 1617, as well as an implausible claim that Richard Feynman invented this logarithm algorithm during the Manhattan Project.
+
+    To explore the 8087's circuitry, I popped the metal lid off a chip with a chisel and used a metallurgical microscope to create the high-resolution image below. The microcode ROM is the large rectangular region in the center of the die, holding the 1648 micro-instructions that control the chip. The bottom half of the chip (red box) is the datapath, the circuitry that performs floating-point calculations on 80-bit values.[3](#fn:bits)
+
+    [![A close-up of the 8087's datapath, showing functional blocks that are used by the logarithm instructions. Click this image (or any other) for a larger version.](https://static.righto.com/images/8087-log/8087-datapath-zoom-diagram2-w600.jpg "A close-up of the 8087's datapath, showing functional blocks that are used by the logarithm instructions. Click this image (or any other) for a larger version.")](https://static.righto.com/images/8087-log/8087-datapath-zoom-diagram2.jpg)
+
+    A close-up of the 8087's datapath, showing functional blocks that are used by the logarithm instructions. Click this image (or any other) for a larger version.
+
+    Zooming in on the datapath shows the relevant functional units. The exponent ROM holds fixed exponent values. The constant ROM holds constants, including the logarithm constants used by the CORDIC algorithm. The shifter is a large component; it shifts a 64-bit value left or right by arbitrary amounts. The adder is the heart of the 8087's calculations; as well as providing addition and subtraction, it is used in a loop for multiplication, division, and square roots. The B register holds one input to the adder. The sum register holds the adder's output. The eight stack registers and the temporary registers hold floating-point numbers. Finally, the shift register holds 16 quotient bits during the CORDIC calculations.
+
+    ## The history behind the 8087's logarithm algorithm
+
+    The 8087's logarithm algorithm has a surprisingly long history, based on the log tables computed by English mathematician Henry Briggs in the early 1600s. Briggs was a professor who spent 15 years tediously creating tables of base-10 logarithms by hand, calculating the values to a remarkable 15 digits. Briggs' tables were used for centuries, until over 400 "human computers" calculated[new tables](https://en.wikipedia.org/wiki/Mathematical_Tables_Project)during the Great Depression, part of a public works project to alleviate unemployment under Roosevelt's New Deal. The excerpt below from Briggs' 1617 log table shows the 15-digit logs of whole numbers, ending with log(1000) = 3.[4](#fn:briggs)
+
+    [ ![A short section from Briggs' 1617 log table Logarithmorum chilias prima.
+    This shows the logs of 964 through 967 and 997 through 1000. The numbers on the left
+    (4xxx) are the differences between successive logs, scaled by 107,
+    useful for interpolation.
+    From archive.org.](https://static.righto.com/images/8087-log/briggs-w600.jpg "A short section from Briggs' 1617 log table Logarithmorum chilias prima.
+    This shows the logs of 964 through 967 and 997 through 1000. The numbers on the left
+    (4xxx) are the differences between successive logs, scaled by 107,
+    useful for interpolation.
+    From archive.org.")](https://static.righto.com/images/8087-log/briggs.jpg)
+
+    A short section from Briggs' 1617 log table _Logarithmorum chilias prima_. This shows the logs of 964 through 967 and 997 through 1000. The numbers on the left (4xxx) are the differences between successive logs, scaled by 10, useful for interpolation. From [archive.org](https://archive.org/details/bim_early-english-books-1475-1640_logarithmorum-chilias-pr_briggs-henry_1617/mode/2up).
+
+    Briggs was working decades before the invention of calculus, so he didn't have the benefit of derivatives, Taylor series, and so forth, but needed to invent various techniques to compute logarithms. The technique that led to the 8087 is called the radix method and is described in Latin in his[Arithmetica Logarithimica](https://archive.org/details/arithmeticalogar00brig/page/33/mode/1up), 1624. First, a number N is decomposed into factors of the form `1+qi/10i`. Then, the logarithm is computed by adding the logs of each term, which were precomputed by other means. (Recall that `log(A⋅B⋅C⋯) = log(A)+log(B)+log(C)+⋯`.) For instance, to find the log of `2966.82051456`, the number is factored as`2966⋅(1.00002)⋅(1.000007)⋅(1.0000006)⋅(1.00000006)⋯`. This decomposition isn't obvious, but because each factor has a single digit, the decomposition can be computed by a straightforward algorithm similar to long division, with the `qi` digits analogous to digits of the quotient.[5](#fn:radix)
+
+    Briggs' radix technique has three important characteristics: it operates digit-by-digit, uses factors that make multiplication easy, and uses a table of precomputed values. Later algorithms, such as CORDIC, share these three characteristics because they simplify calculation, not only by hand but also by computer.
+
+    In 1956, the CORDIC algorithm was developed by engineer Jack Volder to compute trigonometric functions for a supersonic aircraft, the B-58 Hustler.[6](#fn:volder)CORDIC gets its name from the computer that implemented this algorithm: "COordinate Rotation DIgital Computer". The algorithm operates in binary (rather than decimal), using bit shifts and adds to compute trig functions by rotating a two-dimensional coordinate. This algorithm has many important similarities with Briggs' algorithm: it operates bit by bit, it uses factors to make multiplication easy, and it uses a table of precomputed values. The 8087's transcendental functions are said[7](#fn:8087cordic) to be computed using the CORDIC algorithm. However, the 8087's logarithm function is very different from the original CORDIC logarithm, which was based on the hyperbolic arctangent.
+
+    In 1962, John Meggitt at IBM in England developed a technique to compute log, tan, square roots, and their inverses, inspired by Briggs (and apparently independent from CORDIC). His paper,[Pseudo Division and Pseudo Multiplication Processes](https://doi.org/10.1147/rd.62.0210), described how a logarithm could be computed by breaking numbers into factors of the form `1+10-n` and then adding up the associated constants `log(1+10-n)`. A key insight was that the factors could be calculated using integer arithmetic, taking advantage of the ease of multiplying by 10 on a decimal machine. (Although the paper described decimal arithmetic, Meggitt recognized that the same approach could be used in binary.)
+
+    Meggitt's terms pseudo-division and pseudo-multiplication became widely used; the 8087's transcendental functions are often described with these terms.[7](#fn:8087cordic)Determining how many times each facto
+  error:
+  fetched_at: '2026-12-09T20:09:33Z'
+archived_at: '2026-12-09T20:09:34Z'

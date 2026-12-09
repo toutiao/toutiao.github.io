@@ -1,0 +1,121 @@
+---
+post:
+  id: lo-rdrc21
+  source: lobsters
+  title: Proofs for free
+  url: https://elm-lang.org/news/proofs-for-free
+  hn_url: https://lobste.rs/s/rdrc21
+  score: 37
+  author: giacomo_cavalieri
+  posted_at: '2026-12-09T14:33:41Z'
+  fetched_at: '2026-12-09T20:09:25Z'
+  article_url: https://elm-lang.org/news/proofs-for-free
+  article_fetch_status: error
+  article_fetched_at: '2026-12-09T20:09:25Z'
+  raw_comment_count: 9
+  tags:
+  - programming
+comments:
+- id: lo-d6afkr
+  parent_id: '0'
+  author: pyfisch
+  text: |-
+    One thing you can try to prove is that a program halts for all inputs. In one course on PLT termination analysis was used as one of the features you can include if you design a programming language. However I have rarely seen this in real world languages.
+    Why is that? Is it not useful enough or does it preclude too many useful programs that will halt yet can't be proven automatically?
+  score: 3
+  posted_at: '2026-12-09T17:01:21Z'
+- id: lo-ei4zb0
+  parent_id: '0'
+  author: novedevo
+  text: The latter, I think. There are some total languages (e.g. Dhall), but as soon
+    as you add loops or recursion you're in Turing-complete territory and thus subject
+    to the Halting Problem. Dhall proves that you can do useful programming without
+    loops or recursion, but that's a steep ask for most programmers.
+  score: 8
+  posted_at: '2026-12-09T17:07:39Z'
+- id: lo-pm8ohe
+  parent_id: '0'
+  author: FRIGN
+  text: What you usually do is reducing infinite loops to a finite iteration count,
+    or so-called k-induction based on loop invariants. Proving termination is difficult,
+    though, as there are many programs that run indefinitely (think of an event listener).
+  score: 2
+  posted_at: '2026-12-09T17:11:05Z'
+- id: lo-deyp5b
+  parent_id: '0'
+  author: gunduzc
+  text: |-
+    My personal conjecture on this is that it's not "aesthetic". To run a turing-complete process in a total language requires "fuel", i.e. you need to specify a number of iterations and return incomplete progress if it's not entirely done. And people like writing their programming languages and other turing tarpits, so, it's not very convenient.
+    There is a very legitimate counter to the proposal to use total programming languages, and it's simple: ackermann 5 5 is, in practice, equivalent to while true.
+    Languages like Lean or Coq can prove every algorithm we can come up with and feasibly run with ease, because we only really run algorithms that don't take exponential time (and if we do run stronger programs, we usually run them with fuel already). In fact, they're able to prove growth functions that no human could ever comprehend. Godel's System T is unfathomably, breath-takingly weaker than Lean or Coq, but it will happily run functions like ackermann 5 5 for you.
+    I'm a minority on this, but I still think total programming is the better way to go, even despite that objection. Kleene's normal form theorem outlines that non-total processes are expressible with a total function and an outer loop. Utilizing an architecture that takes advantage of it, the benefits are nice: you don't have to specify evaluation order or imprecise exceptions. You can optimize better, autoparallelize better, perform partial evaluation better, you can perform stronger static analysis on every front.
+    But programmers are not taught mathematics, let alone foundational mathematics, and people won't be switching to total programing soon. Even Lean has partial functions, that's how much programmers like turing-complete languages.
+  score: 3
+  posted_at: '2026-12-09T17:51:10Z'
+- id: lo-fwec61
+  parent_id: '0'
+  author: sunshowers
+  text: |-
+    The usual way this is done is through banning unbounded loops and arbitrary recursion, something originally called primitive recursive by Gödel. Among other languages, Skylark/Starlark for Bazel and Buck2 has this property.
+    This works well for configuration languages but it's hard to write full programs with it. In particular, I don't know how to do event-driven programming at all in this model.
+  score: 2
+  posted_at: '2026-12-09T18:01:15Z'
+- id: lo-o1gxlc
+  parent_id: '0'
+  author: pyj
+  text: |-
+    Ada/SPARK has it, and you can use it selectively. Doing it selectively lets you prove parts of your program incrementally and as needed. This also makes it much more practical.
+    The terminal input buffer functions of my FORTH VM all provably terminate.
+    package Terminal_Input_Buffers
+      with SPARK_Mode => On, Pure, Always_Terminates
+
+    Some of the loop variants and invariants get pretty wild:
+    Example: procedure Next_Token
+    pragma Loop_Invariant
+        (Input_Unchanged (Self, Self'Loop_Entry)
+          and then Remaining_Characters (Self)
+                    <= Remaining_Characters (Self'Loop_Entry)
+          and then (not ACH.Is_Space (Char (Self, Self.Cursor)))
+          and then Self.Start = Self.Start'Loop_Entry
+          and then Integer (Self.Cursor) in Self.Input'Range
+          and then (for all X in Self.Start'Loop_Entry .. Self.Cursor =>
+                      not ACH.Is_Space (Char (Self, X))));
+    pragma Loop_Variant (Decreases => Remaining_Characters (Self));
+  score: 3
+  posted_at: '2026-12-09T18:07:46Z'
+- id: lo-ejhruy
+  parent_id: '0'
+  author: Yogurt
+  text: "\U0001F3B5 Get your verification for nothing\nand your proofs for free \U0001F3B5"
+  score: 4
+  posted_at: '2026-12-09T18:13:19Z'
+- id: lo-53dpag
+  parent_id: '0'
+  author: eeue56
+  text: |-
+    Love this post, thank you Evan for putting into words something I've been thinking about a lot lately.
+    I'd go even further: if we're going to be using non-deterministic ways to generate code, why do we generate code in unsafe languages? Why don't we move to generating ASTs, via text of some kind if necessary? Why not enforce safety from day 1? Then we have big projects switching to Rust or Lean. Both languages have a relatively high level of complexity for unfamiliar readers[0]. Why not store it as an AST, and when a human needs to review it, generate it in a language they're familiar with. Ideally, a strongly typed language with good safety built into the semantics.
+    The code can still be generated via whatever language the agent wants, but still: parse it, store it as a language-agnostic AST, apply transformations to upgrade old code. I've been working on this lately because I'm frankly horrified seeing 1000-line shell scripts and JavaScript coming out of AI agents and being run on devices. Elm, Rust, Roc, Lean are all better steps... but maybe the best step is to stop treating code as text.
+    [0] - I've been recording a podcast going through big codebases, and came across this bug in Codex. If your username includes "bun" in the path, it incorrectly sets your runtime to bun, so you can do codex upgrade and it'll call the wrong command. Used it to delete itself by putting a bun script in the env. Weirdly, it runs in / but all the commands take a global flag so this PR is unnecessary, as far as I can tell. But the point is: even when you use a language like Rust, if you're feeding it garbage, you're getting broken logic.
+  score: 3
+  posted_at: '2026-12-09T18:31:28Z'
+- id: lo-cdyq42
+  parent_id: '0'
+  author: marcecoll
+  text: I've been organizing all my code the Elm way (in any language) since Opus
+    4.5. Its such a powerful way to be able to have DST in any domain. You just generate
+    a stream of Msg and if you add a effect simulator it becomes super pwoerful for
+    new codebases. I have some examples if anyone is interested (dont want to self
+    promo). One decision that also helps a lot is choosing an underlying data store
+    that has very simple semantics and build the rest of the data system on top, that
+    way its a lot easier to make sure you have a correct simulator.
+  score: 1
+  posted_at: '2026-12-09T19:29:02Z'
+article:
+  url: https://elm-lang.org/news/proofs-for-free
+  title:
+  fetch_status: error
+  content:
+  error: 'gate: too_short'
+  fetched_at: '2026-12-09T20:09:25Z'
+archived_at: '2026-12-09T20:09:25Z'

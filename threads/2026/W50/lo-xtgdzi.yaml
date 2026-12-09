@@ -5,14 +5,14 @@ post:
   title: Making rustc faster with TPDE
   url: https://technop.org/blog/tpde/
   hn_url: https://lobste.rs/s/xtgdzi
-  score: 11
+  score: 52
   author: itamarst
   posted_at: '2026-12-08T23:03:28Z'
-  fetched_at: '2026-12-09T03:23:14Z'
+  fetched_at: '2026-12-09T20:09:25Z'
   article_url: https://technop.org/blog/tpde/
   article_fetch_status: success
-  article_fetched_at: '2026-12-09T03:23:17Z'
-  raw_comment_count: 2
+  article_fetched_at: '2026-12-09T20:09:27Z'
+  raw_comment_count: 21
   tags:
   - performance
   - rust
@@ -21,7 +21,7 @@ comments:
   parent_id: '0'
   author: cmcaine
   text: "Unreadable contrast ratio and very thin font. \U0001F612"
-  score: 1
+  score: 5
   posted_at: '2026-12-09T01:18:48Z'
 - id: lo-9btqar
   parent_id: '0'
@@ -29,8 +29,254 @@ comments:
   text: Really nice work on a number of fronts. Rust’s compile speed and build size
     bloat are so stupendously bad, it’s good to see a meaningful dent being made on
     the speed side here.
-  score: 2
+  score: 11
   posted_at: '2026-12-09T01:26:15Z'
+- id: lo-ke9sxc
+  parent_id: '0'
+  author: MaskRay
+  text: |-
+    I'll assume that "debug builds" in this post means "unoptimized builds", as TPDE doesn't emit debug info yet, which matters when comparing numbers. It accepts input built with -g and silently drops the debug info
+
+    But alas! All is not well. When looking at the wall times from the same run, the total time spent in codegen is 13.3 seconds with LLVM, but 13.1 seconds with TPDE—a 1.5% difference.
+
+    Yeah, because the other parts of rustc dominate the slowness.
+    I feel sad that LLVM's -O0 code generator is so slow, and it's structural and infeasible to fix: You cannot get 5x out of LLVM's existing -O0 pipeline by micro-optimizing FastISel/RegAllocFast/MIR passes, because the cost is smeared across ~30 passes + MIR + MC lowering.
+    I have a direct-codegen experiment (vibe-coded, well-engineered, not suitable for upstreaming) to skip SelectionDAG/MachineIR pipeline but reuse the (slow) AsmPrinter/MCCodeEmitter.
+    This uses one rustc and one libLLVM, with my vibe-coded direct-codegen, building a crate. It has none of the post's parallelism PRs..
+
+
+
+
+    LLVM
+    direct-codegen
+    TPDE
+
+
+
+
+    Backend only, excluding bitcode parsing
+    1.88 s
+    0.71 s (2.6x)
+    0.17 s (11x)
+
+
+    -j1 build, CPU time
+    13.72 s
+    12.50 s (−8.9%)
+    11.92 s (−13.1%)
+
+
+    16 jobs, wall, 2 frontend threads (default)
+    2.48 s
+    2.36 s (−5.0%)
+    2.34 s (−6.0%)
+
+
+    16 jobs, wall, --jobs-frontend=8
+    1.97 s
+    1.87 s (−5.0%)
+    1.89 s (−4.1%)
+
+
+    Falls back to LLVM
+    —
+    4.9% of functions
+    4 of 139 modules (2.0% of functions)
+
+
+
+
+    Parallelizing IR generation
+
+    c3c also recently did this. https://lobste.rs/c/32odev
+  score: 6
+  posted_at: '2026-12-09T03:56:33Z'
+- id: lo-kgaaaj
+  parent_id: '0'
+  author: crusoe
+  text: 'TPDE itself: https://docs.tpde.org/ https://github.com/tpde2/tpde https://doi.org/10.48550/arXiv.2505.22610'
+  score: 11
+  posted_at: '2026-12-09T07:32:27Z'
+- id: lo-o0zor1
+  parent_id: '0'
+  author: xnacly
+  text: I thought cranelift has the same purpose? I dont see it mentioned in the article
+    at all
+  score: 3
+  posted_at: '2026-12-09T07:57:45Z'
+- id: lo-xjrqh6
+  parent_id: '0'
+  author: fanf
+  text: |-
+    There’s a comparison of TPDE and Cranelift in the paper linked by crusoe.
+    I gather TPDE is designed to fit in as a replacement back-end by being easy to adapt to an existing IR, instead of having a new IR of its own: they have hooked it up to consume LLVM IR and Cranelift IR.
+    (I wonder what TPDE stands for… German wigwam?)
+  score: 5
+  posted_at: '2026-12-09T08:19:54Z'
+- id: lo-lhijmx
+  parent_id: '0'
+  author: xnacly
+  text: |-
+    Up on seeing the footnotes, i saw:
+
+    We also have Cranelift and GCC, but they don’t support the same features as the LLVM backend and are unlikely to ever displace it as the source of truth.
+
+    So theres that. Thanks for the link to the paper :)
+  score: 2
+  posted_at: '2026-12-09T08:22:55Z'
+- id: lo-fkupjf
+  parent_id: '0'
+  author: sdt
+  text: Thank you! It drives me a little crazy that none of these seem to say what
+    TPDE stands for!
+  score: 9
+  posted_at: '2026-12-09T09:25:45Z'
+- id: lo-by0rkw
+  parent_id: '0'
+  author: pervognsen
+  text: I guess @aengelke could let us know. :)
+  score: 1
+  posted_at: '2026-12-09T09:43:05Z'
+- id: lo-ldcowk
+  parent_id: '0'
+  author: zesterer
+  text: Everybody keeps saying its compilation speed is bad, but I don't think this
+    has been true for a very long time (once one calibrates one's expectations against
+    the amount of compile-time checks the compiler simply has to do as per the language
+    spec). rustc can churn through a really quite remarkable volume of code very quickly
+    nowadays.
+  score: 6
+  posted_at: '2026-12-09T10:05:03Z'
+- id: lo-wzgnff
+  parent_id: '0'
+  author: payne
+  text: Comparing it to Go (or Zig) it's really bad. I don't think I've ever had a
+    Go build take over 1 second, I can run a webserver that automatically rebuilds
+    the server on changes and not have any issues while using it. This is not even
+    remotely as usable when working with Rust.
+  score: 10
+  posted_at: '2026-12-09T10:28:48Z'
+- id: lo-nipxkv
+  parent_id: '0'
+  author: aw1621107
+  text: |-
+    once one calibrates one's expectations against the amount of compile-time checks the compiler simply has to do as per the language spec
+
+    This is frequently trotted out to explain Rust's slow compile times but I think it's an incomplete explanation at best. OCaml, for instance, also has a relatively complex type system but from what I hear still compiles to bytecode quite quickly.
+    If you take a closer look at where the Rust compiler spends its time you can see that you can spend anywhere from 20% to 90% of the time in the frontend depending on what exactly you're doing. Furthermore, compile-time checks are just part of what the frontend does, and the graphs in that blog show that borrow and type checking take up ~5% or less of total compilation time, if those show up in the graphs at all (though the blog also says those are pretty rough measurements, to be fair).
+  score: 6
+  posted_at: '2026-12-09T11:32:18Z'
+- id: lo-yloren
+  parent_id: '0'
+  author: moltonel
+  text: To me, the killer advantage compared to cranelift is that TPDE outputs the
+    same ABI as LLVM, meaning that you can compile your 3rd-party deps with full LLVM
+    optimizations, and your own crates using TPDE. It's still early days though, it'll
+    be hard to recommend TPDE if it can't output debug symbol.
+  score: 6
+  posted_at: '2026-12-09T11:40:30Z'
+- id: lo-v3ydoy
+  parent_id: '0'
+  author: aengelke
+  text: Like LLVM nowadays, TPDE is not an acronym but a name on its own.
+  score: 2
+  posted_at: '2026-12-09T12:12:13Z'
+- id: lo-kgwfp1
+  parent_id: '0'
+  author: cblake
+  text: A while back multiple people over at HN asked the same thing on a thread where
+    the main author aengelke was commenting and got no answer.  It doesn't seem to
+    obviously show up in the Schwarz paper or any documentation anywhere.  It seems
+    unnecessary opacity.
+  score: 2
+  posted_at: '2026-12-09T12:15:40Z'
+- id: lo-i3xuq6
+  parent_id: '0'
+  author: kaimac
+  text: If you search for TPDE google claims that it stands for "template-based parallel
+    dynamic encoding", but the only source for that I can find is this page, which
+    is an AI-generated overview of the paper...
+  score: 2
+  posted_at: '2026-12-09T12:43:08Z'
+- id: lo-wvfm4y
+  parent_id: '0'
+  author: nrposner
+  text: |-
+    Amazing work, and really neat that TPDE can coexist with LLVM.
+    Also, Manuel is an absolute machine. He presented on std::offload at RustConf this year, and mentioned that it was still experimental and wouldn't be coming to nightly for a while.
+    Then at the last birds of a feather, he mentioned that he merged it into nightly last night, no biggie. Legend.
+  score: 3
+  posted_at: '2026-12-09T13:52:08Z'
+- id: lo-doexgg
+  parent_id: '0'
+  author: ekuber
+  text: |-
+    There are things that fall into "compile time checks that Rust does for you" that do affect the compile times and can't be changed without giving something up and don't show neatly in the timings graphs.
+    For example, a strategy to speed things up in compilers is to simply not evaluate unreachable items as early as possible. Right now rust does all its analysis and expansion for all items but discards them pretty late (don't recall right now how much pruning we do before linking, codegen/mir are not my expertise). If you avoid that work earlier, say, right after name resolution, then you are avoiding the computation and memory pressure of all that work for typeck/borrowck/code expansion. This issue is exacerbated by monorphization and macro expansion, that multiply the number of items being evaluated. For a crate like windows, which has a ton of items that are never used, it would be a huge win. On the other hand, that strategy would hide compile time errors in unreachable items, which is not a tradeoff that Rust can change (because we've already committed to it). Making this strategy available in the toolchain for development would make sense though.
+    That being said, it is embarrassing how slow incremental compiles can be. The strategies to improve incremental compiles would not benefit cold compiles, and vice versa, so both need to be addresses independently. (For example, the file position of panic calls is embedded in their message, which means changing their position in the file marks their enclosing item as outdated during incremental. Changing that behavior would aid incremental, but have no effect on cold compiles.)
+    The problem is that rustc is a big stable codebase that needs refactoring to try those strategies, and that needs a lot of engineering effort (time, care not to break existing users, available people, coordination across the toolchain, etc.). You can look at the speed of projects like const generics or the new trait solver to get a sense for how much work and time it takes to change the engine while the car is moving without anyone noticing.
+  score: 9
+  posted_at: '2026-12-09T16:10:15Z'
+- id: lo-s2myed
+  parent_id: '0'
+  author: agent281
+  text: FWIW, I read this on my TV and remarked on how easy it was to read.
+  score: 1
+  posted_at: '2026-12-09T16:30:16Z'
+- id: lo-vwujqy
+  parent_id: '0'
+  author: MaskRay
+  text: |-
+    cranelift at current state is not competitive at all.
+
+
+
+    -Cpanic=abort
+    LLVM
+    TPDE
+    direct-codegen
+    Cranelift
+
+
+
+
+    -j1 build CPU time, -Cdebuginfo=0
+    13.30 s
+    12.02 s (−9.6%)
+    12.42 s (−6.6%)
+    12.79 s (−3.8%)
+
+
+    16 jobs, wall, -Cdebuginfo=0
+    2.38 s
+    2.33 s
+    2.34 s
+    2.41 s
+
+
+    Run time of the built programs
+    1.00x
+    1.16x
+    0.94x
+    1.30x
+
+
+    gdb shows: lines / arguments and locals
+    yes / yes
+    no / no
+    yes / yes
+    yes / no
+  score: 2
+  posted_at: '2026-12-09T17:35:08Z'
+- id: lo-k7eicc
+  parent_id: '0'
+  author: faassen
+  text: |-
+    When someone says Rust compilation is slow as some kind of language war argument, which does happen frequently, if they are then advocating for interpreted languages they conveniently forget that in Rust the test suite typically runs a lot faster than you'd see in an interpreted language. And compile and test do go together. So it may come down as a wash or better.
+    I realize there are fast compilation languages too so I permit these to continue their language war. :)
+    I myself have rarely felt I'm waiting for the compiler when using Rust but it does depend on the project.
+  score: 1
+  posted_at: '2026-12-09T18:39:46Z'
 article:
   url: https://technop.org/blog/tpde/
   title: Making rustc faster with TPDE
@@ -129,4 +375,4 @@ article:
     A debug build across all crates with the LLVM backend becomes 8.9% faste"
   error:
   fetched_at: '2026-12-09T03:23:17Z'
-archived_at: '2026-12-09T03:23:17Z'
+archived_at: '2026-12-09T20:09:27Z'

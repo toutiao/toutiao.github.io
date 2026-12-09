@@ -1,0 +1,804 @@
+---
+post:
+  id: '50771154'
+  title: Chrome switched config signing from P-256 to hybrid post-quantum MLDSA and
+    P-256
+  url: https://twitter.com/paulmillr/status/2129049156719427881
+  hn_url: https://news.ycombinator.com/item?id=50771154
+  score: 240
+  author: ''
+  posted_at: '2026-12-05T07:26:42Z'
+  fetched_at: '2026-12-09T20:09:16Z'
+  article_url: https://twitter.com/paulmillr/status/2129049156719427881
+  article_fetch_status: success
+  article_fetched_at: '2026-12-09T20:09:16Z'
+  raw_comment_count: 78
+comments:
+- id: '50818339'
+  parent_id: '50771154'
+  author: hxtk
+  text: 'Much more information in the XDA Developers link in the replies [1].<p>1:
+    <a href="https:&#x2F;&#x2F;www.xda-developers.com&#x2F;google-rushed-replace-cryptographic-signing-key-chrome-before-nsa&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;www.xda-developers.com&#x2F;google-rushed-replace-cryptog...</a>'
+  score: 0
+  posted_at: '2026-12-09T04:19:00Z'
+- id: '50818379'
+  parent_id: '50771154'
+  author: paulv
+  text: The title of this could be better -- they made the change 11 days before the
+    NSA statement came out.
+  score: 0
+  posted_at: '2026-12-09T04:24:23Z'
+- id: '50818526'
+  parent_id: '50818339'
+  author: compass_copium
+  text: "&gt;In the background, Chrome will periodically download a &quot;seed&quot;
+    which contains configuration data determining which experiments and feature configurations
+    apply to a particular browser. This seed has a lot of power, so the browser verifies
+    its cryptographic signature before accepting it. Until November 21, Chrome relied
+    on a single ECDSA P-256 public key embedded in the browser for that verification.<p>&gt;The
+    change embeds three new composite verification keys, each combining ML-DSA-44
+    with P-256 using a format from Google&#x27;s Tink cryptography library.<p>So,
+    I guess I don&#x27;t understand the point of combining ML-DSA-44 with P-256 is
+    at this point. Is there no hybrid scheme with a bigger curve? Is the thought just
+    P-256 gives enough security that it will take too many resources to break that
+    and a PQC algo unless some major capital B Break is discovered in ML-DSA-44? Is
+    this just the fastest way to get a non 256 bit ECC key deployed? Surely it can&#x27;t
+    be speed in this case, how frequently could Google be pushing new seeds that it
+    would matter? There seems to be a lot of P-256 or X25519 in the new hybrid systems
+    and as an interested amateur I really don&#x27;t understand the reason."
+  score: 0
+  posted_at: '2026-12-09T04:47:36Z'
+- id: '50818543'
+  parent_id: '50771154'
+  author: amluto
+  text: 'If we want to talk about conspiracy theories, this one is bizarre.  Remember
+    that there are three relevant recent AI-related results:<p>1. The ETH refutation,
+    which has muddied the waters, has no practical implications yet, and does not
+    directly concern any particular cryptosystem.<p>2. Anthropic’s paper “Galactic
+    quasi-polynomial quantum algorithms for integral and module lattices”<p>3. Whatever
+    possible result has gotten everyone freaked out about ECC.<p>One of these is an
+    actual disclosed algorithm that specifically targets certain cryptosystems, including,
+    drumroll please, ML-DSA.<p>Now that paper does not in any way mean that ML-DSA
+    is less secure than P-256 under any threat model. But I find it very bizarre that
+    Google is currently moving a system like this <i>to</i> ML-DSA.<p>The whole world
+    of public key encryption and key exchange is a mess right now, but signatures
+    are not.  We have SLH-DSA, which is about as conservative as a cryptosystem can
+    possible be, and its “s” variants are perfectly suited to Chrome’s use case.  It’s
+    even a published FIPS standard!<p>PSA: if you are picking a signature system for
+    a use case that really matters, use SLH-DSA unless you have a compelling reason
+    not to.'
+  score: 0
+  posted_at: '2026-12-09T04:49:55Z'
+- id: '50818660'
+  parent_id: '50818543'
+  author: aftbit
+  text: 'SLH-DSA is the standardized name for SPHINCS+. SLH is short for &quot;StateLess
+    Hash&quot;. This scheme relies only on the preimage and collision resistance of
+    the underlying hash function (in this case, either SHA256 (SHA2) or SHAKE256 (Keccak
+    like SHA3 but with variable output length)).<p>It is being chosen for a lot of
+    similar use cases (e.g. minisign2).<p><a href="https:&#x2F;&#x2F;00f.net&#x2F;2026&#x2F;12&#x2F;04&#x2F;minisign2&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;00f.net&#x2F;2026&#x2F;12&#x2F;04&#x2F;minisign2&#x2F;</a><p>Here&#x27;s
+    a single file C implementation<p><a href="https:&#x2F;&#x2F;github.com&#x2F;jedisct1&#x2F;slh-dsa.h"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;jedisct1&#x2F;slh-dsa.h</a><p>The
+    keys are up to 128 bytes, and the signatures are in the kilobyte range, up to
+    ~50KB for the highest security &quot;fast&quot; variant.<p>The Wikipedia article
+    is fairly readable IMO.<p><a href="https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;SPHINCS%2B"
+    rel="nofollow">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;SPHINCS%2B</a><p>Disclaimer:
+    I&#x27;m not a cryptographer, just a layman who has spent a lot of time reading
+    about crypto over the years.'
+  score: 0
+  posted_at: '2026-12-09T05:08:00Z'
+- id: '50818741'
+  parent_id: '50818526'
+  author: aftbit
+  text: I can only imagine they picked ML-DSA-44 because it&#x27;s _relatively_ small
+    among quantum signatures. You have to realize that most of this crypto was planned
+    out years ago. P-256 or X25519 seemed at the time to offer a 128-bit security
+    level, and are already in common use. Given how much smaller and faster they are
+    than basically any post-quantum algorithm, it seemed like cheap insurance against
+    the new quantum schemes being broken.<p>I would imagine that a modern (post NSA
+    announcement) choice would be P-384 for the classical part of the hybrid, or maybe
+    even plain old RSA-4096. I think ML-DSA has won the PQ signature competition for
+    now, though SLH-DSA (aka SPHINCS+) seems a popular conservative alternative, and
+    there&#x27;s FN-DSA (aka Falcon) as a 3rd alternative.<p>For example, OpenSSH
+    already offered a similar mldsa44-ed25519 hybrid as of the last release, with
+    mldsa87-p384 just landing in master a few days ago.
+  score: 0
+  posted_at: '2026-12-09T05:20:37Z'
+- id: '50818784'
+  parent_id: '50818526'
+  author: hxtk
+  text: 'It mentions that they use Tink, so I checked the Tink docs to see if maybe
+    that’s the recommended key primitive. Tink actually recommends straight ML-DSA-44
+    [0], but they do support hybrid keys. The C++ version pairs ML-DSA-44 with 256-bit
+    elliptic curves since until recently those two were thought to be of equivalent
+    authentication strength [1]<p>0: <a href="https:&#x2F;&#x2F;developers.google.com&#x2F;tink&#x2F;digitally-sign-data"
+    rel="nofollow">https:&#x2F;&#x2F;developers.google.com&#x2F;tink&#x2F;digitally-sign-data</a><p>1:
+    <a href="https:&#x2F;&#x2F;github.com&#x2F;tink-crypto&#x2F;tink-cc&#x2F;blob&#x2F;main&#x2F;tink&#x2F;signature&#x2F;composite_ml_dsa_parameters.cc#L30"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;tink-crypto&#x2F;tink-cc&#x2F;blob&#x2F;main&#x2F;tink&#x2F;signat...</a>'
+  score: 0
+  posted_at: '2026-12-09T05:28:03Z'
+- id: '50818825'
+  parent_id: '50818660'
+  author: chasil
+  text: I wonder if OpenBSD&#x27;s signify utility will move in this direction.<p><a
+    href="https:&#x2F;&#x2F;www.openbsd.org&#x2F;papers&#x2F;bsdcan-signify.html"
+    rel="nofollow">https:&#x2F;&#x2F;www.openbsd.org&#x2F;papers&#x2F;bsdcan-signify.html</a>
+  score: 0
+  posted_at: '2026-12-09T05:33:18Z'
+- id: '50818850'
+  parent_id: '50818660'
+  author: JoshTriplett
+  text: I&#x27;m currently hoping that SQIsign or QR-UOV will end up being hammered
+    on sufficiently to gain confidence in its security, because their signature sizes
+    are much more reasonable, on par with ECC.
+  score: 0
+  posted_at: '2026-12-09T05:38:25Z'
+- id: '50818900'
+  parent_id: '50818850'
+  author: aftbit
+  text: FAEST is also interesting.
+  score: 0
+  posted_at: '2026-12-09T05:49:14Z'
+- id: '50818946'
+  parent_id: '50818543'
+  author: eyegor
+  text: But Google here isn&#x27;t switching to mldsa? They&#x27;re going from ecc
+    p256 to mldsa + ecc p256. So breaking this should be the cost of both.
+  score: 0
+  posted_at: '2026-12-09T05:56:31Z'
+- id: '50819011'
+  parent_id: '50818900'
+  author: JoshTriplett
+  text: FAEST is very interesting, but it doesn&#x27;t solve the signature size problem.
+  score: 0
+  posted_at: '2026-12-09T06:08:27Z'
+- id: '50819188'
+  parent_id: '50818660'
+  author: mrinf1nity
+  text: If I ever think I&#x27;m smart, I just read comments like yours and am blown
+    away with the amount of knowledge that goes in to this.<p>I&#x27;m not a cryptographer
+    either, just a firm believer in secure systems and a secure internet.
+  score: 0
+  posted_at: '2026-12-09T06:35:34Z'
+- id: '50819284'
+  parent_id: '50818946'
+  author: ozgrakkurt
+  text: It is kind of funny that they are using the two algorithms that seem to have
+    potentially lower strength now.<p>If I was crazy, I might have though they want
+    to use the strongest algorithm that NSA has a solution for so other people can&#x27;t
+    decrypt it but NSA can.<p>Considering how useless all information around this
+    is, this is probably a coincedence.
+  score: 0
+  posted_at: '2026-12-09T06:50:01Z'
+- id: '50819461'
+  parent_id: '50771154'
+  author: quotemstr
+  text: PQC for me, but not for thee. It&#x27;s despicable that Google is blocking
+    PQ signatures by refusing to add any PQ roots to their trust store because they
+    want to tie PQC to their unrelated MTC project, which isn&#x27;t ready yet
+  score: 0
+  posted_at: '2026-12-09T07:12:33Z'
+- id: '50819479'
+  parent_id: '50818379'
+  author: tech234a
+  text: Agreed but it was hard to fit that into the character limit
+  score: 0
+  posted_at: '2026-12-09T07:14:31Z'
+- id: '50819539'
+  parent_id: '50771154'
+  author: Gagarin1917
+  text: What’s the “negative” of switching to post-quantum cryptography?<p>Does it
+    take more compute? If so, is that on the server or client side? Or what exactly
+    is happening?
+  score: 0
+  posted_at: '2026-12-09T07:21:14Z'
+- id: '50819622'
+  parent_id: '50819539'
+  author: testdelacc1
+  text: The certificates are much larger, which means more latency when opening connections.
+  score: 0
+  posted_at: '2026-12-09T07:29:08Z'
+- id: '50819764'
+  parent_id: '50819539'
+  author: forty
+  text: It can be slower, and key and&#x2F;or signature can be (much) bigger. Also
+    if you switch to post quantum algorithm alone, it could turn out to be much weaker
+    than the original algorithm, and even be breakable by computers that exist (remembered
+    that quantum computers don&#x27;t actually exist), as they are younger and less
+    studied. Of course that doesn&#x27;t apply if you are switching from an algorithm
+    that&#x27;s broken already ^^ but a reasonable way is to just use both legacy
+    and PQ algorithm in parallel, which is what we call &quot;hybrid&quot; (unfortunately
+    we also call other things hybrid so that can be confusing)
+  score: 0
+  posted_at: '2026-12-09T07:46:23Z'
+- id: '50820187'
+  parent_id: '50771154'
+  author: sert_121
+  text: Apart from the possibility that foundational models might be able to break
+    older encryption schemes, I am curious what other possible reasons one would want
+    to move to post-quantum or quantum resistant algorithms especially if we feel
+    we aren&#x27;t quite there even in terms of quantum computers available to us?<p>Also,
+    as do this transition, let&#x27;s say for long-term safety reasons, what could
+    possible go wrong, and can there be any possibility of leakage of any kind?
+  score: 0
+  posted_at: '2026-12-09T08:46:06Z'
+- id: '50820413'
+  parent_id: '50771154'
+  author: CodesInChaos
+  text: I think switching to ECC with 256 bits plus PQ instead of ECC with 384+ bits
+    plus PQ is a strange choice.
+  score: 0
+  posted_at: '2026-12-09T09:20:51Z'
+- id: '50820448'
+  parent_id: '50819622'
+  author: nly
+  text: Good for business if you&#x27;re Cloudflare
+  score: 0
+  posted_at: '2026-12-09T09:26:43Z'
+- id: '50820453'
+  parent_id: '50820187'
+  author: sylware
+  text: 'This is weird as there were a few papers, announced here on HN, about weakening
+    of post-quantum encryption, using quantum computers! Namely, the post-quantum
+    encryption which is supposed to protect against quantum computers is being weakened
+    using quantum computers... so...<p>If ECC 256-bits was weakened enough, 384 bits...
+    maybe better to go RSA 2048+?<p>Now is enough time: what are they waiting for
+    to publish the flaws? Don&#x27;t tell us it was pure stock&#x2F;crypto market
+    manipulation!'
+  score: 0
+  posted_at: '2026-12-09T09:27:19Z'
+- id: '50820569'
+  parent_id: '50771154'
+  author: ItsBob
+  text: 'Correct me if my understanding is wrong here: a flaw&#x2F;bug has been found
+    in RSA or Elliptic Curve encryption that will allow hackers to compromise systems
+    that are secured with these algorithms so you should change to use PQC algorithms
+    instead.<p>What I don&#x27;t understand is that these &quot;hacks&quot; are theoretical
+    at this stage and won&#x27;t be realised for a few years (if ever!) yet, so why
+    aren&#x27;t we being told what the specifics are? What&#x27;s the risk of telling
+    everyone now?<p>My spidey sense is tingling... This smells like fearmongering
+    from the AI companies to boost their share prices!'
+  score: 0
+  posted_at: '2026-12-09T09:45:59Z'
+- id: '50820635'
+  parent_id: '50818339'
+  author: hurfdurf
+  text: <i>Google rushed to swap Chrome P-256 key 11 days before NSA AI crypto warning
+    (xda-developers.com)<p>62 points by sdko 3 days ago | 6 comments</i><p><a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50771154">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50771154</a>
+  score: 0
+  posted_at: '2026-12-09T09:57:24Z'
+- id: '50820669'
+  parent_id: '50818526'
+  author: veeti
+  text: ML-DSA is standardized and already available in cloud KMS and such services,
+    so migrating to it is relatively easy.
+  score: 0
+  posted_at: '2026-12-09T10:03:31Z'
+- id: '50820966'
+  parent_id: '50818526'
+  author: dannyw
+  text: This change was abruptly made on Nov 22. The NSA advisory came out on Dec
+    2.<p>The point of combining both is so that if your ML-DSA-44 software implementation
+    has bugs, you don&#x27;t regress on security.
+  score: 0
+  posted_at: '2026-12-09T10:43:37Z'
+- id: '50820980'
+  parent_id: '50819284'
+  author: dannyw
+  text: Google doesn&#x27;t (relatively) silently force-push an update across all
+    channels, including LTS; with CRs getting pushed through flakey CIs on a Saturday.
+    They&#x27;ve never done this before.<p>I suspect ECDLP is more broken than imagined.
+    Perhaps the AI labs haven&#x27;t just demonstrated a weakening, but delivered
+    a proof of concept against a real P-256 key.
+  score: 0
+  posted_at: '2026-12-09T10:45:40Z'
+- id: '50821125'
+  parent_id: '50818526'
+  author: adrian_b
+  text: The hybrid digital signatures with bigger parameters, including those compliant
+    with the NSA requirements, i.e. using ML-DSA-87 with P-384 (and also those with
+    alternative elliptic curves, like ML-DSA-87 with Ed448), are standardized in RFC
+    10073, which was finalized only in November, a few weeks ago.<p>Thus until now,
+    there was no standard post-quantum hybrid digital signature algorithm for TLS
+    or SSH, beyond ML-DSA-44 with P-256.<p>When Chrome switched the algorithms, the
+    RFC may have not been finalized, and even if it had been finalized, their TLS
+    library might not have had a completed implementation.<p>In the following months,
+    it is likely that all TLS and SSH implementations will add stronger digital signatures
+    (for SSH there is a draft RFC, and a preliminary implementation will be included
+    in the next OpenSSH version).<p>RFC 10073 was finalized after both Anthropic and
+    OpenAI had obtained their non-disclosed cryptographic results, so it is possible
+    that people aware about that have pushed for the finalization of the standard.
+  score: 0
+  posted_at: '2026-12-09T11:05:10Z'
+- id: '50821624'
+  parent_id: '50820635'
+  author: bryant
+  text: 'Corrected link: <a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50775498">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50775498</a>'
+  score: 0
+  posted_at: '2026-12-09T12:09:42Z'
+- id: '50821701'
+  parent_id: '50820569'
+  author: cwillu
+  text: 'It&#x27;s been pretty well established that a reduction  in ecc strength
+    resulting from a practical algorithmic improvement from n^1&#x2F;2 to n^1&#x2F;3
+    would result in precisely the guidance we&#x27;re seeing: ecc256 can be (expensively)
+    broken, ecc384 and larger still has a margin.<p>But two AI companies are involved,
+    so of course the “it&#x27;s all fear-mongering” crowd are out in full force with
+    their oh-so-reasonable “maybe I&#x27;m misunderstanding” claims.'
+  score: 0
+  posted_at: '2026-12-09T12:19:03Z'
+- id: '50821831'
+  parent_id: '50819539'
+  author: lxgr
+  text: Post-quantum signatures and key agreement messages are orders of magnitudes
+    larger (think 32 byte vs. up to 50 kB), yes.
+  score: 0
+  posted_at: '2026-12-09T12:34:56Z'
+- id: '50821853'
+  parent_id: '50820569'
+  author: wongarsu
+  text: If the hack is practical right now (maybe only with large but viable resource
+    investment) then the current situation makes sense. The big players are quietly
+    informed and start migrating, but none of the responsible parties want to publish
+    details that might open the floodgates. Even publishing the type of vulnerability
+    could be enough for somebody else to reproduce it (especially other nations&#x27;
+    intelligence agencies with bottomless token budgets)<p>If the hack was theoretical
+    the current behavior is very strange. It seems prudent to assume that it isn&#x27;t
+    just theoretical
+  score: 0
+  posted_at: '2026-12-09T12:37:18Z'
+- id: '50821860'
+  parent_id: '50819479'
+  author: foo-bar-bat
+  text: "&quot;Chrome pushed hybrid post-quantum MLDSA &#x2F; P-256 11 days before
+    NSA warning&quot;"
+  score: 0
+  posted_at: '2026-12-09T12:38:28Z'
+- id: '50822046'
+  parent_id: '50771154'
+  author: semiquaver
+  text: I wonder why not P-384?
+  score: 0
+  posted_at: '2026-12-09T12:59:13Z'
+- id: '50822165'
+  parent_id: '50771154'
+  author: internet_points
+  text: So for backwards compatibility with our systems how do I set the privkey of
+    a ML-DSA-44 keypair to 4? Asking for a freind.
+  score: 0
+  posted_at: '2026-12-09T13:11:26Z'
+- id: '50822193'
+  parent_id: '50771154'
+  author: j45
+  text: For those who know more about this - is doubling up potentially buying a little
+    more time, or a lot more time?
+  score: 0
+  posted_at: '2026-12-09T13:14:06Z'
+- id: '50822202'
+  parent_id: '50818526'
+  author: j45
+  text: If I understand it correctly, the approach of using two keys can be both must
+    be independently true to green light, like using two different keys on one door
+    to open it?
+  score: 0
+  posted_at: '2026-12-09T13:15:35Z'
+- id: '50822452'
+  parent_id: '50818543'
+  author: tptacek
+  text: Which thing is &quot;an actual disclosed algorithm that specifically targets
+    [...] ML-DSA&quot;?
+  score: 0
+  posted_at: '2026-12-09T13:41:56Z'
+- id: '50822690'
+  parent_id: '50822046'
+  author: criddell
+  text: Chrome is used by something like 3 billion people. Maybe they decided the
+    extra work (energy consumption) wasn&#x27;t worth it for now.
+  score: 0
+  posted_at: '2026-12-09T14:02:14Z'
+- id: '50822749'
+  parent_id: '50819461'
+  author: dannyw
+  text: 'They are refusing to add PQ roots, because without MTC the initial handshake
+    of PQC are simply too big, X% of real-world TCP connections simply fail; especially
+    thanks to all the middleware routers &#x2F; corporate firewalls &#x2F; whatever
+    your telco does &#x2F; etc: <a href="https:&#x2F;&#x2F;blog.cloudflare.com&#x2F;another-look-at-pq-signatures&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;blog.cloudflare.com&#x2F;another-look-at-pq-signatures&#x2F;</a><p>Chrome
+    doesn&#x27;t want X% of users to not be able to visit websites. Thus, they are
+    refusing to add PQ roots until the very-related MTC project is done.'
+  score: 0
+  posted_at: '2026-12-09T14:07:40Z'
+- id: '50823181'
+  parent_id: '50822452'
+  author: amluto
+  text: <a href="https:&#x2F;&#x2F;github.com&#x2F;anthropics&#x2F;formal-math&#x2F;blob&#x2F;main&#x2F;lattices&#x2F;papers&#x2F;01-quasi-polynomial-quantum-algorithms.pdf"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;anthropics&#x2F;formal-math&#x2F;blob&#x2F;main&#x2F;lattices...</a><p>It’s
+    galactic, and it needs a quantum computer, so there are two reasons it’s not an
+    immediate threat. But it is an actual structure-dependent attack on a class of
+    cryptosystems (in a way that all the ETH-refutation-based ECDLP “attacks” are
+    not).<p>If that paper had shown up during the standardization process, it would
+    have been a fairly compelling reason to prefer something else.
+  score: 0
+  posted_at: '2026-12-09T14:43:48Z'
+- id: '50823314'
+  parent_id: '50820453'
+  author: aftbit
+  text: RSA-3072 or higher is one of the recommended alternatives if you can&#x27;t
+    migrate to post-quantum. They&#x27;re waiting for everyone to patch and switch
+    away from P-256 and X25519. I speculate that we&#x27;ll get a leak of the results
+    by EOY (or at least end of Q1) and an actual publish some time next year.
+  score: 0
+  posted_at: '2026-12-09T14:55:37Z'
+- id: '50823324'
+  parent_id: '50822046'
+  author: aftbit
+  text: I suspect they just took a pre-existing standard hybrid, since they made this
+    choice before the NSA dropped their &quot;move to PQC now&quot; bombshell.
+  score: 0
+  posted_at: '2026-12-09T14:56:18Z'
+- id: '50823349'
+  parent_id: '50822193'
+  author: aftbit
+  text: Doubling up (if done right) means you have to break both to break the system.
+    I dunno how good the ML-DSA-44 half is. That depends on whether AI (or humans)
+    finds any big breaks in that algorithm. It&#x27;s still _fairly_ new in the grand
+    scheme of things (where RSA is from 1977 and ECDSA is from 1999 or so) but it
+    has been through NIST standardization so at least the most likely easy things
+    are caught.
+  score: 0
+  posted_at: '2026-12-09T14:58:16Z'
+- id: '50823395'
+  parent_id: '50822749'
+  author: aftbit
+  text: And it seems like MTC is going to be done and deployed in Q1 2027, at least
+    according to Cloudflare&#x27;s timeline.<p><a href="https:&#x2F;&#x2F;blog.cloudflare.com&#x2F;project-quantum-leap&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;blog.cloudflare.com&#x2F;project-quantum-leap&#x2F;</a>
+  score: 0
+  posted_at: '2026-12-09T15:01:43Z'
+- id: '50823468'
+  parent_id: '50821701'
+  author: ItsBob
+  text: "&gt; But two AI companies are involved, so of course the “it&#x27;s all fear-mongering”
+    crowd are out in full force with their oh-so-reasonable “maybe I&#x27;m misunderstanding”
+    claims.<p>I don&#x27;t think I&#x27;m being unreasonable here. We are talking
+    companies with inflated valuations in the trillions being involved in saying &quot;Oh
+    no, the sky is falling&quot; and news reports (I&#x27;m ignoring Twitter et al.
+    here) saying we need to use PQC.<p>Not only that, they&#x27;re saying &quot;We
+    can&#x27;t tell you what it is but trust us bro!&quot;<p>However, these mega-corps
+    are going to move within the next 3 years!<p>So which is it? Is it an immediate
+    threat or isn&#x27;t it?<p>As an example, a quote from an article on FT.com:<p>&quot;The
+    NSA’s statement referring to discoveries threatening “current” systems suggests
+    the risk to encryption is more immediate than has been suggested by any publicly
+    announced breakthroughs.&quot;<p>Yet we have companies like Google pledging to
+    change over by 2029? This doesn&#x27;t add up, hence my legitimate question.<p>P.S.
+    Thanks for the drive-by downvotes :facepalm:"
+  score: 0
+  posted_at: '2026-12-09T15:06:46Z'
+- id: '50823488'
+  parent_id: '50771154'
+  author: aftbit
+  text: "My guess based on reading the tea leaves between the rumors and speculation
+    is that all this &quot;post-quantum&quot; hype actually has _nothing at all_ to
+    do with quantum computers. I think there is a new classical cryptanalysis result
+    from the frontier labs (potentially from both OpenAI _and_ Anthropic, which means
+    Z.ai can&#x27;t be \n_that_ far behind) which leads to a substantial weakening
+    of ECC. Rumors have specifically singled out P-256.<p>I think this PQ hype is
+    actually just smoke and mirrors. The powers that be found that ECC was weak, so
+    they looked around to see what alternatives we had. Option 1: back to good old
+    RSA. Option 2: move forward to PQ crypto which has been standardized in the past
+    few years.<p>I think they just said to move to PQ because it gives away little
+    information about what exactly is wrong, and because there was already a good
+    solution waiting.<p>I&#x27;m not sure if ML-DSA and ML-KEM and the like are _actually_
+    more secure against classical cryptanalysis than ECDSA and RSA. I&#x27;m not a
+    cryptographer or a mathematician so I can&#x27;t really speak to that. The &quot;PQAI&quot;
+    branding (Post Quantum &#x2F; AI) is a bit cringe until we know more about whether
+    these algorithms will hold up to machine analysis."
+  score: 0
+  posted_at: '2026-12-09T15:08:37Z'
+- id: '50823691'
+  parent_id: '50820453'
+  author: Starlevel004
+  text: "&gt; This is weird as there were a few papers, announced here on HN, about
+    weakening of post-quantum encryption, using quantum computers! Namely, the post-quantum
+    encryption which is supposed to protect against quantum computers is being weakened
+    using quantum computers... so...<p>Weakened in the sense that there is technically
+    an algorithm to solve it faster, but not a practical one. It would require more
+    qubits than there are atoms in the observable universe."
+  score: 0
+  posted_at: '2026-12-09T15:22:20Z'
+- id: '50823794'
+  parent_id: '50820448'
+  author: Ohentis
+  text: 'From a place of genuine curiosity: why?'
+  score: 0
+  posted_at: '2026-12-09T15:29:18Z'
+- id: '50823876'
+  parent_id: '50820669'
+  author: doodlesdev
+  text: I think OP&#x27;s question is why not go for ML-DSA-87 + P384 instead of ML-DSA-44
+    + P256
+  score: 0
+  posted_at: '2026-12-09T15:34:36Z'
+- id: '50823928'
+  parent_id: '50823488'
+  author: catigula
+  text: "#1. Your news is several cycles out of date. All of the information is more
+    or less public now.<p>#2. &gt;which means Z.ai can&#x27;t be _that_ far behind<p>Hah.
+    What, are they going to distill the Riemann hypothesis solution now?"
+  score: 0
+  posted_at: '2026-12-09T15:38:24Z'
+- id: '50824059'
+  parent_id: '50823181'
+  author: tptacek
+  text: 'If this is a result against ML-DSA, then curves are dead too. The &quot;galactic&quot;
+    attack is worse --- literal light years worse --- than brute force. But we have
+    multiple attacks on curves that beat rho at far more plausible (ie: not plausible)
+    crossovers.<p>It&#x27;s galactic <i>with</i> a quantum computer, by the way. It&#x27;s
+    not &quot;galactic <i>unless</i> you have a quantum computer&quot;.'
+  score: 0
+  posted_at: '2026-12-09T15:47:00Z'
+- id: '50824243'
+  parent_id: '50823876'
+  author: hxtk
+  text: And if Tink is the library you use for your cryptography and you want a hybrid
+    signing key with ML-DSA-44, your options for the classical key are P-256 or x25519.
+  score: 0
+  posted_at: '2026-12-09T15:59:56Z'
+- id: '50824392'
+  parent_id: '50820413'
+  author: loeg
+  text: Might have been the only readily-available option.
+  score: 0
+  posted_at: '2026-12-09T16:09:44Z'
+- id: '50824399'
+  parent_id: '50819539'
+  author: loeg
+  text: Slower, huge keys, perhaps less history&#x2F;volume of cryptanalysis.
+  score: 0
+  posted_at: '2026-12-09T16:10:23Z'
+- id: '50825017'
+  parent_id: '50823488'
+  author: tptacek
+  text: 'The informal consensus among cryptographers and cryptography engineers is
+    that this has nothing at all to do with quantum computers and is a new classical
+    attack.<p>The issue boils down to: do you want to ask industry to do two big conversions,
+    or just one? Whatever else you think about RSA, it will fall to quantum computers.
+    That might happen in 10 years or it might happen in 50 (it probably won&#x27;t
+    take 100). 10-50 years is inadequate margin for actual sensitive data. So: PQC
+    it is.<p>Past that: nobody knows anything. Ask Nadia Heninger what she thinks
+    about how settled IFP cryptography is! It&#x27;s not like RSA is a safe bet against
+    machine cryptanalysis.'
+  score: 0
+  posted_at: '2026-12-09T16:47:26Z'
+- id: '50825121'
+  parent_id: '50823488'
+  author: dannyw
+  text: I’d be more worried about software bugs and implementation errors than classical
+    cryptanalysis.<p>Yes, ML-KEM is new, but it does build upon lattices, introduced
+    in 1996, and learning with errors, introduced in 2005.<p>Cryptographers have been
+    looking at many PQC constructs and lattices&#x2F;LWE for a while. It’s less battle
+    tested, but it’s not that new.<p>The most recent for a ML-KEM implementation is
+    CVE-2026-6330. There’s guaranteed to be more; especially if there is a rush to
+    implement.<p>That’s why hybrids are the best of both worlds.
+  score: 0
+  posted_at: '2026-12-09T16:54:06Z'
+- id: '50825139'
+  parent_id: '50820413'
+  author: layer8
+  text: My guess is that this switch has nothing to do with the recent AI upheaval
+    and that the close timing is just a coincidence. Google merely went hybrid by
+    adding PQC to the existing P-256, something that they likely had long planned.
+  score: 0
+  posted_at: '2026-12-09T16:55:00Z'
+- id: '50825149'
+  parent_id: '50823488'
+  author: sigmar
+  text: "&gt;I think there is a new classical cryptanalysis result from the frontier
+    labs<p>the NSA explicitly said this in their press release &quot;This threat,
+    alongside the existing concerns about quantum computing, presents a significant
+    threat...&quot;<p>&gt;I think they just said to move to PQ because it gives away
+    little information about what exactly is wrong<p>That&#x27;s definitely possible
+    (NSA has a lot of interests here, they don&#x27;t want adversaries to look for
+    the specific broken algo AND they don&#x27;t want adversaries to move their own
+    usage off broken algos too quickly). But it is also possible there&#x27;s more
+    than one result, like they found a break in P-256, and only a slight weakening
+    of RSA, and they&#x27;re concerned about future weakening of RSA (&#x27;attacks
+    always get better&#x27; and all that)"
+  score: 0
+  posted_at: '2026-12-09T16:55:41Z'
+- id: '50825245'
+  parent_id: '50820187'
+  author: layer8
+  text: In the last one or two years, the expectation has grown that QC <i>may</i>
+    become powerful enough within the next five years or so. Therefore migration to
+    PQC has been recommended (with deadlines around 2030), especially for signing
+    keys where the signatures have to remain valid for several years. You can’t wait
+    until QC actually kicks in; you want to have migrated a couple of years before,
+    hence some reading of tea leaves is in order.
+  score: 0
+  posted_at: '2026-12-09T17:01:21Z'
+- id: '50825444'
+  parent_id: '50823488'
+  author: croes
+  text: They move PQ because we don’t have anything else
+  score: 0
+  posted_at: '2026-12-09T17:13:51Z'
+- id: '50825454'
+  parent_id: '50825121'
+  author: croes
+  text: Didn‘t find Anthropic a flaw in lattice based cryptography algorithms?
+  score: 0
+  posted_at: '2026-12-09T17:14:55Z'
+- id: '50825654'
+  parent_id: '50822749'
+  author: quotemstr
+  text: Then those users complain, and the middleboxes get fixed.
+  score: 0
+  posted_at: '2026-12-09T17:32:07Z'
+- id: '50825747'
+  parent_id: '50823488'
+  author: Florin_Andrei
+  text: "&gt; My guess based on reading the tea leaves between the rumors and speculation
+    is that all this &quot;post-quantum&quot; hype actually has _nothing at all_ to
+    do with quantum computers.<p>No need for tea leaves here, this is exactly what
+    some crypto experts are saying.<p>The &quot;quantum&quot; part is misleading.
+    AI has cracked elliptic curve algorithms, but has not cracked post-quantum algorithms.<p>Hence:
+    using PQ is safe, not because of any hidden quantum computers, but because the
+    other algorithms are now unsafe.<p>&gt; I think this PQ hype is actually just
+    smoke and mirrors.<p>The smoke and mirrors disappear when you stop interpreting
+    the events based solely on buzzwords, and start listening to opinions that matter."
+  score: 0
+  posted_at: '2026-12-09T17:37:50Z'
+- id: '50825864'
+  parent_id: '50818741'
+  author: compass_copium
+  text: Alright, I see--availability is the reason for the current schemes, and the
+    ECC side is likely to get upgraded.
+  score: 0
+  posted_at: '2026-12-09T17:47:30Z'
+- id: '50825901'
+  parent_id: '50820966'
+  author: compass_copium
+  text: Yes, I understand that part, but the implication of Google suddenly rushing
+    a change to a hybrid scheme 11 days before the news dropped is that Google knew
+    and was securing against the P-256 break, in which case I didn&#x27;t understand
+    why they were using P-256 and not say P-384 or P-521.
+  score: 0
+  posted_at: '2026-12-09T17:50:10Z'
+- id: '50825909'
+  parent_id: '50825454'
+  author: tptacek
+  text: No, not a practically meaningful one; the attack they outlined requires a
+    universe&#x27;s worth of matter and energy even given a quantum computer. People
+    are trying to make hay out of this, but there are similar implausible attacks
+    against most mainstream cryptography primitives.<p>It was a theoretical computer
+    science result, important to cryptographers and misconstrued by operational security
+    people.
+  score: 0
+  posted_at: '2026-12-09T17:50:35Z'
+- id: '50825911'
+  parent_id: '50823876'
+  author: compass_copium
+  text: yes, exactly
+  score: 0
+  posted_at: '2026-12-09T17:50:39Z'
+- id: '50826003'
+  parent_id: '50818784'
+  author: compass_copium
+  text: Thanks, that makes perfect sense
+  score: 0
+  posted_at: '2026-12-09T17:57:35Z'
+- id: '50826540'
+  parent_id: '50823488'
+  author: VladVladikoff
+  text: "&gt;Rumors have specifically singled out P-256.<p>Then why would the chromium
+    team leave it in."
+  score: 0
+  posted_at: '2026-12-09T18:30:13Z'
+- id: '50826796'
+  parent_id: '50821860'
+  author: happyopossum
+  text: "&quot;hybrid post-quantum MLDSA &#x2F; P-256&quot; What though?  the part
+    about it being merely config signing is arguably as significant a detail as the
+    timing"
+  score: 0
+  posted_at: '2026-12-09T18:45:37Z'
+- id: '50826936'
+  parent_id: '50823488'
+  author: jjice
+  text: "&gt; I think this PQ hype is actually just smoke and mirrors.<p>I didn&#x27;t
+    take it as that at all. I think the motivation is that we were already slowly
+    moving towards PQ and now it looks like our best current bet as well, quantum
+    computing aside.<p>I think it&#x27;s not specifically that they&#x27;re PQ, but
+    that it&#x27;s our next step in algorithms that aren&#x27;t based on the current
+    math we&#x27;re aware of having issues (seemingly elliptic curves). They also
+    have the post-quantum benefits, so why not make that the next move? And like a
+    sibling comment mentioned, it didn&#x27;t seem like the NSA&#x27;s post was hiding
+    anything and instead kind of mentions it being a classical break.<p>Very layman
+    commentary from me - take it all with a grain of salt."
+  score: 0
+  posted_at: '2026-12-09T18:53:27Z'
+- id: '50826939'
+  parent_id: '50823468'
+  author: happyopossum
+  text: wow - lots of conflation, assumptions, and misunderstanding here.  GP nicely
+    addressed the underlying issue based on current speculation:<p>&gt;ecc256 can
+    be (expensively) broken, ecc384 and larger still has a margin.<p>(expensively)
+    is key here.<p>&gt; Yet we have companies like Google pledging to change over
+    by 2029<p>Yeah, turns out that changing one of the fundamental underlying architecture
+    pieces of security takes a little while for a company with 200k employees, thousands
+    of services, and <i>billions</i> of users.<p>&gt; We are talking companies with
+    inflated valuations in the trillions being involved<p>Yeah, and your point is?  These
+    companies are not going to make any money selling PQ encryption software, and
+    if they found &quot;something&quot; related to ECC reporting it would be a reasonable
+    and expected thing for them to do.
+  score: 0
+  posted_at: '2026-12-09T18:53:35Z'
+- id: '50827074'
+  parent_id: '50823488'
+  author: tiffanyh
+  text: I took it slightly different.<p>Cryptography is typically math problems really
+    hard to solve be easy to check.<p>And PQ was just a way is saying, imagine a world
+    with lots of compute power (to solve said math problems). And as such, wasn’t
+    about quantum per se.
+  score: 0
+  posted_at: '2026-12-09T19:01:17Z'
+- id: '50827591'
+  parent_id: '50822046'
+  author: cesarb
+  text: "&gt; I wonder why not P-384?<p>Perhaps they didn&#x27;t want to leak the
+    &quot;there&#x27;s something wrong with P-256&quot; early. Migrating to hybrids
+    was something the whole industry was already gradually doing, so keeping P-256
+    while adding an equivalently strong post-quantum algorithm as its hybrid pair
+    would not raise anyone&#x27;s eyebrows."
+  score: 0
+  posted_at: '2026-12-09T19:35:13Z'
+- id: '50828001'
+  parent_id: '50825017'
+  author: aftbit
+  text: Personally I think CRQC will never exist. I think the engineering scaling
+    challenges of noisy q-bits are just too large. I could very well be wrong though
+    - I don&#x27;t have a crystal ball!
+  score: 0
+  posted_at: '2026-12-09T20:02:08Z'
+- id: '50828077'
+  parent_id: '50825747'
+  author: aftbit
+  text: In particular, I&#x27;m responding to the &quot;quantum&quot; part. One of
+    the early takes that I saw (before more leaked out between the lines) was that
+    AI had somehow made a breakthrough in realization of a practical cryptographically
+    relevant quantum computer. That seems less and less likely to be the case, and
+    I&#x27;ve noticed some people have keyed pretty hard on the &quot;quantum&quot;
+    part of PQ crypto. My post was just an attempt to say that I don&#x27;t think
+    that quantum computers are really a driver of this transition at all, beyond the
+    old &quot;harvest now decrypt later&quot; fear.<p>IMO there is a lot of smoke
+    and mirrors, vague-posting, and tea-leaf reading still to be done. For example,
+    we actually don&#x27;t know which algorithms or problems were affected. Many people
+    are speculating that RSA remains as secure as it ever was. This seems to be based
+    primarily on the fact that the NSA said not to use P-256 but not RSA-3072, though
+    maybe some of these people are relying on more specific briefings in their public
+    messaging.
+  score: 0
+  posted_at: '2026-12-09T20:06:43Z'
+article:
+  url: https://x.com/paulmillr/status/2129049156719427881
+  title: "Paul Miller on X: \"Google rushed a Chrome update on Nov 21 (11 days before
+    the NSA crypto warning).\n\nIt switched config signing from P-256 to hybrid post-quantum
+    MLDSA + P-256 and locked out the old key. Pushed fast to all channels, including
+    long-term support. \n\nhttps://t.co/c9QBgSgROG\" / X"
+  fetch_status: success
+  content: |-
+    ## Post
+
+    [Log in](/i/jf/onboarding/web?mode=login&redirect_after_login=%2Fpaulmillr%2Fstatus%2F2129049156719427881)[Sign up](/i/jf/onboarding/web?mode=signup&redirect_after_login=%2Fpaulmillr%2Fstatus%2F2129049156719427881)
+
+    ## Post
+
+    [Log in](/i/jf/onboarding/web?mode=login&redirect_after_login=%2Fpaulmillr%2Fstatus%2F2129049156719427881)[Sign up](/i/jf/onboarding/web?mode=signup&redirect_after_login=%2Fpaulmillr%2Fstatus%2F2129049156719427881)
+
+    # Paul Miller on X: "Google rushed a Chrome update on Nov 21 (11 days before the NSA crypto warning). It switched config signing from P-256 to hybrid post-quantum MLDSA + P-256 and locked out the old key. Pushed fast to all channels, including long-term support. https://t.co/c9QBgSgROG"
+  error:
+  fetched_at: '2026-12-09T20:09:16Z'
+archived_at: '2026-12-09T20:09:25Z'
