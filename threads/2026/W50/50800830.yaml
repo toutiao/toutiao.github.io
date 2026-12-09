@@ -4,14 +4,14 @@ post:
   title: 21-year-old Linux kernel flaw enables firewall bypass via crafted IPv6 packets
   url: https://orca.security/resources/blog/21-year-old-linux-kernel-flaw-enables-firewall-bypass-via-crafted-ipv6-packets/
   hn_url: https://news.ycombinator.com/item?id=50800830
-  score: 346
+  score: 359
   author: ''
   posted_at: '2026-12-07T21:20:41Z'
-  fetched_at: '2026-12-08T17:48:46Z'
+  fetched_at: '2026-12-09T03:23:07Z'
   article_url: https://orca.security/resources/blog/21-year-old-linux-kernel-flaw-enables-firewall-bypass-via-crafted-ipv6-packets/
   article_fetch_status: success
   article_fetched_at: '2026-12-08T04:02:13Z'
-  raw_comment_count: 95
+  raw_comment_count: 101
 comments:
 - id: '50800912'
   parent_id: '50800830'
@@ -777,15 +777,66 @@ comments:
 - id: '50811150'
   parent_id: '50806950'
   author: mahboi
-  text: They didn&#x27;t need to solve DFZ route fragmentation, at least not upfront.
-    If they wanted that to be possible down the road, they could&#x27;ve kept the
-    old blocks (extended longer) and also set aside plenty of space for new ones.
-    The most important thing by far was making the addr fields bigger, and IPv6 detracted
-    from that goal.<p>Also, SLAAC-by-default wasn&#x27;t necessary even for defragmenting
-    routes. That&#x27;s the reason for half the address entropy, since DHCP6 is an
-    optional extension with limited support.
+  text: They didn&#x27;t need to solve DFZ route fragmentation. They still haven&#x27;t
+    solved it because everyone is depending on v4. If they wanted defrag to be possible
+    down the road, they could&#x27;ve kept the old blocks (extended longer) and also
+    set aside plenty of space for new ones.
   score: 0
   posted_at: '2026-12-08T17:15:16Z'
+- id: '50811610'
+  parent_id: '50805276'
+  author: Dagger2
+  text: If they sent from 192.168.0.42 then they wouldn&#x27;t get any replies, because
+    hosts on your LAN would do ARP for that IP (which would either fail or find the
+    wrong machine). But they could just send them from basically any other range and
+    your machines (including your router) would use their default route, which would
+    work fine.
+  score: 0
+  posted_at: '2026-12-08T17:46:46Z'
+- id: '50811714'
+  parent_id: '50810350'
+  author: skinfaxi
+  text: Reminds me of Greenspun&#x27;s tenth rule:<p>&quot;Any sufficiently complicated
+    C or Fortran program contains an ad hoc, informally-specified, bug-ridden, slow
+    implementation of half of Common Lisp.&quot;
+  score: 0
+  posted_at: '2026-12-08T17:53:32Z'
+- id: '50814732'
+  parent_id: '50803812'
+  author: mahboi
+  text: 'NAT blocks TCP&#x2F;UDP inbound to the WAN address, so in that way it&#x27;s
+    acting as a firewall. It doesn&#x27;t block RFC-1918 inbound. Every router with
+    NAT is going to have a firewall blocking RFC-1918 by default, though.<p>The point
+    is that people don&#x27;t like IPv6 exposing their stuff to WAN. An IPv6 router
+    doesn&#x27;t necessarily block TCP&#x2F;UDP inbound by default, as observed in
+    the wild, but also implied by IPv6&#x27;s vision of ubiquitous P2P and explicitly
+    called out in RFC-6092: &quot;The transparent mode of operation MAY be the default
+    configuration.&quot;'
+  score: 0
+  posted_at: '2026-12-08T21:18:31Z'
+- id: '50815541'
+  parent_id: '50806145'
+  author: avhception
+  text: |-
+    A lot of time, pcaps and whatnot. At some point, I saw fragments getting dropped. I started a long back and forth with support at my employer&#x27;s ISP.
+    Making sure PMTUD was working, they talked a lot about TCP clamping but the problem was limited to UDP, bla bla bla. But PMTUD was working, so why would there be fragments?<p>Then, I had another breakthrough. The inner MTU of the VPN gets determined _before_ PMTUD has a chance to work. Wireguard comes with a reasonable default MTU for situations like these, but with v6 on the outside and the inside plus a slightly reduced MTU somewhere at our ISP... that margin isn&#x27;t enough.
+    But why would the fragments only be dropped when I was at the office, not when I was at home? Same 1492 MTU, fragment and what not... but it works.<p>So I was stumped here for another... maybe 6 month. On and off debugging with the ISP. They even changed the router at the office. But the problem came and went, and I was never sure if I actually solved it or not.<p>The next breakthrough came when I was suddenly able to reproduce the problem on purpose by setting flow labels in my outer v6 packets. After some time, I found out that not only certain flow labels can trigger the &quot;bad bucket&quot; but certain source or destination IPs, too. With that, I was finally able to reliably reproduce the problem. I tracked it down to the route that was taken inside our cloud provider. The bad route never triggered from my home WAN connection, because my home ISP has a different ingress path into the cloud providers LAN. That path doesn&#x27;t include the fragment-dropping router.<p>I talked to their support, but wasn&#x27;t really able to ultimately get them to admit the problem. They changed stuff behind the scenes and the problem went away. They said they took a router offline, but wouldn&#x27;t commit to refrain from bringing it back online or really confirm that it caused the problem.<p>I&#x27;ve been afraid the problem might come back ever since.
+  score: 0
+  posted_at: '2026-12-08T22:23:57Z'
+- id: '50817470'
+  parent_id: '50811150'
+  author: Vaushite
+  text: Yes they did, routers kept running out of TCAM and needing upgrades
+  score: 0
+  posted_at: '2026-12-09T02:05:09Z'
+- id: '50817871'
+  parent_id: '50806438'
+  author: mitxela
+  text: Raising awareness of HN censorship. Wrongthink accounts can only comment 5
+    times per 4 hours, and they don&#x27;t tell you <i>why</i> they hate your account,
+    they just silently muffle you. It&#x27;s silent to everyone but you.<p>3&#x2F;5
+  score: 0
+  posted_at: '2026-12-09T03:01:29Z'
 article:
   url: https://orca.security/resources/blog/21-year-old-linux-kernel-flaw-enables-firewall-bypass-via-crafted-ipv6-packets/
   title: 'Linux Kernel CVE-2026-139281: IPv6 Firewall Bypass | Orca'
@@ -857,4 +908,4 @@ article:
     account required."
   error:
   fetched_at: '2026-12-08T04:02:13Z'
-archived_at: '2026-12-08T17:49:14Z'
+archived_at: '2026-12-09T03:23:14Z'

@@ -1,0 +1,132 @@
+---
+post:
+  id: lo-xtgdzi
+  source: lobsters
+  title: Making rustc faster with TPDE
+  url: https://technop.org/blog/tpde/
+  hn_url: https://lobste.rs/s/xtgdzi
+  score: 11
+  author: itamarst
+  posted_at: '2026-12-08T23:03:28Z'
+  fetched_at: '2026-12-09T03:23:14Z'
+  article_url: https://technop.org/blog/tpde/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-09T03:23:17Z'
+  raw_comment_count: 2
+  tags:
+  - performance
+  - rust
+comments:
+- id: lo-eh8k9l
+  parent_id: '0'
+  author: cmcaine
+  text: "Unreadable contrast ratio and very thin font. \U0001F612"
+  score: 1
+  posted_at: '2026-12-09T01:18:48Z'
+- id: lo-9btqar
+  parent_id: '0'
+  author: bos
+  text: Really nice work on a number of fronts. Rust’s compile speed and build size
+    bloat are so stupendously bad, it’s good to see a meaningful dent being made on
+    the speed side here.
+  score: 2
+  posted_at: '2026-12-09T01:26:15Z'
+article:
+  url: https://technop.org/blog/tpde/
+  title: Making rustc faster with TPDE
+  fetch_status: success
+  content: "`rustc` has gotten a lot faster over the years. There are many remarkably
+    smart people working on optimizing it, and the Rust Project’s [diligently tracked
+    compile-time benchmarks](https://perf.rust-lang.org/dashboard.html) show that
+    since the start of 2024, debug builds have gotten an average of 15% faster. However,
+    despite the large relative improvement, compile times remain “slow” by many people’s
+    standards, and it has shown up [time](https://blog.rust-lang.org/2024/02/19/2023-Rust-Annual-Survey-2023-results/#challenges)
+    and [time](https://blog.rust-lang.org/2025/02/13/2024-State-Of-Rust-Survey-results/#challenges)
+    [again](https://blog.rust-lang.org/2026/03/02/2025-State-Of-Rust-Survey-results/#challenges-and-wishes-about-rust)
+    in Rust surveys as one of the biggest pain points for our users.\n\nFortunately,
+    there are [many exciting efforts](https://goals.rust-lang.org/2026/roadmap-fast-builds.html)
+    to speed up compilation that are being worked on right now, from the [parallel
+    frontend](https://goals.rust-lang.org/2026/parallel-front-end.html) to the [Wild
+    linker](https://github.com/wild-linker/wild), and I’m very, very excited to see
+    where they go.\n\nThere’s one more initiative I’d like to introduce to you in
+    this blog post, and it’s quite different from the rest: the TPDE codegen backend.\n\n##
+    What is TPDE?\n\n`rustc` uses LLVM as its (main) codegen backend. This is great
+    in a lot of ways, but speed is unfortunately _not_ one of them. Backend work takes
+    up a significant fraction of the total compile time in both clean and incremental
+    builds, and it’s a phase that Rust compiler developers don’t have control over.\n\nThis
+    is where TPDE comes in. It’s an alternative codegen backend with the goal of doing
+    unoptimized debug builds (`opt-level = 0` and `opt-level = 1`) **very** quickly.
+    In both Clang and rustc, the same work is 10-20x faster with TPDE than with LLVM
+    \U0001F389!\n\nWhat’s more, it operates on the same IR as LLVM, and that means
+    that it’s non-invasive to integrate into a system that uses LLVM. Also, in the
+    few cases (1-2% of functions) where TPDE doesn’t support a feature, the compiler
+    can fall back to LLVM and carry on.\n\n## TPDE? In MY Rust compiler?\n\nAs you
+    may guess from the leadup, I have been working on integrating TPDE into `rustc`!
+    This started as a thrown-together out-of-tree prototype last December, but this
+    fall, the integration has been [accepted](https://goals.rust-lang.org/2026/tpde.html)
+    as an official project goal. This is being worked on by me and Manuel Drehwald
+    ([@ZuseZ4](https://github.com/ZuseZ4) on GitHub), a compiler team member who also
+    leads the autodiff and offload projects. I’m doing much of the implementation
+    work, with Manuel as a (fantastic) mentor and reviewer.\n\nThe nightly compiler
+    already has a `-Zllvm-tpde` option that lets you opt into using TPDE instead of
+    LLVM, and can compile almost anything that the LLVM backend can compile. It currently
+    requires you to compile `rustc` from source and [tweak some bootstrap options](https://rustc-dev-guide.rust-lang.org/tpde/internals.html).
+    With this integration, any module with IR that’s unsupported by TPDE will transparently
+    fall back to compiling with LLVM. Some things are more loudly unsupported; for
+    example, it will error if you try to use LTO, or print a warning if you use a
+    high optimization level, since runtime performance will be much less optimized
+    than with LLVM, and the IR emitted by `rustc` is more likely to use features TPDE
+    doesn’t support.\n\nSo, is it as fast as you were promised? That depends where
+    you look. Each of the bars in the image shows how long it takes for one “codegen
+    unit” (CGU) to be compiled by the backend. I challenge you to spot the LLVM fallback&mldr;\n\n![Graph
+    of TPDE compilation units with one LLVM fallback](/blog/tpde/cgus.png#center)\n\nBased
+    on this graph, things seem fantastic. Other data would seem to support that conclusion,
+    too: according to the flamegraph of the compiler when building `libwild`, the
+    total fraction of work spent in codegen goes from 24% with LLVM to 1.2% with TPDE.\n\n####
+    LLVM Flamegraph\n\n![Flamegraph with LLVM](/blog/tpde/flamegraph-llvm.png#center)\n\n####
+    TPDE Flamegraph\n\n![Flamegraph with TPDE](/blog/tpde/flamegraph-tpde.png#center)\n\nBut
+    alas! All is not well. When looking at the wall times from the same run, the total
+    time spent in codegen is 13.3 seconds with LLVM, but 13.1 seconds with TPDE—a
+    1.5% difference. Benchmarks on several projects showed the same thing: the difference
+    in compile times between TPDE and LLVM was small enough to be indistinguishable
+    from benchmark noise. Using TPDE did reduce memory consumption by about 20%, so
+    I knew _something_ must be happening, but what?\n\nThis had me quite perplexed
+    for a few days.\n\n## Making everything faster!\n\nAfter many confused benchmarks,
+    I realized something important: I’d been looking at the benchmarking data the
+    wrong way. The flamegraph shows how much each timing section contributed to the
+    total amount of work done by the compiler, summed across all threads. This means
+    it doesn’t take overall timing into account, just the timing locally in each phase;
+    given that Rust’s backend is parallel (and has been for years), these are very
+    much not the same thing.\n\nIt turns out that what I wanted was the Perfetto trace,
+    which shows a timeline of events across all threads. This was very revealing:
+    it showed that while TPDE is comically fast, that didn’t actually matter. The
+    compiler’s serial frontend generates LLVM IR for each module one at a time, then
+    puts the generated modules in a queue. A “coordinator” takes items from the queue
+    and sends them to worker threads, which run the LLVM (or TPDE) passes. With TPDE,
+    each worker thread would finish its work more quickly, and then the coordinator
+    would just spend longer waiting for the single-threaded frontend to generate more
+    IR and and put it in the work queue.\n\nIn this picture, the orange boxes at the
+    top show the main thread doing IR generation, and the small blips below are backend
+    threads working on the IR:\n\n![Perfetto trace where IR generation is the bottleneck](/blog/tpde/perfetto-trace-original.png#center)\n\n###
+    Parallelizing IR generation\n\nSo, it was time to parallelize IR generation and
+    get rid of the bottleneck. This was not what I expected to be doing, but it seemed
+    like a cool diversion.\n\n![Optimizing the TPDE backend means optimizing the parallel
+    frontend](/blog/tpde/who-are-you-really.png#center)\n\nFortunately, much of the
+    groundwork had already been laid by people who have worked on the parallel frontend
+    before me. It is worth noting that the parallel frontend itself was recently enabled
+    by default on nightly, and is seeing an increased push towards stabilization.
+    I tried a few different approaches, and had lots of fun getting it to work:\n\nbut
+    with a few suggestions from Manuel, I figured it out eventually ([pull request](https://github.com/rust-lang/rust/pull/166135)).
+    The improvement is remarkable: [according to rustc-perf](https://perf.rust-lang.org/compare.html?start=16311efcb3bef9ac628e6ad905ac532536391e26&end=2d649bb35fc0f04e2f16c3a748c2b142894172e3&stat=wall-time&frontendThreads=4&backend-clif=false&target=aarch64-unknown-linux-gnu%2Cx86_64-unknown-linux-gnu&check=false&clippy=false&doc=false&doc-json=false),
+    this change makes a fresh debug build of Cargo 0.87.1 with 4 frontend threads
+    _and the LLVM backend_ 32% faster than on current main, while only increasing
+    memory usage by 7%. Although this is a memory usage regression, people could now
+    just compile with fewer frontend threads and get the same overall compile-time
+    performance and memory usage that they would have gotten prior to this change.\n\nrustc-perf
+    benchmarks the compiler on individual crates, but Cargo build pipelining hides
+    some of the backend speed improvements when compiling a project with dependencies.
+    Since this is what most people will see, I did some local benchmarks on ripgrep.
+    A debug build across all crates with the LLVM backend becomes 8.9% faste"
+  error:
+  fetched_at: '2026-12-09T03:23:17Z'
+archived_at: '2026-12-09T03:23:17Z'

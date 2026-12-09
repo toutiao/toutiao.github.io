@@ -1,0 +1,80 @@
+---
+post:
+  id: lo-nx1gyj
+  source: lobsters
+  title: Who compiled the compiler? Verifying the OCaml bootstrap
+  url: https://www.lexifi.com/blog/ocaml/ocaml-bootstrap-check/
+  hn_url: https://lobste.rs/s/nx1gyj
+  score: 17
+  author: tjammer
+  posted_at: '2026-12-08T20:27:03Z'
+  fetched_at: '2026-12-09T03:23:14Z'
+  article_url: https://www.lexifi.com/blog/ocaml/ocaml-bootstrap-check/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-09T03:23:17Z'
+  raw_comment_count: 0
+  tags:
+  - ml
+  - plt
+comments: []
+article:
+  url: https://www.lexifi.com/blog/ocaml/ocaml-bootstrap-check/
+  title: Who compiled the compiler? Verifying the OCaml bootstrap | LexiFi
+  fetch_status: success
+  content: |-
+    The OCaml compiler is written in OCaml. To build it, you need an OCaml compiler, which presents a chicken-and-egg problem. To sidestep this difficulty, the repository contains a binary version of the OCaml compiler, `boot/ocamlc`, the “bootstrap compiler”. This binary compiler is used to build the current compiler from its source code. The bootstrap compiler typically lags behind the current compiler. The only requirement is that it should understand the subset of the language used by the current compiler source code. It does not need to understand the full language accepted by the current compiler.
+
+    Once in a while, the bootstrap compiler is replaced by the current compiler. In this way, each OCaml compiler in use today descends from a long chain of binaries that goes back decades. For OCaml, this process started more than 30 years ago, on [May 4, 1995](https://github.com/ocaml/ocaml/commit/61bd8ace6bdb2652f4d51d64e3239a7105f56c26).
+
+    This is an elegant solution that allows writing a compiler in the same language that it accepts, and is used for many well-known languages: Go, Haskell, Java, Pascal, Rust, C, Scheme, Scala, etc. We say that these languages are_bootstrapped_.
+
+    There is only one hitch in the story: this approach requires storing and preserving a binary artifact in addition to the source code in order to build the current compiler. And the binary artifact by its very nature is an opaque object that cannot be readily inspected. As we will see in the next section, this means that all bootstrapped languages are potentially vulnerable to a certain type of attack.
+
+    In the rest of this note, we will recall how this vulnerability happens, and what countermeasures are available to guard against it. After that, we will explain how we implemented these countermeasures in the context of the OCaml compiler, increasing confidence in the safety of its bootstrap process. The result is a continuous check of the bootstrap compilers of the development and release branches since 5.1, with its results published at:
+
+    [https://lexifi.github.io/ocaml-bootstrap-check/](https://lexifi.github.io/ocaml-bootstrap-check/)
+
+    ## The Trusting Trust attack and diverse double-compiling
+
+    In his 1984 Turing Award lecture, [_Reflections on Trusting Trust_](https://www.cs.cmu.edu/~rdriley/487/papers/Thompson_1984_ReflectionsonTrustingTrust.pdf), Ken Thompson described a compiler binary that inserts a backdoor into the programs it compiles. It also inserts the same backdoor-inserting trick into any compiler it compiles, even though the source code itself is unmodified. Since the source code remains unmodified, reading it reveals nothing, but using the compromised binary to rebuild the compiler from that same untampered source code carries the attack on to the next compiler version.
+
+    To be clear, the question here is whether the compiler binary corresponds to the source code or not: if it corresponds to the source code, then any backdoor can be spotted (in principle) by reading the code. But if it does not, then there is no way to spot the hack as inspecting the compiler binary directly is not feasible in practice.
+
+    In 2005, David A. Wheeler [proposed](https://dwheeler.com/trusting-trust/) a countermeasure to the Trusting Trust attack, called _diverse double-compiling_. The basic idea is that if you have source code S and a binary compiler B and you want to prove that B corresponds to S, then it is enough to write another compiler for the language in which S is written, say C, that does not use B, and:
+
+    1. compile S with C, producing a compiler B′, and then
+    2. compile S again, this time with B′, producing B′′.
+
+    If B′′ is bit-for-bit identical to B then you can be reasonably sure thatB has not been tampered with. Note that typically B′ will not coincide with B, as they have been produced by different compilers. However,B′′ and B are produced by compilers built from the _same_ source S, so ifB is faithful to S they can be expected to coincide exactly.
+
+    These two steps give the methodology its “double-compiling” moniker.
+
+    ## Double-compiling the OCaml bootstrap
+
+    As we have explained, in order to implement the diverse double-compiling countermeasure for OCaml, we need to have an _independent_ compiler for OCaml, the language in which the compiler is written.
+
+    However, writing a compiler for OCaml from scratch is a non-trivial endeavour, so here we use a slightly different approach that allows us to reach the same conclusion, and to reuse the actual source code of the compiler, reducing the amount of work considerably.
+
+    The idea is to write a _source-level interpreter_ for OCaml, call it T. The role of the independent compiler C will be played by the interpreter Trunning the source code S. The source code S interpreted by T will then be used to compile the same S (following the list of files in OCaml’s own`Makefile`) to a B′, as in the general approach. The compiler B′ will then be fed back, _in lieu of the bootstrap compiler_, into the usual build process in a fresh copy of the tree to produce B′′, which will be compared with the committed binary blobs.
+
+    We call the two compilations _stage 1_ (T running S compiling S to B′) and _stage 2_ (B′ compiling S to B′′). Owing to a number of shortcuts and simplifications in the implementation of the interpreter, the stage 1 compiler behaves quite differently from B (see[below](#how-the-stage-1-compiler-differs-from-upstream)), and so B′ is very much _not_ identical to B. This does not pose problems for diverse double-compiling, which only compares B′′, the result of stage 2, with B.
+
+    One extra difficulty is presented by the OCaml _lexer_. Indeed, the lexer (contained in the file `parsing/lexer.mll`) needs the `ocamllex` tool to be translated into OCaml code. This tool is written in OCaml and so it can also be executed by our interpreter. However, the lexer of the lexer (`lex/lexer.mll`) is written in `ocamllex` syntax, which presents a (smaller) chicken-and-egg issue. To work around this difficulty, we implemented a[hand-written](https://github.com/LexiFi/ocaml-bootstrap-check/blob/master/bootstrap/ocamllex/lexer.ml)lexer to replace the output of `ocamllex` on `lex/lexer.mll`. It is this hand-written lexer that is executed by our interpreter in stage 1, breaking the cycle.
+
+    The “trusted base” of this approach (i.e., the perimeter of components that one must trust to be untampered to deduce the same for the OCaml bootstrap) is then:
+
+    - the Rust compiler, which builds the interpreter;
+    - the C compiler, which builds `ocamlrun` for stage 2;
+    - the Menhir-generated parser, which is committed and not regenerated;
+    - to a lesser extent, the C library (used to format and parse floats, etc.), Python (which drives the build), and the operating system and machine running the check.
+
+    ## Design choices
+
+    In this section we list some of the salient design decisions that we made in our implementation.
+
+    - **No type checker.** The compiler’s sources have already been type-checked upstream, and OCaml’s semantics are, for the most part, independent of types, so we can obviate the need for a type checker in the interpreter. This allows a big simplification in the interpreter codebase. Usually, type information is necessary to compile OCaml, owing to type-directed disambiguation of constructors and record labels. We sidestep this difficulty by representing these by name (see below).
+    - **Own runtime primitives.** While the interpreter is able to reuse the source code of the standard library, it needs to reimplement the runtime primitives, as it cannot reuse those of the OCaml runtime, which are written in C. The`js_of_ocaml` compiler, which reimplements them in JavaScript, showed that this is not too hard to do while preserving semantics. Only the primitives actually used by the bytecode compiler need to be reimplemented: a bit more than a third of all primitives.
+    - **OCaml’s memory layout.** Values have the same layout as in OCaml: tagged integers, and blocks wit
+  error:
+  fetched_at: '2026-12-09T03:23:17Z'
+archived_at: '2026-12-09T03:23:18Z'

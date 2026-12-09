@@ -1,0 +1,342 @@
+---
+post:
+  id: '50745221'
+  title: Solving the 1B Concurrent Connections (C1B) Problem on My Laptop
+  url: https://kyle.cascade.family/posts/solving-the-1-billion-concurrent-connections-c1b-problem-on-my-laptop/
+  hn_url: https://news.ycombinator.com/item?id=50745221
+  score: 113
+  author: ''
+  posted_at: '2026-12-03T13:21:09Z'
+  fetched_at: '2026-12-09T03:23:12Z'
+  article_url: https://kyle.cascade.family/posts/solving-the-1-billion-concurrent-connections-c1b-problem-on-my-laptop/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-09T03:23:12Z'
+  raw_comment_count: 21
+comments:
+- id: '50766497'
+  parent_id: '50745221'
+  author: pjderouen
+  text: This was an interesting article.<p>I remember the days of when I first hosted
+    and trying to crack the C1M on Gentoo back in 2008. I never succeeded, but it&#x27;s
+    great to see others taking a crack at the problem.
+  score: 0
+  posted_at: '2026-12-04T20:37:55Z'
+- id: '50811567'
+  parent_id: '50745221'
+  author: tonymet
+  text: I still walked away thinking that polling was preferred for this system.  His
+    design and implementation for compressing sockets was very cool, though.
+  score: 0
+  posted_at: '2026-12-08T17:43:15Z'
+- id: '50811632'
+  parent_id: '50766497'
+  author: jasonwatkinspdx
+  text: I&#x27;m old enough I learned it as the C10K problem.
+  score: 0
+  posted_at: '2026-12-08T17:48:10Z'
+- id: '50811800'
+  parent_id: '50745221'
+  author: gavinray
+  text: If you enjoyed this post, another recent HN submission you might like:<p><i>&quot;15M
+    web servers on one VM – smoltcp, DPDK, AF_XDP&quot;</i><p><a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50556533">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50556533</a><p>The
+    author took a different approach, re-implementing a tiny TCP stack to save memory,
+    due to the massive size of <i>struct tcp_sock</i> and only requiring a few of
+    its fields
+  score: 0
+  posted_at: '2026-12-08T17:57:56Z'
+- id: '50812192'
+  parent_id: '50811567'
+  author: toast0
+  text: This isn&#x27;t presenting a comparison, it&#x27;s presenting a minimum option
+    for event delivery. You don&#x27;t need to see a minimum option for polling, because
+    it&#x27;s clear it exists.<p>If you wanted to build this sort of system out to
+    production, you&#x27;d need some more work; I&#x27;d expect to see an application
+    keep-alive rather than tcp keepalives, and the timeout would probably need to
+    be closer to 10 minutes than 30 minutes (ideally, your clients would have smarts
+    enough to tune their keepalive window to the network conditions they experience).<p>You
+    would probably need to do <i>some sort</i> of encryption, but if you&#x27;re willing
+    to go fully custom, you could do something where you fetch the data from an ordinary
+    https server and the push server just tells you when it changes --- if the content
+    server gives you a one time token to subscribe, you don&#x27;t have any private
+    info on the push connection, and then you can skip encryption.<p>You should probably
+    go ahead and get a 10G network. It&#x27;s not that much more expensive, and if
+    you have a billion clients, you can probably afford it. :P<p>At some point you
+    want to think about what your desired latency between information change and all
+    online clients learning it. For a polling system, all clients have to poll that
+    often; for a event delivery system, you&#x27;d have different achievable latency
+    depending on how many of your clients are notified at once... if there are tornadoes
+    touching down everywhere all at once, it might be ok to be delayed, it probably
+    makes sense to have different targets for 1%, 10%, 50%, and 100% notifications.
+    Plus you have to have an allowance for clients that are disconnected, but won&#x27;t
+    notice until they try a keep-alive.<p>From the numbers presented, and assuming
+    it scales to 10g networking, this proposed system can notify to 0.1% nearly instantly,
+    and to 100% in 10 minutes (dividing the hour and half number by ten).  Getting
+    100% notification in 10 minutes on polling would mean about 277k requests&#x2F;sec
+    --- that feels pretty big, but I have been out of bulk serving for quite a while.
+  score: 0
+  posted_at: '2026-12-08T18:21:09Z'
+- id: '50812199'
+  parent_id: '50811632'
+  author: Sesse__
+  text: I&#x27;m old enough I won one of the C10K bake-offs! But I never got any of
+    the cookies, and I never met Dan Kegel. (I was 16 at the time.)
+  score: 0
+  posted_at: '2026-12-08T18:21:43Z'
+- id: '50812963'
+  parent_id: '50745221'
+  author: superjared
+  text: 'Love this. Back in 2010, we tackled &quot;C500K&quot; and much of our testing
+    used VMs across several laptops. The blog post no longer exists, but there&#x27;s
+    discussion on HN: <a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=1740823">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=1740823</a>'
+  score: 0
+  posted_at: '2026-12-08T19:11:16Z'
+- id: '50813019'
+  parent_id: '50811632'
+  author: monocasa
+  text: They were different problems with different solutions.<p>C10K - No longer
+    thread per connection, but instead a wrapper around an event loop backed by epoll&#x2F;kqueue&#x2F;iocp<p>C1M
+    - Colocate the TCP&#x2F;IP stack and the hot loop of your application in the same
+    address space.  Either through moving them all to user space through DPDK style
+    techniques, are moving or all to kernel space via stuff like sendfile(2)+ktls.
+  score: 0
+  posted_at: '2026-12-08T19:14:04Z'
+- id: '50814563'
+  parent_id: '50811800'
+  author: dang
+  text: Thanks! Macroexpanded:<p><i>15M web servers on one VM – smoltcp, DPDK, AF_XDP</i>
+    - <a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50556533">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50556533</a>
+    - Nov 2026 (47 comments)
+  score: 0
+  posted_at: '2026-12-08T21:04:29Z'
+- id: '50814591'
+  parent_id: '50812192'
+  author: tonymet
+  text: You have great experience, and were I optimizing the 100% publication rate
+    I could see the benefits. it still sounds expensive to me. The resident storage
+    of application state on top of the socket seems wasteful.<p>Considering total
+    COGS (including vcpu, mem, storage, tranfer fees) -- a polling-based system via
+    CDN could be delivered a lot more affordably.<p>Think about how to publish 100k
+    low frequency weather stations, to 100m customers, as cheaply as possible.<p>95%
+    of whom are casual consumers. 5% require an SLA.<p>I would go with publishing
+    these on a CDN, with a 10 minute cache-control and stale-while-revalidate headers.   85%+
+    hit rate.<p>If it were a closed system like a trading desk, where latency and
+    coverage were paramount, I would choose your system.<p>But in this case, it would
+    be way cheaper and more resilient to publish via CDN.  Engineering &#x2F; ops
+    costs would be cheaper too, since even junior engineers could run and maintain
+    it.
+  score: 0
+  posted_at: '2026-12-08T21:06:51Z'
+- id: '50814662'
+  parent_id: '50813019'
+  author: dboreham
+  text: Pretty sure they&#x27;re exactly the same problem, with different potential
+    solutions at different scaling points using available technology. There&#x27;s
+    no reason for example why there shouldn&#x27;t be an OS with native threads that
+    work to 1M thread-per-connection sessions, even though such a thing doesn&#x27;t
+    exist today.
+  score: 0
+  posted_at: '2026-12-08T21:12:38Z'
+- id: '50814819'
+  parent_id: '50814662'
+  author: dragontamer
+  text: '32 x AVX512 registers is already 1KB. (32Bytes per AVX512 register, 32 of
+    them supported per thread, 1KB of thread state just for vector ops.)<p>That 1M
+    threads is already using 1GB in RAM to represent SOME of the registers of a CPU,
+    not even including the separate memory spaces or security or other such features.
+    (Lol a 8KB stack per thread and there goes another 8GB after multiplying by 1
+    million).<p>You get around this by having one thread async-handle many many connections,
+    thereby removing the individual per-thread state from the equation<p>EDIT: so
+    let&#x27;s say you have 1Million connections with 16kB of various per-thread data
+    (8kB stack, 2kB registers, 6kB other data like virtual memory directories), and
+    if those million threads all execute per second, that&#x27;s 16GBps of bandwidth
+    already.<p>----------<p>Moving off of full OS thread per connection was key to
+    1M connections, for good reason. Threads are in the ~10s of KBs range with regards
+    to minimum necessary state. Multiply that by 10k or 1Million and it just ends
+    up being too much RAM in practice.'
+  score: 0
+  posted_at: '2026-12-08T21:25:52Z'
+- id: '50814931'
+  parent_id: '50814591'
+  author: toast0
+  text: I mean... if you really want cheaper, let Apple and Google handle push for
+    you and call it a day. Those guys have billions of clients and let you use their
+    mostly low latency push network for the low low price of living in their platform.
+    :P
+  score: 0
+  posted_at: '2026-12-08T21:34:33Z'
+- id: '50815106'
+  parent_id: '50814931'
+  author: tonymet
+  text: only subscribers (signed apps + signed device + enrolled account) can receive
+    messages.
+  score: 0
+  posted_at: '2026-12-08T21:47:44Z'
+- id: '50815146'
+  parent_id: '50813019'
+  author: toast0
+  text: While there&#x27;s certainly value in avoiding kernel&#x2F;userspace transitions,
+    it&#x27;s not really required C1M. As posted in the article, WhatsApp hit 2 million
+    connections per node in 2012, with Erlang and FreeBSD (kqueue). I was there, we
+    managed to go a little bit farther (2.8M is documented), but we also moved towards
+    heavier connections and the sockets&#x2F;host went down as a result.<p>I had some
+    pretty high socket counts on an HAProxy system at the end of my time at WhatsApp
+    (2019), but it was not externally documented and I can&#x27;t recall the numbers
+    with certainty. Still standard sockets, HAproxy on FreeBSD (kqueue), but making
+    sure to reduce as much cross-cpu communication as possible --- the proxy was running
+    in tcp mode with inspection of the early bytes from the client to direct to the
+    matching origin. Ensuring the socket to the origin was on the same NIC queue as
+    the socket to the client, and availing&#x2F;tuning kernel features to reduce communication
+    got me to pretty big numbers --- the bottleneck was establishing connections and
+    I wasn&#x27;t comfortable putting more than 50% of the traffic on a single machine
+    to see how high it could go. IIRC, I was setup for 4 Million in &#x2F; 4 Million
+    out (per host) and verified at close to 1M&#x2F;1M, but unfortunately, I didn&#x27;t
+    tune it to hit those numbers until after an incident where hitting those numbers
+    would have saved the day and instead it got bogged down around 100k in :&#x27;(
+  score: 0
+  posted_at: '2026-12-08T21:51:10Z'
+- id: '50815399'
+  parent_id: '50815146'
+  author: monocasa
+  text: And you can just spawn 10K threads easily on modern systems.<p>Hardware caught
+    up with the specific connection count initially purposed, but the core shape of
+    the next bottleneck and the required architectural change to address it is still
+    the same.
+  score: 0
+  posted_at: '2026-12-08T22:11:57Z'
+- id: '50815585'
+  parent_id: '50745221'
+  author: LoganDark
+  text: long polling can be kind of nice, if you have a natural way of implementing
+    it. it has some drawbacks, but feels elegant in a lot of cases
+  score: 0
+  posted_at: '2026-12-08T22:28:44Z'
+- id: '50816027'
+  parent_id: '50812963'
+  author: petethomas
+  text: <a href="https:&#x2F;&#x2F;web.archive.org&#x2F;web&#x2F;20110707102536&#x2F;http:&#x2F;&#x2F;urbanairship.com&#x2F;blog&#x2F;2010&#x2F;09&#x2F;29&#x2F;linux-kernel-tuning-for-c500k&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;web.archive.org&#x2F;web&#x2F;20110707102536&#x2F;http:&#x2F;&#x2F;urbanairsh...</a>
+  score: 0
+  posted_at: '2026-12-08T23:07:27Z'
+- id: '50816052'
+  parent_id: '50745221'
+  author: kragen
+  text: This headline makes me think of Poe&#x27;s Law, but I imagine it is serious.
+  score: 0
+  posted_at: '2026-12-08T23:09:29Z'
+- id: '50817537'
+  parent_id: '50745221'
+  author: aleksivirtanen
+  text: Getting a billion concurrent connections working on a single laptop is a great
+    stress-test story - the socket limits section is the best part.
+  score: 0
+  posted_at: '2026-12-09T02:15:15Z'
+- id: '50817939'
+  parent_id: '50745221'
+  author: nneonneo
+  text: 'Nice!<p>One question: the hash table key is 26 bits long, but that’s only
+    enough for 64M buckets; how is this scaled to 1B connections? There’s no room
+    in a bucket for chaining.'
+  score: 0
+  posted_at: '2026-12-09T03:10:51Z'
+article:
+  url: https://kyle.cascade.family/posts/solving-the-1-billion-concurrent-connections-c1b-problem-on-my-laptop/
+  title: Kyle Cascade - Solving the 1 Billion Concurrent Connections (C1B) Problem
+    On My Laptop
+  fetch_status: success
+  content: "# [Solving the 1 Billion Concurrent Connections (C1B) Problem On My Laptop](https://kyle.cascade.family/posts/solving-the-1-billion-concurrent-connections-c1b-problem-on-my-laptop/)\n\n##
+    Intro\n\nThe other day I was scraping the National Weather Service API so that
+    I could have emergency weather alerts on the e-ink dashboard on my wall, you know,
+    as you do.\n\nBut I got to thinking, how much additional load am I adding to this
+    free service? Not a lot of course, but why do I have to poll anyway?\n\nI Hate
+    Polling\n\nI hate polling. It is just so wasteful in the majority of cases. I
+    cringe when I think of the billions upon billions of things that are polling some
+    system, only because there is no convenient way to get a push.\n\nThe only polling
+    I can get behind is when NICs automatically transition from events to polling
+    in high frames-per-second situations. This is what Linux’s [NAPI](https://docs.kernel.org/networking/napi.html)
+    does. When the first interrupt under load masks further interrupts, the driver
+    starts polling the receive ring in batches. This _reduces_ load, but only because
+    in heavy traffic we know there will always be work to do. Otherwise it falls back
+    to interrupt mode.\n\nOther than that case, most polling is just wasteful and
+    sucks.\n\nHow To Turn Any HTTP Poller Into A Push\n\nI really like my friend Joey’s
+    solution to “getting rid of all the pollers”: [`vwatch`](https://github.com/jolynch/vwatch).`vwatch`
+    can sit in front of any versioned artifact (anything with an ETag, hash, or version:
+    a Docker registry, S3, a versioned API) and centralize the notifications (or polling)
+    in one place, so all the clients can do a normal blocking HTTP connection instead
+    of polling.\n\nIt takes the load off your main app by allowing you to infinitely
+    scale the number of watchers.\n\nWhy can’t every National Weather Service API
+    customer just keep an open connection and get a push/interrupt when there is bad
+    weather?\n\nOf course this is a hard problem. Keeping connections open is expensive.
+    State is bad, blah blah blah.\n\nBut actually, how hard would it be to hold, say,
+    1 BILLION connections open in 2026?\n\n## Background: The C10k, C1M, and C10M
+    Problems\n\n#### C10k\n\nIn 1999, Dan Kegel wrote [The C10k problem](http://www.kegel.com/c10k.html),
+    asking how a web server could handle ten thousand clients at once. This was very
+    hard at the time because of the traditional design of having one thread/process
+    per connection. The answer turned out to be non-blocking sockets and event notification
+    APIs like epoll on Linux and kqueue on BSD. These days [Wikipedia](https://en.wikipedia.org/wiki/C10k_problem)
+    describes it as “long solved”.\n\n#### C1M\n\nThe next milestone was a million
+    connections on one server (C1M). In 2012, WhatsApp wrote that they could [push
+    a single box to over 2 million TCP connections](https://blog.whatsapp.com/1-million-is-so-2011),
+    using Erlang on FreeBSD. In 2015, the Phoenix team got [2 million websocket connections](https://phoenixframework.org/blog/the-road-to-2-million-websocket-connections)
+    on one server. By now C1M is common enough that projects ship configs for it,
+    like [Pushpin’s](https://github.com/fanout/pushpin-c1m).\n\n#### C10M\n\nAfter
+    that came C10M. In 2013, Robert Graham argued that [the kernel is the problem,
+    not the solution](https://highscalability.com/the-secret-to-10-million-concurrent-connections-the-kernel-i/),
+    and that getting to 10 million means moving the network stack out of the kernel.
+    MigratoryData [reported 10 million concurrent connections](https://migratorydata.com/blog/migratorydata-solved-the-c10m-problem/)
+    on a single commodity server, with the Linux kernel using about 32 GB of memory
+    just to hold the sockets open.\n\nI couldn’t find anyone who has tried a billion.\n\nSo
+    here I am solving C1B on the cheap with my laptop?\n\n## Constraints\n\nEvery
+    good problem space has constraints. Here are mine:\n\n- Must literally run on
+    my laptop\n- 16 GB of RAM\n- 1 GbE NIC\n- Real, open TCP/IP connections\n- Real
+    HTTP server that can push\n- Pretend I don’t have Comcast\n- Must scale to 1 billion
+    connections\n- IPv4 only\n\n## Memory Math\n\nTo get to 1 billion TCP connections
+    on a single laptop, you’re going to have to bypass the kernel (“obviously”).\n\nThat’s
+    the easy part. The hard part is doing your own TCP/IP in such a way that it can
+    handle all these connections with my constraints.\n\nLet’s look at some napkin
+    math first to see what we’re up against.\n\nI opened 50,000 idle TCP connections
+    on my laptop (Linux kernel 6.8) and checked how much kernel memory each one costs.
+    It’s about 4 KB per connection on the server side. At that rate 1 billion connections
+    needs about **4 TB of RAM** , which is 250x what my laptop has!\n\n### Where Does
+    the Memory Go?\n\nHere’s the kernel memory for one idle server-side connection:\n\n|
+    What | Bytes |\n| --- | --- |\n| TCP socket (`struct tcp_sock`) | 2,368 |\n| Socket
+    inode | 832 |\n| Open file (`struct file`) | 256 |\n| dentry | 192 |\n| epoll
+    entry | 128 |\n| **Total** | **~4,000** |\n\nThat’s for a connection with no data
+    waiting yet. As soon as data arrives, the kernel allocates buffers on top of this,
+    at least a few KB more.\n\n### Our Budget\n\n16 GB divided by 1 billion connections
+    is 16 bytes per connection \U0001FAE0.\n\nThe absolute bare minimum TCP needs
+    to remember per-connection is already most of that budget:\n\n| What | Bytes |
+    Bits |\n| --- | --- | --- |\n| Client IPv4 address | 4 | 32 |\n| Client port |
+    2 | 16 |\n| Our sequence number | 4 | 32 |\n| Their sequence number | 4 | 32 |\n|
+    **Total** | **14** | **112** |\n\nThat leaves … 2 whole bytes for everything else!\n\nWhat
+    about all the other TCP stuff???\n\nTCP experts are getting antsy here. What about
+    timers? What about the window scaling? What about TCP options?\n\nI promise we
+    don’t need any of that stuff where we are going. See later in the post where I
+    explain how we can get away without that stuff.\n\n### Squeezing the Address\n\nThe
+    address is where the savings are. An IP and port is 48 bits, but the table holding
+    a billion of them doesn’t need to store all 48.\n\nWe are going to use one mega
+    hash table. Imagine if that hash table had two big buckets. Just put all the IPs
+    that start with `0` in the first bucket, and `1` in the second bucket. Now you
+    don’t need to store the leading bit at all, because we can extract that information
+    from which bucket it is in!\n\nJust keep doing that trick with more buckets!\n\nThere
+    is a slight problem in that IP addresses are “clumpy”. It would be sympathetic
+    to the hash table if they were all incoming random bits…\n\nWe can do that actually.
+    The trick is to scramble the address with a [reversible, keyed shuffle](https://github.com/solarkennedy/c1bhttpd/blob/main/src/perm.rs)
+    and use the top bits of the result to pick a bucket. Now the bucket’s position
+    already tells you most of the address, and each record only stores what’s left
+    over.\n\nFollow one address through it. Say `203.0.113.42:51201` connects:\n\n|
+    Step | Our example |\n| --- | --- |\n| A connection arrives | `203.0.113.42 :
+    51201` |\n| Pack the IP and port into 48 bits | `11001011 00000000 01110001 00101010`
+    + `11001000 00000001` |\n| Scramble with a keyed, reversible shuffle | `10110100101101001011010010`
+    `1101001010010110100101` |\n| Top 26 bits pick the bucket | bucket **#47,370,962**
+    (which we don’t need to bother storing) |\n| Low 22 bits are the remainder | `1101001010010110100101`
+    = **3,450,277** (_this we store_) |\n| +1 bit: which of two candidate buckets
+    | tag **0** or **1** |\n| **Written to memory** | **23 bits** : the 22-bit remainder
+    plus the 1-bit tag |\n\nThe top 26 bits never hit memory. They’re implied by _which_
+    bucket the record sits in: position is free storage. To find the connection again,
+    the bucket’s position hands back those top 26 bits, the record hands back the
+    low 22, you glue them into the scrambled 48 bits and run the shuffle backwards
+    to recover `203.0.113.42:51201` exactly.\n\n### Solving A Real Problem\n\nI didn’t
+    want just a “hello world” webserver. I wanted to [build something](https://github.c"
+  error:
+  fetched_at: '2026-12-09T03:23:12Z'
+archived_at: '2026-12-09T03:23:14Z'
