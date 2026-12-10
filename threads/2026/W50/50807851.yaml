@@ -1,0 +1,463 @@
+---
+post:
+  id: '50807851'
+  title: 'Surviving the RAMpocalypse: swap, zram and zswap on Linux'
+  url: https://blog.bosscher.ch/posts/linux_memory_hierarchy/
+  hn_url: https://news.ycombinator.com/item?id=50807851
+  score: 140
+  author: ''
+  posted_at: '2026-12-08T13:18:55Z'
+  fetched_at: '2026-12-10T09:14:54Z'
+  article_url: https://blog.bosscher.ch/posts/linux_memory_hierarchy/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-10T09:14:54Z'
+  raw_comment_count: 35
+comments:
+- id: '50807852'
+  parent_id: '50807851'
+  author: LaurensBER
+  text: Given the prices of RAM at the moment I figured it would be wise to dive into
+    how Linux uses swap and how we can tune Linux to make optimal use of the memory
+    that we have available. I wrote down my insights and I hope it&#x27;ll be usefull
+    for other users.
+  score: 0
+  posted_at: '2026-12-08T13:18:55Z'
+- id: '50833387'
+  parent_id: '50807851'
+  author: seabrookmx
+  text: 'There was another recent arcticle[1] on HN digging into this topic.<p>As
+    I mentioned in the comments there, if you haven&#x27;t tried zswap on your development
+    machine you should!<p>I have a Framework 13 (AMD) with 16GB and had intended on
+    upgrading it to 32GB before the price hikes. I had hit a few OOM crashes doing
+    day-to-day development tasks and browsing, but after increasing the pagefile size
+    in Ubuntu to 16GB and enabling zswap with zstd compression, the machine stays
+    incredibly snappy and I can multitask my heart out.<p>[1]: <a href="https:&#x2F;&#x2F;curiousbits.nl&#x2F;blog&#x2F;do-not-buy-ram-compress&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;curiousbits.nl&#x2F;blog&#x2F;do-not-buy-ram-compress&#x2F;</a>'
+  score: 0
+  posted_at: '2026-12-10T04:11:15Z'
+- id: '50833486'
+  parent_id: '50807851'
+  author: rietta
+  text: I turned this on with the last article mentioning it. Works great on Ubuntu.
+    I have 128 GB on my workstation and am kicking myself for not buying the full
+    256 GB kit at the time. I spent 4x as much dor 64 gb on my may build.
+  score: 0
+  posted_at: '2026-12-10T04:25:43Z'
+- id: '50833571'
+  parent_id: '50807851'
+  author: julianlam
+  text: When I installed Fedora, it came with zswap set up. I had no idea until I
+    tried to load a small LLM into memory and it blew up (figuratively) my system.<p>I
+    figured the OS would move running apps to swap.<p>It turns out when your underlying
+    assumption that &quot;swap&quot; means &quot;something on disk&quot; no longer
+    holds true, there&#x27;s nowhere to push stuff to make memory when your swapfile
+    lives in memory.
+  score: 0
+  posted_at: '2026-12-10T04:39:53Z'
+- id: '50833607'
+  parent_id: '50833571'
+  author: UncleOxidant
+  text: Yeah, same here re Fedora. I have no idea why they did that. Was it to make
+    things run faster if you put them in &#x2F;tmp?
+  score: 0
+  posted_at: '2026-12-10T04:45:10Z'
+- id: '50833827'
+  parent_id: '50833571'
+  author: masklinn
+  text: 'Do you mean zram? Afaik zswap is a compressed in-memory cache in front of
+    swap, it is not itself a swap device. So swap does still mean “something on disk”[0],
+    with a trip through compressed memory lane first.<p>[0]: unless you put zswap
+    in front of zram but I don’t kink-shame'
+  score: 0
+  posted_at: '2026-12-10T05:15:36Z'
+- id: '50833878'
+  parent_id: '50833571'
+  author: Rohansi
+  text: zswap should be compressed in memory and overflow to a swap file on disk if
+    needed. If it wasn&#x27;t doing that then it was not set up properly.
+  score: 0
+  posted_at: '2026-12-10T05:22:52Z'
+- id: '50833888'
+  parent_id: '50833571'
+  author: zenoprax
+  text: <a href="https:&#x2F;&#x2F;chrisdown.name&#x2F;2026&#x2F;03&#x2F;24&#x2F;zswap-vs-zram-when-to-use-what.html"
+    rel="nofollow">https:&#x2F;&#x2F;chrisdown.name&#x2F;2026&#x2F;03&#x2F;24&#x2F;zswap-vs-zram-when-to-use-...</a><p>It&#x27;s
+    a great read and there&#x27;s a section specifically about Fedora&#x27;s zram
+    config.
+  score: 0
+  posted_at: '2026-12-10T05:24:12Z'
+- id: '50833896'
+  parent_id: '50833571'
+  author: denimnerd42
+  text: im not sure what you mean by blow up but I yesterday I had an llm patch zswap
+    so it reserves some memory to get out of oom situations on my fedora. maybe ill
+    try to send the patch in.<p>basically if there’s no memory left zwap can’t decompress
+    and write to disk. we added some reserved pages for writeback and under stress
+    tests it no longer locks up the system
+  score: 0
+  posted_at: '2026-12-10T05:25:05Z'
+- id: '50833928'
+  parent_id: '50807851'
+  author: uwagar
+  text: they want us to stop computing. and offload it all to network or ai.
+  score: 0
+  posted_at: '2026-12-10T05:30:04Z'
+- id: '50833949'
+  parent_id: '50833571'
+  author: NooneAtAll5
+  text: did your OOM killer not work?
+  score: 0
+  posted_at: '2026-12-10T05:34:11Z'
+- id: '50834116'
+  parent_id: '50807851'
+  author: Daklone
+  text: 'TIL: Out Of Memory (OOM) kill'
+  score: 0
+  posted_at: '2026-12-10T05:59:41Z'
+- id: '50834333'
+  parent_id: '50807851'
+  author: '0xbadcafebee'
+  text: Even if you have &gt;=32GB of RAM on a &quot;normal&quot; system, you may
+    notice you&#x27;re somehow hitting the OOM killer. RAM can easily get wasted on
+    things like tmpfs mounts, container overlays, desktop environments, browsers,
+    VMs. There&#x27;s also a number of buggy kernel drivers and features that can
+    hog slab even when nothing&#x27;s using it (GPU &#x2F; wifi drivers, eBPF). If
+    you have an iGPU, any 3d-using app (including the browser) could end up filling
+    system memory from GTT without it showing up in `top`; the only way to tell is
+    to check GPU-specific tools&#x2F;metrics (or &#x2F;proc&#x2F;meminfo). And memory
+    fragmentation is still a thing; some apps will litter the VMM and the kernel can&#x27;t
+    compact it, requiring OOM.<p>There&#x27;s another swap option on Linux, called
+    Swapspace (<a href="https:&#x2F;&#x2F;github.com&#x2F;Tookmund&#x2F;swapspace"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;Tookmund&#x2F;swapspace</a>),
+    which is like Windows dynamic swap files. Personally I found it just kept adding
+    more and more swap, but I probably tuned swappiness wrong. Tuning swappiness can
+    mean the difference between a system that&#x27;s constantly swapping, or never
+    swapping, depending on your application use.<p>Ultimately swap tricks won&#x27;t
+    work as well as choosing low-memory applications. If you&#x27;re seeing lots of
+    OOM issues and your logs don&#x27;t help, try logging with sysstat, atop, or netdata.
+    There&#x27;s some pretty tricky ones out there though. I remember when ChatGPT&#x27;s
+    web interface used to spontaneously suck up 16GB RAM in a single thread, then
+    release it. Incidentally there&#x27;s some useful extensions out there, like Unload
+    Tabs and Auto Unload Tabs.
+  score: 0
+  posted_at: '2026-12-10T06:27:09Z'
+- id: '50834512'
+  parent_id: '50833827'
+  author: gertop
+  text: He meant zram, which is what fedora ships with by default and not zswap.<p>It&#x27;s
+    unfortunate how easily misinformation can spread. Now people will blame zswap
+    for his mishaps.
+  score: 0
+  posted_at: '2026-12-10T06:49:01Z'
+- id: '50834700'
+  parent_id: '50807851'
+  author: jauntywundrkind
+  text: |-
+    There&#x27;s been a valiant developer trying to improve the swap handling on linux for a while, with virtual swap. Ideally this would be the key to enabling swap tiering, swap raid-ing, and lots of other systematic improvements.
+    <a href="https:&#x2F;&#x2F;www.phoronix.com&#x2F;news&#x2F;Virtual-Swap-Space-Linux-v4" rel="nofollow">https:&#x2F;&#x2F;www.phoronix.com&#x2F;news&#x2F;Virtual-Swap-Space-Linux-v4</a><p>There&#x27;s also very recent work improving zswap too.
+    <a href="https:&#x2F;&#x2F;www.phoronix.com&#x2F;news&#x2F;Linux-Better-Zswap-Performance" rel="nofollow">https:&#x2F;&#x2F;www.phoronix.com&#x2F;news&#x2F;Linux-Better-Zswap-Performance</a><p>We&#x27;re also seeing a lot of really good compression wins happening. There&#x27;s zstd tuning going in kernel, which is great. And there&#x27;s a lot of new interesting codecs with high speed and good compression (a lot of very fast decompression options) that are emerging, that could one day perhaps help. <a href="https:&#x2F;&#x2F;www.phoronix.com&#x2F;news&#x2F;Zstd-Linux-7.4-Avoid-Redundant" rel="nofollow">https:&#x2F;&#x2F;www.phoronix.com&#x2F;news&#x2F;Zstd-Linux-7.4-Avoid-Redundant</a>  <a href="https:&#x2F;&#x2F;github.com&#x2F;powturbo&#x2F;TurboBench&#x2F;blob&#x2F;master&#x2F;turbobench_&#x2F;benchmark.md" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;powturbo&#x2F;TurboBench&#x2F;blob&#x2F;master&#x2F;turbobenc...</a><p>So lots of good improvements landed, and some very big new ideas working their way through the pipeline. The virtual swap idea is ~2 years old+ already.
+  score: 0
+  posted_at: '2026-12-10T07:15:02Z'
+- id: '50834842'
+  parent_id: '50807852'
+  author: m3nu
+  text: 'Had Claude teach me this back in April. I ended up with this flowchart of
+    Linux memory: <a href="https:&#x2F;&#x2F;files.pf7.net&#x2F;linux-memory-map.pdf"
+    rel="nofollow">https:&#x2F;&#x2F;files.pf7.net&#x2F;linux-memory-map.pdf</a><p>I
+    saw you made charts for individual concepts. Did you consider doing one for the
+    overall system?'
+  score: 0
+  posted_at: '2026-12-10T07:33:48Z'
+- id: '50834898'
+  parent_id: '50807851'
+  author: eru
+  text: Alas, Linux isn&#x27;t all that good at swap.  Eg it doesn&#x27;t have a way
+    to compress RAM and then write the compressed pages straight to disk.<p>I&#x27;ve
+    been working on fixing that, but it breaks a lot of assumptions the kernel makes
+    and that requires changes in a lot of places, so it&#x27;s hard work to get it
+    into the kernel.
+  score: 0
+  posted_at: '2026-12-10T07:39:33Z'
+- id: '50834906'
+  parent_id: '50807851'
+  author: mischief6
+  text: zram is great, when you do not have to deal with actual swap. the old product
+    i worked on had none, and even though the margins were small on free ram and it
+    had no swap, it did help.<p>i use it now on my machines at 1&#x2F;8th of ram on
+    my servers and 1&#x2F;4 on desktops. it does help a lot, but even considering
+    my past job, it was really only combating the bloat of what was running.
+  score: 0
+  posted_at: '2026-12-10T07:40:24Z'
+- id: '50834918'
+  parent_id: '50834898'
+  author: riobard
+  text: If swapped pages go straight to disk, why waste CPU cycles compressing them?
+  score: 0
+  posted_at: '2026-12-10T07:42:17Z'
+- id: '50834919'
+  parent_id: '50834333'
+  author: eru
+  text: "&gt; RAM can easily get wasted on things like tmpfs mounts, container overlays,
+    desktop environments, browsers, VMs.<p>To be honest, tmpfs is something that benefits
+    a lot from having on-disk swap available."
+  score: 0
+  posted_at: '2026-12-10T07:42:24Z'
+- id: '50834924'
+  parent_id: '50834918'
+  author: martijnvds
+  text: Because disk is expensive too?
+  score: 0
+  posted_at: '2026-12-10T07:43:04Z'
+- id: '50834942'
+  parent_id: '50807851'
+  author: HackerThemAll
+  text: Yes, even a quarter of a gig of the swap space (it can be zramswap) changes
+    how Linux works in terms of managing memory. I hit it hard with Proxmox on my
+    home server, where I deliberately configured my LXCs to not have swap. One runaway
+    Immich process brought the whole system to almost a halt (it was expunging binaries
+    from RAM to make space for other binaries, saturating disk read bandwidth in the
+    process). Since then I have added 256MB of swap to all containers and it is stable
+    and works well.
+  score: 0
+  posted_at: '2026-12-10T07:45:08Z'
+- id: '50834949'
+  parent_id: '50834918'
+  author: petschge
+  text: If you compress it, you need to write fewer bytes to disk. So the write takes
+    not as long. Potentially you safe enough time doing the write that it more than
+    pays for the time it took you to compress the bytes.
+  score: 0
+  posted_at: '2026-12-10T07:45:53Z'
+- id: '50834987'
+  parent_id: '50834949'
+  author: syshyk
+  text: There are still a lot of people coming around to general compression on disks.
+    Maybe they remember NTFS compression and swore off it forever!<p>Now we have SSD&#x2F;NVME
+    this has reduced the impact of the speed increases, wear isn&#x27;t really an
+    upfront concern for most people.
+  score: 0
+  posted_at: '2026-12-10T07:49:41Z'
+- id: '50835067'
+  parent_id: '50834918'
+  author: stouset
+  text: SSDs are slow, CPUs are fast. A little CPU time saves a lot of SSD time.
+  score: 0
+  posted_at: '2026-12-10T07:59:54Z'
+- id: '50835117'
+  parent_id: '50807851'
+  author: fulafel
+  text: From app development side there&#x27;s an unfortunate dearth of tooling to
+    profile memory usage and data patterns in heap pages. I bet most of my high RAM
+    processes and apps don&#x27;t really have that much intrinsically high entropy
+    data to keep.
+  score: 0
+  posted_at: '2026-12-10T08:08:03Z'
+- id: '50835118'
+  parent_id: '50807851'
+  author: pigubrco
+  text: 'Nice! In a similar vein for Android app developers, &quot;Understanding and
+    troubleshooting Android Memory&quot; - <a href="https:&#x2F;&#x2F;developer.android.com&#x2F;topic&#x2F;performance&#x2F;memory&#x2F;guide"
+    rel="nofollow">https:&#x2F;&#x2F;developer.android.com&#x2F;topic&#x2F;performance&#x2F;memory&#x2F;guide</a><p>Disclaimer:
+    Googler but not the author'
+  score: 0
+  posted_at: '2026-12-10T08:08:14Z'
+- id: '50835141'
+  parent_id: '50834898'
+  author: alexrp
+  text: "&gt; Alas, Linux isn&#x27;t all that good at swap.<p>I can&#x27;t speak to
+    compression specifically, but in regards to just actually swapping correctly when
+    low on memory, I must say that Linux is easily the most reliable of any of the
+    operating systems we run in Zig&#x27;s CI, rivaled only by macOS.<p>- FreeBSD
+    kills processes that take too long to allocate a page. Combined with swap files
+    having to sit behind a vnode-backed md(4) device -- and each such device only
+    getting one kernel thread -- it&#x27;s easy to get into situations where the kernel
+    can&#x27;t swap fast enough and processes get OOM killed when they really shouldn&#x27;t.<p>-
+    When swapping, NetBSD needs to allocate memory to page out, and only gets a relatively
+    small reserve of memory in advance for that purpose. So under the right(?) conditions,
+    the system can deadlock. Requires a power cycle.<p>- OpenBSD can livelock during
+    heavy swapping because of the pagedaemon needing to take the big kernel lock.
+    Requires a power cycle.<p>- On Windows, even with swap double the physical RAM,
+    it can still OOM under conditions that no other OS does. Worse, if the OOM occurs
+    in kernel space, even if the OOM condition passes, the kernel can be left in a
+    bad state where syscalls just return nonsense errors forever. Requires a power
+    cycle.<p>You can tune some sysctls on the BSDs to reduce the likelihood of these
+    problems happening, but they never fully go away. Nothing to be done for Windows.
+    The only actual solution in all these cases is adding more physical RAM.<p>Meanwhile,
+    no issues whatsoever with Linux swap. It actually just works. This is one reason
+    among several that I prefer to run Linux on bare metal and the others as VMs so
+    I don&#x27;t need to go press a power button when problems like this happen."
+  score: 0
+  posted_at: '2026-12-10T08:11:20Z'
+- id: '50835181'
+  parent_id: '50834918'
+  author: eru
+  text: I&#x27;m saying that if you already compressed them in RAM, you can just write
+    the already compressed bits, instead of wasting CPU cycles decompressing them.  Linux
+    doesn&#x27;t do that.
+  score: 0
+  posted_at: '2026-12-10T08:16:10Z'
+- id: '50835204'
+  parent_id: '50835141'
+  author: eru
+  text: Oh, I&#x27;m not saying that Linux is bad when compared overall to other systems.  But
+    Linux could be (a) so much better than it is, (b) there are some aspects of the
+    other systems that we could port to Linux.<p>Eg in Linux you have to decide up
+    front how much disk space you want to commit to swap.  (Or you need to at the
+    least manually fiddle around with adding and removing swapfiles..)<p>I&#x27;m
+    also working on making swapfiles work on copy-on-write systems like bcachefs.
+  score: 0
+  posted_at: '2026-12-10T08:18:46Z'
+- id: '50835226'
+  parent_id: '50834898'
+  author: oefrha
+  text: Swap thrashing is also arguably worse than OOM kills. Discussion of enabling
+    swap is incomplete if that isn’t mentioned.<p>TFA only sort of hints at that in
+    the “Swap has a bit of a bad reputation” paragraph.
+  score: 0
+  posted_at: '2026-12-10T08:22:35Z'
+- id: '50835272'
+  parent_id: '50834949'
+  author: masklinn
+  text: IIRC the problem is that you’re compressing a page because that’s the unit
+    of being swapped, and then you’re writing a page anyway, you’re just writing a
+    partially empty page.<p>For compression to be really useful you’d need to batch
+    your swap, and then reading pages out becomes a chore because you have to remap
+    memory pages to partial and multiple disk pages.
+  score: 0
+  posted_at: '2026-12-10T08:30:07Z'
+- id: '50835284'
+  parent_id: '50807852'
+  author: bibelo
+  text: Very practical thank you
+  score: 0
+  posted_at: '2026-12-10T08:31:01Z'
+- id: '50835464'
+  parent_id: '50835141'
+  author: miladyincontrol
+  text: Throwing out there as well, even if you do ultimately end up in a situation
+    resulting in OOM, more recent changes in systemd.resource-control&#x27;s memory
+    pressure control really have greatly improved controlling how exactly it occurs
+    and to what.<p>One of those things I figure is always better safer than sorry
+    to have configured rather than having anything critical die instead.
+  score: 0
+  posted_at: '2026-12-10T08:52:46Z'
+- id: '50835467'
+  parent_id: '50835204'
+  author: benlivengood
+  text: I haven&#x27;t tried this yet, but apparently with cgroups individual processes
+    can have different maximum number of pages swapped out.  It sounds like systemd
+    should support this for units and slices so that e.g. the compositor and window
+    manager and pulseaudio and similar things stay responsive.  MemoryLow to keep
+    buffers in RAM and MemorySwapMax to prevent swap look like the settings to play
+    around with.<p>For dynamic swap size it would probably be straightforward to set
+    a target usage and have a daemon create&#x2F;delete a set of swap files to keep
+    global swap usage close to that target.<p>I&#x27;ll be very happy if I can stick
+    swap in a zvol as well, good luck on that project!
+  score: 0
+  posted_at: '2026-12-10T08:53:25Z'
+article:
+  url: https://blog.bosscher.ch/posts/linux_memory_hierarchy/
+  title: 'Surviving the RAMpocalypse: swap, zram and zswap on Linux | Laurens Bosscher'
+  fetch_status: success
+  content: "[\n Back to blog \n](/posts)\n\n•\n16 min read\n\nSurviving the RAMpocalypse:
+    swap, zram and zswap on Linux\n\n## Understanding memory\n\nMost programmers and
+    system administrators understand the difference between L1, L2 and L3 cache, RAM,
+    disk and network, and the latencies involved. However, it is common for programmers,
+    and even for some Linux system administrators, to think about memory as one homogeneous,
+    contiguous block of RAM. While you can definitely configure your Linux server
+    that way, it is rarely the optimal setup. To understand why, we need a basic understanding
+    of memory, swap and memory management in Linux.\n\nMemory in Linux consists of
+    different kinds of pages (a page is a “block” of memory, usually 4 KiB on x86-64):\n\n|
+    Page type | What it is | `/proc/meminfo` | Reclaimable without swap | Reclaimable
+    with swap | Typical share (desktop, rough) |\n| --- | --- | --- | --- | --- |
+    --- |\n| Anonymous pages | Memory a program allocates itself (heap, stack) that
+    is not backed by a file | `AnonPages` | No | Yes, written to swap | 30–60% |\n|
+    File pages (page cache) | Contents of files: executables, libraries, images, documents,
+    databases | `Cached` | Yes: clean pages are dropped, dirty pages are written back
+    to their file first | Yes, same as without swap | 20–60% |\n| Shared memory |
+    `tmpfs` (e.g. `/tmp`, `/dev/shm`) and shared memory between processes, often including
+    GPU buffers | `Shmem` | No | Yes, written to swap | 1–10% |\n| Slab memory | Kernel
+    object caches (e.g. directory entries and inodes) | `SReclaimable`, `SUnreclaim`
+    | Only the reclaimable part (`SReclaimable`) | Same as without swap, slab is never
+    swapped | 2–10% |\n| Kernel stacks | One stack per thread, used by the kernel
+    | `KernelStack` | No | No | \\< 1% |\n| Buffers | Raw block-device data such as
+    filesystem metadata | `Buffers` | Yes | Yes, same as without swap | \\< 2% |\n\nNote
+    that `Cached` in `/proc/meminfo` also includes `Shmem`, so subtract it to see
+    the actual file cache.\n\nIn most cases you cannot influence what an application
+    stores in memory (unless you rewrite or patch the application or drivers). You
+    can, however, influence how Linux deals with that memory.\n\n## So what happens
+    when we run out of memory?\n\nOnce you’ve used all your memory, Linux will kill
+    a process to free some up, usually the one using the most memory (the kernel picks
+    the process with the highest `oom_score`, which is mostly based on how much RAM
+    and swap it uses). We call this an “Out Of Memory (OOM) kill”. Many desktop distributions
+    also run a userspace OOM killer such as `systemd-oomd` or `earlyoom`, which steps
+    in earlier, before the system grinds to a halt.\n\nAn OOM kill can be very desirable.
+    For example, the desktop application you’re running might have hit a memory leak
+    that it can never recover from.\n\nBut it can also be extremely undesirable. It
+    could be the game you’re trying to beat, the video editor that is 97% of the way
+    through rendering the final cut of your 2-hour documentary, or the server process
+    running a reporting job at 3 a.m., causing you to be paged.\n\nThe traditional
+    advice has always been: if this happens to you, buy more memory and you most likely
+    won’t have to deal with it again. This was wonderful (although perhaps somewhat
+    wasteful) advice back when RAM prices were reasonable. With current RAM prices,
+    it is expensive advice.\n\nIn most cases, you just need to give Linux better tools
+    to handle these kinds of workloads. This is where swap, zram, zswap and the memory
+    of your GPU come in.\n\n## Understanding swap\n\nIf you run Linux without swap,
+    Linux can only reclaim file pages (and some kernel caches) from memory. Enabling
+    swap gives Linux the ability to move other kinds of pages, most importantly anonymous
+    pages, out of memory as well, if necessary.\n\nThe proper way to think about swap
+    in Linux is therefore not as “emergency memory”, but as “giving Linux the tools
+    to manage memory in the way it deems optimal for your workloads”. Running Linux
+    without swap is like asking someone to run a marathon without proper shoes: they
+    will most likely still finish, but they will definitely struggle at times.\n\nSwap
+    has a bit of a bad reputation, and it is absolutely true that in the older days
+    (think Linux 4.x and the early 5.x kernels, before the reclaim rework in 5.8 and
+    multi-generational LRU in 6.1) swap was not implemented optimally. On top of that,
+    most computers back then had spinning hard drives. Hard drives have acceptable
+    throughput but horrible latency: every page that has to be read back from swap
+    costs a disk seek of several milliseconds. Once a system has to do that thousands
+    of times, it can stall for seconds or even minutes. In some cases this got so
+    bad that people preferred to just restart their computer.\n\nModern Linux offers
+    many tools to deal with this. The most prominent are zram and zswap; a less common
+    one is using the memory on your GPU as swap.\n\n## zram\n\nzram is best thought
+    of as a compressed swap device that lives in RAM: pages that are not needed right
+    now are compressed and kept in memory instead of being written to disk. This lets
+    you store more data in the same amount of memory. Compression ratios of 2–3x are
+    common, and up to 4x is possible with `zstd` on compressible data. Only the swapped-out
+    part of memory is compressed, though, so this does not turn 8 GB of RAM into 32
+    GB.\n\nModern CPUs are extremely fast at compressing and decompressing data: even
+    on a low-power core (think an ARM Cortex-A55), a single page takes only microseconds.
+    However, this is no free lunch. Reading these pages back incurs a latency penalty,
+    because the CPU has to decompress the data (and compress any data it stores in
+    zram). That penalty is far smaller than loading data from disk, but it is still
+    real.\n\nThe issue is not necessarily a single compression/decompression cycle.
+    It is what happens when the system is under load. If the system is under memory
+    pressure, you might see a lot of compression/decompression cycles in a very short
+    period of time. If the system is also under high CPU load, the latency penalty
+    will increase, leading to a noticeably slower system and a worse user experience.\n\nAnother
+    reason not to use zram is that the performance of the system becomes less predictable
+    under load. If, for example, you’re running a database server, zram might not
+    be desirable because it introduces one more factor that can affect how long it
+    takes to answer a user query. zswap with a small pool (for example `max_pool_percent=10`)
+    is a better fit there: the compressed part of memory stays small and bounded,
+    and cold pages move to disk instead of piling up in RAM.\n\nIt is also important
+    to understand that the compressed pages still live in RAM: the more you store
+    in zram, the less memory is left for running applications uncompressed.\n\n![8
+    GB of RAM with a full 4 GB zram device using about 1.3 GB of RAM, leaving about
+    6.7 GB uncompressed](/_astro/zram.C0CrxTBQ_Z1uFjb.svg)\n\nNote that the zram size
+    you configure (for example `zram-size = ram / 2` in `zram-generator`) is the maximum
+    amount of _uncompressed_ data the device can hold, not memory that is reserved
+    up front. The pool only grows as pages are swapped into it.\n\nOn Linux 7.0 and
+    newer, zram can write pages to its own backing device (`backing_dev`) in compressed
+    form, by enabling `compressed_writeback` (off by default). This reduces the CPU
+    impact, because zram no longer has to decompress a page before writing it to disk.
+    It does not save disk space or speed up reads, though: every page still takes
+    a full 4 KiB block on disk and has to be decompressed after it is read back. This
+    only applies to zram’s writeback device, not to a regular swap partition next
+    to zram.\n\n## zswap\n\nzswap takes a different approach. It is not a swap device
+    of its own, but a compressed cache in front of a regular swap partition or swap
+    file on disk. When Linux swaps out a page, zswap first tries to compress it and
+    keep it in a RAM pool (by default at most 20% of RAM, set by `max"
+  error:
+  fetched_at: '2026-12-10T09:14:54Z'
+archived_at: '2026-12-10T09:14:58Z'

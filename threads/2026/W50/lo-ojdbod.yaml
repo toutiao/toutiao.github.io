@@ -1,0 +1,174 @@
+---
+post:
+  id: lo-ojdbod
+  source: lobsters
+  title: This Month in Redox - November 2026
+  url: https://www.redox-os.org/news/this-month-261130/
+  hn_url: https://lobste.rs/s/ojdbod
+  score: 11
+  author: gnafuthegreat
+  posted_at: '2026-12-10T04:19:40Z'
+  fetched_at: '2026-12-10T09:14:59Z'
+  article_url: https://www.redox-os.org/news/this-month-261130/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-10T09:15:00Z'
+  raw_comment_count: 6
+  tags:
+  - osdev
+  - rust
+comments:
+- id: lo-bxhzaz
+  parent_id: '0'
+  author: waddlesplash
+  text: |-
+    basic kernel-based OOM handling by killing user processes.
+
+    I will admit that I have no real stake in Redox (I haven't even tried it), but I find this pretty disappointing. Isn't Rust supposed to be (at least partially) about robustness? Why have a microkernel OS, where driver crashes are expected to be survivable, if we're just going to kill random user processes when a driver or the kernel needs more memory?
+    The alternative of actually accounting for all memory needs and handling OOM gracefully at all levels of an OS kernel is difficult, I will admit. (We haven't gotten it fully right in Haiku just yet, I know of at least 2 major problems in this area still to be fixed that can sometimes result in panics on OOM; but under many kinds of standard operating conditions, OOMs are relatively survivable already.) And the fact that Linux chose to "solve" the problem this way all those years ago means that a lot of software expects it basically doesn't ever have to deal with ENOMEM, which makes it more difficult.
+    But the fact that we've all been living with this for so long doesn't make it any less absurd. The Linux "solution" makes some slight amount of sense if you run large distributed systems where random nodes crashing for arbitrary reasons is supposed to be tolerated anyway, and not having to deal with ENOMEM reduces some maintenance burden. But your local computer is obviously not such a system, and programs being killed resulting in lost work, lost time, or general annoyance, is ridiculous.
+  score: 2
+  posted_at: '2026-12-10T05:35:54Z'
+- id: lo-u2nsm0
+  parent_id: '0'
+  author: BenjaminRi
+  text: That makes me wonder how QNX handles this. I have never seen an instance of
+    QNX terminating user processes even with zero free memory left. Whenever there's
+    a hard microkernel problem, I look for prior art in QNX. They put a lot of thought
+    into the microkernel's design and got a lot of stuff right.
+  score: 1
+  posted_at: '2026-12-10T08:12:55Z'
+- id: lo-swahpa
+  parent_id: '0'
+  author: calvin
+  text: Unfortunately a lot of rewrite-in-Rust projects tend to stick very closely
+    to their predecessors, for better or for worse, imitating the design flaws closely,
+    just memory safe. sudo-rs is the big one, where sudo tends to deal with logic
+    errors or Unix environment BS, and has more surface area versus say, doas or run0.
+  score: 1
+  posted_at: '2026-12-10T08:14:09Z'
+- id: lo-3gbycg
+  parent_id: '0'
+  author: JulianSildenLanglo
+  text: 'It''s better than the whole OS crashing, like they say: don''t let good be
+    the enemy of "eh it''ll do".'
+  score: 1
+  posted_at: '2026-12-10T08:14:16Z'
+- id: lo-ry6las
+  parent_id: '0'
+  author: calvin
+  text: I think a lot of OSes outside Linux tend to avoid overcommit and will just
+    error out on allocation. Since a lot of programs don't handle allocation failures
+    very well, or allocate huge regions larger than memory (i.e. Redis), it makes
+    the overcommit behaviour sticky.
+  score: 1
+  posted_at: '2026-12-10T08:17:21Z'
+- id: lo-kgmloc
+  parent_id: '0'
+  author: pervognsen
+  text: |-
+    My initial reaction is that OOM killing seems like a defensible default behavior for "POSIX processes" that are intended to run existing POSIX-ish programs out of the box? POSIX doesn't bake in the fundamental reserve vs commit distinction in its API design and semantics the way you might find it on operating systems like Windows. And even if you extend the APIs, existing or ported programs won't be built for it.
+    On Linux nowadays I constantly use cgroups to confine memory usage for specific processes or process groups so you're not just throwing everything into the global pool and rolling the dice. On the operator side, that regains you some control and is much better than nothing, but it doesn't fundamentally address the API semantics, obviously.
+    I do agree with you for non-POSIX processes.
+  score: 1
+  posted_at: '2026-12-10T09:03:43Z'
+article:
+  url: https://www.redox-os.org/news/this-month-261130/
+  title: This Month in Redox - November 2026 - Redox - Your Next(Gen) OS
+  fetch_status: success
+  content: "# [This Month in Redox - November 2026](https://www.redox-os.org/news/this-month-261130/)\n\n#####
+    By Ribbon and Ron Williams on \n\nRedox OS is a complete Unix-like general-purpose
+    microkernel-based operating system written in Rust. November was a very exciting
+    month for Redox! Here’s all the latest news.\n\n## Donate to Redox\n\nIf you would
+    like to support Redox, please consider donating or buying some merch!\n\n- [Donate](https://www.redox-os.org/donate/)\n-
+    [Patreon](https://www.patreon.com/redox_os)\n- [Merch](https://redox-os.creator-spring.com/)\n\n##
+    Wayland Support In Orbital!!\n\nSpecial thanks to Wildan Mubarok this month! Wildan
+    has done lots of valuable work in several different areas this month, as you will
+    see below.\n\nWildan implemented initial Wayland support in Orbital using [Smithay](https://github.com/Smithay/smithay)
+    modules, which allows Orbital and Wayland windows to run in the same display server
+    (Orbital) with software rendering performance and input latency parity with Orbital.\n\nAt
+    this moment only GTK3 and a few patched winit demos have been built with Wayland
+    support.\n\n ![GTK3 Wayland demo running above Orbital windowing](/img/screenshot/orbital-wayland.jpg)
+    ![winit Wayland demo running above Orbital windowing](/img/screenshot/orbital-wayland2.png)\n##
+    Initial OOM Handling\n\nWildan Mubarok implemented basic kernel-based OOM handling
+    by killing user processes. Currently the system can recover but not cleanly, and
+    is prone to fail if OOM is triggered more than once.\n\n## Significant Kernel
+    Deadlock Fixes\n\n- The new contributor “mizuk1” fixed some deadlocks and a borrow
+    panic when the kernel is accessing userspace memory and a page fault is triggered.\n-
+    Wildan Mubarok fixed some deadlocks in heavy I/O operation during self-hosted
+    build setup, which may also fix many programs with intense I/O operation.\n\n##
+    Significant POSIX poll Performance Improvement\n\nWildan Mubarok improved the
+    POSIX `poll` performance by 19x!! it was achieved by replacing multiple expensive
+    system calls with a single system call on reused event file descriptor. Improvement
+    in `poll` is expected to reflect in improved performance for Wayland and GLib.\n\nThe
+    benchmark below test poll with zero timeout, measured in a non-KVM VM:\n\n    Before:\n
+    \     Total Time: 0.0921 seconds\n      Average Latency: 92085 ns per poll\n      Throughput:
+    10860 ops/sec\n    \n    After:\n      Total Time: 0.0049 seconds\n      Average
+    Latency: 4918 ns per poll\n      Throughput: 203337 ops/sec\n\n## uutils 0.13
+    Update!\n\nWildan Mubarok updated our `uutils` version to 0.11 to 0.13, open [this](https://github.com/uutils/coreutils/releases)
+    page to read the changelog/release notes\n\n## Controlling Terminal Support\n\nauronandace
+    implemented initial support for controlling terminal handling, which allows multiple
+    processes to have a terminal session with control functionality.\n\n## Initial
+    DNS Cache\n\nWildan Mubarok implemented a DNS cache in `relibc` to greatly reduce
+    the website loading time in web browsers. The DNS cache lives on each software
+    thread and is automatically enabled without additional patches in any software.\n\n##
+    Tor On Redox!\n\nNiel D ported [Arti](https://gitlab.torproject.org/tpo/core/arti)
+    (Rust implementation of Tor daemon), which tested a proxy to route the requests
+    through the Tor network.\n\n ![Arti running on Redox](/img/screenshot/arti.png)\n##
+    Package Transaction Checkpoint Commits\n\nWildan Mubarok implemented checkpoint
+    commits in package installations to not abort the entire progress due to one network
+    or storage failure, it allows the package installation retry to continue close
+    to where it failed.\n\n## Parallel Package Decompression Support\n\nWildan Mubarok
+    implemented the support for parallel package decompression, the time was reduced
+    by almost 5x (from 10 minutes and 18 seconds to 2 minutes and 47 seconds in a
+    6 CPU core non-KVM VM).\n\n## Initial System Recovery\n\nWildan Mubarok implemented
+    the support to run package manager commands (like `pkg install`) in a mounted
+    RedoxFS partition on Linux, to allow repairing a dual-boot Redox installation
+    from Linux by updating system package files. It can be performed without `chroot`.\n\n##
+    Fixed Flycast JIT\n\nWildan Mubarok fixed Flycast (Sega Dreamcast emulator) JIT
+    which allows the CPU recompiler to work for maximum performance.\n\n- Now JVM
+    cube demo reaches around 50-60 FPS, before it was around 15 FPS\n- Now Resident
+    Evil Code Veronica reaches around 30 FPS, before it was around 15 FPS\n\n## Mednafen
+    Showcase\n\nJeremy Soller ported [Mednafen](https://mednafen.github.io/) (classic
+    multi-system emulator) many years ago but it was never shown, Ribbon tried to
+    showcase before but was blocked by regressions.\n\nAfter some testing and research,
+    Ribbon discovered that the default PS1 emulator keyboard controls are mixed and
+    the X key is not working, he workarounded with remapping and was able to reach
+    in-game.\n\n- Castlevania Symphony Of The Night\n ![Castlevania Symphony Of The
+    Night on Mednafen](/img/screenshot/mednafen1.jpg)\n- Crash Bandicoot 3\n ![Crash
+    Bandicoot 3 on Mednafen](/img/screenshot/mednafen2.jpg)\n## Crash Dump Support\n\nWildan
+    Mubarok implemented crash dump support to ease/simplify our debugging, which doesn’t
+    need the external Chromium-based crash analyzer anymore.\n\nThe crash dump is
+    only shown when a CPU exception (e.g. when a segmentation fault trigger the `SIGSEGV`
+    signal) is unhandled by the application, and only supported on x86\\_64 and i586.\n\nA
+    new option `LD_DEBUG=symbols` (or `LD_DEBUG=all`) loads debug symbols into memory.
+    Debug symbols (`.symtab`) are not loaded by default because it’s not part of symbols
+    needed for runtime (`.dynsym`) hence it will make load slightly slower.\n\nThis
+    was designed to load `libc` symbols before the dynamic linker, so bugs in `ld.so`
+    can also be caught (as usual, use [rust-demangler](https://cxxfilt.com/) to demangle
+    symbols):\n\n(The following crash examples are real bugs)\n\n- Ion crash (with
+    `LD_DEBUG=symbols` and Ion being only `--strip-debug`)\n\n    [ProcMgr] CRASH
+    DUMP: pid=80 (/usr/bin/ion) sig=4 fault=0x0\n      #0 0x0000000000499330 [/lib/libc.so.6]
+    abort + 0x90\n      #1 0x0000000000021dca [/usr/bin/ion] _RNvNtNtNtCs2ZfetlPuf8F_3std3sys3pal4unix14abort_internal
+    + 0x9\n      #2 0x0000000000021779 [/usr/bin/ion] _RNvNtCs2ZfetlPuf8F_3std7process5abort
+    + 0x8\n      #3 0x0000000000022039 [/usr/bin/ion] _RNvCsjcV3QP8sCdN_7 ___rustc12___
+    rust_abort + 0x8\n      #4 0x000000000001b939 [/usr/bin/ion] _RNvCsjcV3QP8sCdN_7
+    ___rustc18___ rust_start_panic + 0x8\n      #5 0x0000000000021789 [/usr/bin/ion]
+    _RNvCsjcV3QP8sCdN_7___rustc10rust_panic + 0x8\n      #6 0x0000000000217b4b [/usr/bin/ion]
+    _RNvNtCs2ZfetlPuf8F_3std9panicking15panic_with_hook + 0x1d8\n      #7 0x000000000021bd71
+    [/usr/bin/ion] _RNCNvNtCs2ZfetlPuf8F_3std9panicking13panic_handler0B5_ + 0x40\n
+    \     #8 0x000000000021bd2c [/usr/bin/ion] _RNvCsjcV3QP8sCdN_7___rustc17rust_begin_unwind
+    + 0x1b\n      #9 0x0000000000017ffb [/usr/bin/ion] _RNvNtCsg64v8NJwIV0_4core9panicking9panic_fmt
+    + 0x2a\n      #10 0x000000000022689d [/usr/bin/ion] _RNvNtNtCs2ZfetlPuf8F_3std2io5stdio7__eprint
+    + 0xfc\n      #11 0x0000000000098be0 [/usr/bin/ion] _RINvMNtCsgkGuIPoNLlE_3ion6binaryNtB3_16InteractiveShell4execNCNvB2_19execute_interactive0EB5_
+    + 0x2cef\n      #12 0x0000000000095caa [/usr/bin/ion] _RNvMNtCsgkGuIPoNLlE_3ion6binaryNtB2_16InteractiveShell19execute_interactive
+    + 0x15d9\n      #13 0x00000000000cce56 [/usr/bin/ion] _RNvCsgkGuIPoNLlE_3ion4main
+    + 0x26f5\n      #14 0x00000000000d1a00 [/usr/bin/ion] main + 0x17f\n      #15
+    0x00000000004a00a5 [/lib/libc.so.6] relibc_start_v1 + 0x4f4\n      #16 0x0000000000023501
+    [/usr/bin/ion] relibc_crt0 + 0x10\n      #17 0x00000000000234dc [/usr/bin/ion]
+    _start + 0x27\n      #18 0x0000000000640119 [/lib/libc.so.6] + 0x398119\n\n- `relibc`
+    crash (with `LD_DEBUG=symbols`)\n\n    [ProcMgr] CRASH DUMP: pid=77 (/usr/bin/ls)
+    sig=11 fault=0x29db000\n      #0 0x00000000010c4e39 [/lib/libc.so.6] memcpy +
+    0x59\n      #1 0x0000000001026b2c [/lib/libc.so.6] _RNvMs8_NtNtCsgKGMIT2hJR"
+  error:
+  fetched_at: '2026-12-10T09:15:00Z'
+archived_at: '2026-12-10T09:15:00Z'
