@@ -1,0 +1,867 @@
+---
+post:
+  id: '50831660'
+  title: The x86-64 levels do not match the hardware
+  url: https://lemire.me/blog/2026/12/09/the-x86-64-levels-do-not-match-the-hardware/
+  hn_url: https://news.ycombinator.com/item?id=50831660
+  score: 117
+  author: ''
+  posted_at: '2026-12-10T00:43:23Z'
+  fetched_at: '2026-12-11T05:28:07Z'
+  article_url: https://lemire.me/blog/2026/12/09/the-x86-64-levels-do-not-match-the-hardware/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-11T05:28:07Z'
+  raw_comment_count: 74
+comments:
+- id: '50839999'
+  parent_id: '50831660'
+  author: vintagedave
+  text: This makes solid sense. (We expose these x64 levels in our compiler.) One
+    thing that really bothered me when adding this was lack of FMA, because many v2
+    processors in real life seem to have FMA.<p>(Take that as the absolutely expert
+    assurance of an internet commenter ;) I&#x27;m not an expert on Intel and AMD
+    processors and the varieties and families and new versions without old features
+    etc rapidly become bewildering. I tried to research.)<p>For some specific code
+    Elements generates, when in v2 mode, we actually add a check if the FMA instruction
+    exists and use it if so. So we have a v2, and a v2+FMA, path.<p>I wonder if there&#x27;s
+    room for this in the author&#x27;s proposed levels.
+  score: 0
+  posted_at: '2026-12-10T15:59:37Z'
+- id: '50840167'
+  parent_id: '50831660'
+  author: zokier
+  text: "&gt; I am not aware of a v3 processor shipped without carry-less multiplication<p>surely
+    there is some reason why PCLMULQDQ was left out from v3, considering that v3 was
+    defined well after most v3 cores shipped. can someone dig out the rationale for
+    this choice? or was it just omitted by mistake?"
+  score: 0
+  posted_at: '2026-12-10T16:13:26Z'
+- id: '50840172'
+  parent_id: '50831660'
+  author: glimshe
+  text: I&#x27;m not sure I like the proposal. It adds complexity to something that
+    is trying to simplify a heterogenous space full of historical quirks. I don&#x27;t
+    see &quot;v3&quot; as having to match a real processor necessarily, but just as
+    setting a bar higher than v2 that additional processors can meet.
+  score: 0
+  posted_at: '2026-12-10T16:13:55Z'
+- id: '50840283'
+  parent_id: '50831660'
+  author: embedding-shape
+  text: "&gt; The idea is sound. Instead of saying “this binary needs AVX2, BMI2,
+    FMA and LZCNT”, a Linux distribution can say “this binary needs v3”. Red Hat Enterprise
+    Linux 10 requires v3, for example.<p>It&#x27;s kind of interesting how the browser
+    world (way before 2020 afaik) adopted the mantra of &quot;stop using user-agents
+    to figure out what the browser supports, start detecting individual features&quot;
+    and then all these microarchitecture experts went the opposite way compared to
+    &quot;feature detection&quot; of the browser world. Not knowing enough about CPUs,
+    anyone know why the idea of &quot;categories&quot; made more sense and is more
+    sound than just being able to individually detect features instead?"
+  score: 0
+  posted_at: '2026-12-10T16:22:55Z'
+- id: '50840349'
+  parent_id: '50831660'
+  author: e4m2
+  text: Yes.<p>Also a good idea to use `-march=x86-64-v3 -mtune=skylake` (or similar),
+    otherwise you get some pretty weird codegen sometimes. Wish I still had the Godbolt
+    links to showcase that.
+  score: 0
+  posted_at: '2026-12-10T16:27:51Z'
+- id: '50840381'
+  parent_id: '50831660'
+  author: nubinetwork
+  text: Thankfully you can just use -march=haswell instead.
+  score: 0
+  posted_at: '2026-12-10T16:29:34Z'
+- id: '50840396'
+  parent_id: '50840283'
+  author: rob74
+  text: I&#x27;m not an expert either, but using these instructions is meant to increase
+    performance, that&#x27;s why you compile specific binaries for a certain &quot;level&quot;.
+    Otherwise, you would have to litter your code with various branches depending
+    on what the CPU supports, and those branches might eat up the performance gained
+    from using the instructions in the first place...
+  score: 0
+  posted_at: '2026-12-10T16:30:26Z'
+- id: '50840401'
+  parent_id: '50840167'
+  author: koala_man
+  text: According to <a href="https:&#x2F;&#x2F;en.opensuse.org&#x2F;X86-64_microarchitecture_levels"
+    rel="nofollow">https:&#x2F;&#x2F;en.opensuse.org&#x2F;X86-64_microarchitecture_levels</a><p>&gt;
+    Instruction set extensions not concerned with general-purpose computation, including
+    AES-NI and RDRAND, are excluded from the level requirements.
+  score: 0
+  posted_at: '2026-12-10T16:31:10Z'
+- id: '50840410'
+  parent_id: '50840283'
+  author: VorpalWay
+  text: For native ahead of time compiled binaries shipping binaries for <i>every</i>
+    possible CPU would be a pain. Yes you can detect some features at runtime and
+    call different functions based on that, but that increases code bloat and compile
+    time. Plus depending on the details that adds overhead (you can&#x27;t inline
+    the function being called). Sometimes this is done though, usually for things
+    like media codecs etc.<p>So it makes sense trying to categorise and approximate
+    into fewer levels from a practical standpoint.<p>I don&#x27;t know enough about
+    web dev to comment on how it works there. Seems like it would be a pain to test
+    permutations of features to me.<p>(This of course doesn&#x27;t apply to JIT compilers,
+    they can just target the actual system they are running on.)
+  score: 0
+  posted_at: '2026-12-10T16:32:14Z'
+- id: '50840465'
+  parent_id: '50840396'
+  author: VorpalWay
+  text: You <i>can</i> avoid branches by runtime patching the code to just call the
+    optimised variant of it, or use IFUNCs on GNU&#x2F;Linux to let the dynamic linker
+    do it for you. (Yes, this is one of the rare cases where GNU&#x2F;Linux matters.
+    Musl doesn&#x27;t support IFUNCs, intentionally.)<p>But that still prevents inlining
+    across the patched call point, which also can hurt performance.
+  score: 0
+  posted_at: '2026-12-10T16:35:50Z'
+- id: '50840529'
+  parent_id: '50840283'
+  author: e4m2
+  text: Individual feature detection is still the most common approach in runtime-dispatched
+    code. The architecture feature levels are mostly used for build-time architecture
+    selection (e.g. `-march=` for C and C++, `-C target-cpu=` for Rust), so there
+    are no features to &quot;detect&quot; per se, and the categories exist essentially
+    just for simplification&#x2F;unification.
+  score: 0
+  posted_at: '2026-12-10T16:39:23Z'
+- id: '50840564'
+  parent_id: '50840283'
+  author: wongarsu
+  text: If your binary supports both, detecting individual features makes sense and
+    is what pretty much everyone does. For example you might have a code path to make
+    a computation with AVX2 code and a path that does it without, and you switch at
+    runtime based on detected features<p>But if you want to ship a whole binary compiled
+    to some specific feature level, communicating the whole feature set gets tedious,
+    and few people know if their processors has FMA. Saying x86-64-v3 is much simpler
+    (almost all x86 processors made in the last 10 years)
+  score: 0
+  posted_at: '2026-12-10T16:41:59Z'
+- id: '50840575'
+  parent_id: '50831660'
+  author: rwmj
+  text: x86-64 levels are a distro-level minimum optimization level &#x2F; extensions
+    we can always trust to be there and so we can drop ancient compat code.  They
+    don&#x27;t prevent specific libraries from using ifuncs or similar mechanisms
+    to swap in more optimized functions.
+  score: 0
+  posted_at: '2026-12-10T16:42:38Z'
+- id: '50840727'
+  parent_id: '50831660'
+  author: zir_blazer
+  text: The actual disaster here is how off reality x86-64-v4 actually is. Intel introduced
+    AVX-512 in 2015 Skylake-E for HEDT&#x2F;Server first, then took until 2021 Rocket
+    Lake (Core 11th gen) to get it into consumer. Then in the very next generation,
+    Alder Lake, due to P and E Cores needing to share the same ISA extensions, they
+    initially toyed with leaving AVX-512 available if you disabled E-Cores before
+    deciding to scrape the idea and just disable AVX-512 outright in every scenario.
+    You need to use a early Alder Lake unit with old Microcode if you want to see
+    AVX-512 in action.<p>The main culprit of poor support on Intel side was that Skylake
+    10nm shrink, Cannon Lake (The original one) actually supported AVX-512 but was
+    cancelled after troubled manufacturing issues which is why 14nm Skylake lasted
+    so long. There was a one-of-a-kind Cannon Lake SKU that I recall that was reviewed
+    by AnandTech.<p>Oh, also, there was that part about AVX-512 where there were multiple
+    CPUs with different subsets of instructions because Xeon Phi had its own extensions,
+    plus some instructions that were added later... I certainly read having read people
+    from many years ago complaining about that.
+  score: 0
+  posted_at: '2026-12-10T16:54:41Z'
+- id: '50840771'
+  parent_id: '50831660'
+  author: kccqzy
+  text: The levels are just used for distro-provided software that I don’t bother
+    to compile myself. So it’s fine. For actual workloads (my own software) I configure
+    -march=xxx anyways.
+  score: 0
+  posted_at: '2026-12-10T16:57:39Z'
+- id: '50840830'
+  parent_id: '50840283'
+  author: hrncn
+  text: I suppose the answer is<p>&gt; In 2020, AMD, Intel, Red Hat and SUSE agreed<p>One
+    side is the people building the chips, the other one &quot;enterprise linux&quot;
+    running on all kinds of arcane hardware so the safest intersection of features
+    won, as usual when committees are involved.<p>Vulkan is another standard that
+    makes you wonder if any hw even exists that supports so little because it sets
+    the bar so low that taking the spec at face value without extensions is pretty
+    much useless
+  score: 0
+  posted_at: '2026-12-10T17:02:02Z'
+- id: '50840874'
+  parent_id: '50831660'
+  author: hagbard_c
+  text: Those levels don&#x27;t correspond with reality in more ways, e.g. the ancient
+    27&quot; iMac (late 2009, Core(TM)2 Duo CPU E7600  @ 3.06GHz) on my desk has SSE3
+    but that is supposed to be part of level 2.<p>This is where JIT-compiled languages
+    can shine since they make it possible to compile for the actual target the code
+    is run on without any artificial &#x27;levels&#x27; or &#x27;steppings&#x27; or
+    whatnot. That does, of course, require the JIT compiler to actually probe for
+    the availability of instructions instead of just looking at those supposed levels
+    but that is left as an exercise for the JIT developers.<p>As it stands I tend
+    to compile for the lowest level since that makes the code run everywhere. If more
+    is needed a special build can be made but otherwise simplicity rules the roost.
+  score: 0
+  posted_at: '2026-12-10T17:05:14Z'
+- id: '50840895'
+  parent_id: '50831660'
+  author: r2vcap
+  text: I think OP misses the point of having simplified ISA levels. It is for provideing
+    a manageable set of baselines, not comprehensive hardware profiles.
+  score: 0
+  posted_at: '2026-12-10T17:07:30Z'
+- id: '50840903'
+  parent_id: '50840283'
+  author: jcranmer
+  text: Recommendations are somewhat more nuanced than that.<p>If you&#x27;ve got
+    software that has a couple of hot routines that really benefit from the speedups
+    from hardware instructions, then you&#x27;re going to be checking CPUID for those
+    feature sets. For example, your crypto libraries are looking for AES instruction
+    support to figure out if it calls AESNI instructions or falls back to a software
+    version.<p>Some libraries (say, BLAS-like stuff) benefit from actually inspecting
+    hardware versions, because you run into issues like &quot;this processor <i>supports</i>
+    this ISA extension, but it&#x27;s not actually beneficial.&quot; But this starts
+    to become a pain for shipping libraries because you need well over a dozen variants.<p>Microarchitecture
+    levels were designed for neither of those cases. Their use case is distros, who
+    have to ship complete binaries--requiring whole recompilation--to all of their
+    customers. So the levels are a compromise, choosing feature sets that have enough
+    new features in them to be worth a recompile-the-entire-world (which is why we
+    have a microarchitecture level without AVX+AVX2 and one with AVX+AVX2, but nothing
+    with just AVX).<p>However, Intel also immediately screwed the microarchitecture
+    levels by declining to implement AVX-512 in E-cores, and when big-little shipped,
+    that meant disabling AVX-512 in P-cores as well when they had E-cores around.
+    It looks like the upcoming Nova Lake will include AVX-512 support (rebranded as
+    AVX10), which combined with the new APX support means we&#x27;ll probably see
+    an x86_64-v5 microarchitectural level finally coming out soon.
+  score: 0
+  posted_at: '2026-12-10T17:08:50Z'
+- id: '50841104'
+  parent_id: '50840727'
+  author: loeg
+  text: The Ecore-only hyperscaler server parts (Sierra Forest, 2024+) also just don&#x27;t
+    do AVX-512 at all, and barely have AVX2 (256-bit ops are implemented as two sequential
+    128-bit ops). It&#x27;s a mess.
+  score: 0
+  posted_at: '2026-12-10T17:23:12Z'
+- id: '50841157'
+  parent_id: '50840396'
+  author: loeg
+  text: Typically you would only be doing branching during a one-off feature detection
+    phase. After that, you&#x27;ve selected some specific single function optimized
+    for the appropriate features and you just call that immediately without branching
+    on features.
+  score: 0
+  posted_at: '2026-12-10T17:27:18Z'
+- id: '50841187'
+  parent_id: '50831660'
+  author: ksec
+  text: We will have x86 ACE v2 soon.<p><a href="https:&#x2F;&#x2F;x86ecosystem.org&#x2F;wp-content&#x2F;uploads&#x2F;2026&#x2F;11&#x2F;ACE_v2_AVX10_3_Specification_public.pdf"
+    rel="nofollow">https:&#x2F;&#x2F;x86ecosystem.org&#x2F;wp-content&#x2F;uploads&#x2F;2026&#x2F;11&#x2F;ACE_v2_A...</a>
+  score: 0
+  posted_at: '2026-12-10T17:29:32Z'
+- id: '50841197'
+  parent_id: '50831660'
+  author: sph
+  text: Instead of stupid levels we should have been using a bitmask. Are 128 bit
+    enough to represent all the x86_64 features?
+  score: 0
+  posted_at: '2026-12-10T17:30:15Z'
+- id: '50841248'
+  parent_id: '50831660'
+  author: PaulKeeble
+  text: How is it we haven&#x27;t actually got to the point where the program detects
+    which level a CPU is and then wires in the right functions at runtime yet?! We
+    can ship one binary with a number of copies of some functions compiled in at different
+    levels, especially for critical sections, that are called with no overhead all
+    for the sake of carrying some code that wont run. It seems like this ought to
+    be possible.
+  score: 0
+  posted_at: '2026-12-10T17:33:16Z'
+- id: '50841265'
+  parent_id: '50841187'
+  author: adrian_b
+  text: Not so soon.<p>It will be available in Zen 7, which will probably be launched
+    only in 2028.<p>Similarly with Intel, the first CPUs with ACE will be after the
+    generation launched in 2027 (Nova Lake and Diamond Rapids), presumably also in
+    2028.
+  score: 0
+  posted_at: '2026-12-10T17:34:03Z'
+- id: '50841339'
+  parent_id: '50831660'
+  author: nukanse
+  text: Note how each level took 3-5 years, but since a decade ago, there is no new
+    one.
+  score: 0
+  posted_at: '2026-12-10T17:39:17Z'
+- id: '50841374'
+  parent_id: '50840410'
+  author: josephg
+  text: Yep web dev here. This is right. The big difference is that in the browser,
+    runtime feature detection doesn’t really cost anything. And often it results in
+    gated app features. Eg “only show the share button if sharing is supported in
+    the browser”. The ideal logic is all quite simple and straightforward.<p>In aot
+    land the only reason to use these features is performance. And simply the act
+    of doing feature detection can itself make your program slower. Figuring out the
+    best way to write your code is a much trickier problem.
+  score: 0
+  posted_at: '2026-12-10T17:42:43Z'
+- id: '50841387'
+  parent_id: '50840771'
+  author: zamadatix
+  text: This take seems pretty specific to how you choose to consume software. Levels
+    are used for any precompiled software, which might not even have publicly available
+    source code&#x2F;be available in distro repos.<p>Even for the HN audience, having
+    a binary only package e.g. Sublime Text is pretty common and levels are meant
+    to enable them to target newer CPUs more easily.
+  score: 0
+  posted_at: '2026-12-10T17:43:33Z'
+- id: '50841412'
+  parent_id: '50841248'
+  author: foxrider
+  text: They do that, otherwise all of these would&#x27;ve been useless, the issue
+    here is that it&#x27;s a manual optimization for select pieces of code. A compiler
+    optimizes differently.
+  score: 0
+  posted_at: '2026-12-10T17:45:02Z'
+- id: '50841415'
+  parent_id: '50841197'
+  author: adrian_b
+  text: The programs that test at run time the CPU features can determine exactly
+    what a CPU can do and they can dispatch appropriate code.<p>This set of CPU levels
+    has been created because certain companies that package software, like Redhat,
+    did not want the complexity of detecting CPU features at installation time or
+    at run time, but they wanted to compile their software packages for a set of features
+    that should be available on a large installed base, without trying to have optimum
+    programs for each system (like e.g. Gentoo).<p>The idea is not bad, but unfortunately
+    the sets of features have not been chosen well, as explained in TFA, for two reasons.
+    One is that they do not correspond exactly with any real CPU, so there exists
+    no CPU for which a program compiled for a certain level is guaranteed to be optimal.<p>The
+    second reason is that the CPUs corresponding approximately with the levels have
+    been badly chosen, i.e. Westmere should have been chosen instead of Nehalem (Westmere
+    was the last CPU before AVX and most early Atom CPUs support the full Westmere
+    instruction set, only a few are crippled by having AES disabled), Broadwell should
+    have been chosen instead of Haswell (a set of instructions important for high-speed
+    arithmetic operations has been partially introduced in Haswell, but completely
+    only in Broadwell), and Ice Lake should have been chosen instead of Skylake Server
+    (as explained in TFA, all CPUs where AVX-512 is guaranteed to work well, support
+    the Ice Lake instruction set, including all Zen CPUs).
+  score: 0
+  posted_at: '2026-12-10T17:45:16Z'
+- id: '50841454'
+  parent_id: '50841248'
+  author: hyperman1
+  text: 'This already happens. Gcc has an attribute target_clones for this.<p><a href="https:&#x2F;&#x2F;maskray.me&#x2F;blog&#x2F;function-multi-versioning#attribute__target_clones"
+    rel="nofollow">https:&#x2F;&#x2F;maskray.me&#x2F;blog&#x2F;function-multi-versioning#attribute_...</a>...<p>Question
+    is, which combinations of CPU features get this treatment? The versions are one
+    answer: compile the function 4 times.<p>JITted languages have a better answer:
+    They generate code on the fly for your specific CPU.'
+  score: 0
+  posted_at: '2026-12-10T17:48:14Z'
+- id: '50841470'
+  parent_id: '50841197'
+  author: st_goliath
+  text: All of those features <i>already</i> have corresponding feature flags that
+    can be queried via the CPUID instruction[1][2].<p>For instance, x86-64 v1 requires
+    features like CMOV (introduced by the Pentium Pro), CMPXCHG8B (original Pentium),
+    or SSE (added by the Pentium III). Each of those has a CPUID leaf 1 EAX&#x2F;EDX
+    feature flag.<p>[1] <a href="https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;CPUID#EAX=1:_Processor_Info_and_Feature_Bits"
+    rel="nofollow">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;CPUID#EAX=1:_Processor_Info_an...</a><p>[2]
+    <a href="https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;CPUID#EAX=8000&#x27;0001h:_Extended_Processor_Info_and_Feature_Bits"
+    rel="nofollow">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;CPUID#EAX=8000&#x27;0001h:_Extended...</a>
+  score: 0
+  posted_at: '2026-12-10T17:49:33Z'
+- id: '50841473'
+  parent_id: '50841248'
+  author: nukanse
+  text: The simplest way, I know, in c++, is to use templates to compile each level
+    version of a function, make an array of pointers, and at load time, detect the
+    level and assign the right pointer.<p>But that is complex and leaves performance
+    on the table.<p>I think c++ should have specific instructions to automatice it.
+  score: 0
+  posted_at: '2026-12-10T17:49:58Z'
+- id: '50841478'
+  parent_id: '50841248'
+  author: Someone
+  text: That would leave performance on the table. Optimal code for CPU 1 may have
+    different size than than that for CPU 2, and code length may affect inlining decisions,
+    may affect code placement (possibly, you can move a smaller leaf function into
+    the same cache line as the function that heuristics tell you calls it most frequently)
+  score: 0
+  posted_at: '2026-12-10T17:50:30Z'
+- id: '50841495'
+  parent_id: '50831660'
+  author: mutex_sextant
+  text: |-
+    “Instruction set extensions not concerned with general-purpose computation (including AES-
+    NI and RDRAND) are excluded.”
+    Sure, say that if you don’t terminate tunnels.<p>AES-PCLMULQDQ support is teh difference between max 2Gig&#x2F;s (abit)&#x2F; and saturating a 4 40 gig link with on AES-GCM encrypted with AES-GCM on our IPsec gateways .
+    What does your The” tell you Vib that?
+  score: 0
+  posted_at: '2026-12-10T17:51:48Z'
+- id: '50841499'
+  parent_id: '50841248'
+  author: jdashg
+  text: This does happen! But only really in libraries where hot-path performance
+    is super important. In practice though, the vast majority of code is luke-warm
+    and doesn&#x27;t benefit outside of microbenchmarks, so fortunately it&#x27;s
+    not often not worth worrying about!
+  score: 0
+  posted_at: '2026-12-10T17:51:59Z'
+- id: '50841518'
+  parent_id: '50840167'
+  author: fweimer
+  text: Not including cryptographic instructions was a deliberate decision based on
+    regulatory concerns. You can actually see this play out in the RISC-V space, where
+    RVA23 was designed around the same constraint. Tenstorrent writes:<p>&gt; Global
+    Versions - Each product of the Ascalon family has a global version (e.g., Ascalon-XG)
+    to comply with US export administration regulations (EAR). Global versions omit
+    Zvkg, Zvkned, and Zvknhb vector-crypto extensions, and should account for reduced
+    floating point throughput. As members of the Ascalon family, global versions support
+    the full set of RVA23 extensions.<p>To my knowledge, something like this has not
+    happened with x86-64 implementations.<p>Perhaps one could argue that PCLMULQDQ
+    is not actually cryptography. But that&#x27;s not an option for AES or SHA instructions.
+    (CRC32 is still there, due to SSE 4.2, so there an option for fast inline bit-mixing.)
+  score: 0
+  posted_at: '2026-12-10T17:53:46Z'
+- id: '50841570'
+  parent_id: '50841495'
+  author: daveoc64
+  text: If you want to operate at those kinds of speeds, you probably have hardware
+    that supports the AES instruction sets.<p>That doesn&#x27;t mean everyone needs
+    those kinds of speeds.
+  score: 0
+  posted_at: '2026-12-10T17:57:16Z'
+- id: '50841612'
+  parent_id: '50841248'
+  author: rincebrain
+  text: "&quot;The right functions&quot; is a hard thing to know, both a priori and
+    experimentally.<p>A historical example would be the Pentium 4, where the glib
+    remark was often &quot;you could optimize for every other processor, or the Pentium
+    4&quot;, because some usually-free things were expensive on the P4, and vice-versa.<p>Or
+    consider the AVX512 example from the article - it might be a gain for some people
+    if they don&#x27;t care about slowing down everything else the machine is doing
+    for those operations, but very frequently not for others.<p>Mobile processors
+    are also a completely different beast, where you often but not always want to
+    optimize for spending the least amount of time powered up, which is not always
+    the same as fastest outcomes, especially if you&#x27;re also trying to include
+    things for when it&#x27;s thermally throttling so you want to spend the least
+    amount of power, period."
+  score: 0
+  posted_at: '2026-12-10T18:00:19Z'
+- id: '50841620'
+  parent_id: '50841248'
+  author: wolfd
+  text: 'You can do this today, it’s called runtime dispatch. There are some downsides
+    and it adds complexity, but it’s totally reasonable to use it for the SIMD instructions.<p>There
+    are some Rust crates for doing this that I’ve used. Rust SIMD is an evolving landscape,
+    but I found this blog post to be useful, if you are interested: <a href="https:&#x2F;&#x2F;shnatsel.github.io&#x2F;state-of-simd-rust-2026&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;shnatsel.github.io&#x2F;state-of-simd-rust-2026&#x2F;</a>'
+  score: 0
+  posted_at: '2026-12-10T18:01:01Z'
+- id: '50841629'
+  parent_id: '50841248'
+  author: jonhohle
+  text: From a security perspective, why do I want an arbitrary program to be able
+    to query metadata about my CPU?
+  score: 0
+  posted_at: '2026-12-10T18:01:32Z'
+- id: '50841641'
+  parent_id: '50841248'
+  author: nubinetwork
+  text: "-march=native is a thing, but you don&#x27;t want to use it all the time
+    because it&#x27;ll just waste time trying to figure out that you still have the
+    same cpu.  It&#x27;s much more useful for finding out whether you&#x27;re Haswell
+    or RaptorLake, and set that instead."
+  score: 0
+  posted_at: '2026-12-10T18:02:08Z'
+- id: '50841812'
+  parent_id: '50841248'
+  author: fanf2
+  text: Rust’s fearless_simd crate is designed to help the programmer make good use
+    of runtime feature detection <a href="https:&#x2F;&#x2F;linebender.org&#x2F;blog&#x2F;fearless-simd-1-0&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;linebender.org&#x2F;blog&#x2F;fearless-simd-1-0&#x2F;</a>
+  score: 0
+  posted_at: '2026-12-10T18:12:24Z'
+- id: '50841842'
+  parent_id: '50841612'
+  author: eska
+  text: "<i>optimize for spending the least amount of time powered up, which is not
+    always the same as fastest outcomes</i><p>Care to elaborate?"
+  score: 0
+  posted_at: '2026-12-10T18:13:53Z'
+- id: '50841863'
+  parent_id: '50841629'
+  author: eska
+  text: Like the amount of cores or L1 size?
+  score: 0
+  posted_at: '2026-12-10T18:15:27Z'
+- id: '50841918'
+  parent_id: '50841570'
+  author: kbolino
+  text: AES-NI and PCLMULQDQ also protect AES (all modes) and AES-GCM respectively
+    against timing side-channel attacks
+  score: 0
+  posted_at: '2026-12-10T18:18:45Z'
+- id: '50842048'
+  parent_id: '50841629'
+  author: nukanse
+  text: Because there is a massive difference in performance.
+  score: 0
+  posted_at: '2026-12-10T18:27:07Z'
+- id: '50842053'
+  parent_id: '50831660'
+  author: ergl
+  text: 'Daniel Lemire started adding AI generated pictures to his entries a while
+    ago. I didn’t like them, but they didn’t subtract from the content too much. I’m
+    saddened to see that he’s now using AI for the actual contents as well: <a href="https:&#x2F;&#x2F;www.pangram.com&#x2F;history&#x2F;88e5a5f7-0994-4626-b14c-15fc6ab409b2"
+    rel="nofollow">https:&#x2F;&#x2F;www.pangram.com&#x2F;history&#x2F;88e5a5f7-0994-4626-b14c-15fc...</a>
+    (100% AI, btw). Sad.'
+  score: 0
+  posted_at: '2026-12-10T18:27:29Z'
+- id: '50842071'
+  parent_id: '50840283'
+  author: saltcured
+  text: In the old days of open source, when Linux was still &quot;new&quot;, there
+    was also this distinction with people targeting unix portability with autoconf
+    and friends doing a bunch of feature detection to adjust a large pile of configurable
+    bits. This often turned into a mess configuration variables for alternate command
+    names&#x2F;paths, but also many header and library paths, C preprocessor flags,
+    alternate macro definitions, etc.<p>It kind of worked, but was a realm of &quot;attempted
+    modularity&quot; by the developers. This can&#x27;t and often wasn&#x27;t all
+    tested since it is a combinatoric explosion of different possible configurations.
+    You&#x27;d try to find some representative test platforms, but there would inevitably
+    be bug reports and tricky bug-hunts for obscure systems in the field. In high-performance
+    computing, this was even worse, with different installations of the same nominal
+    product by the same vendor often having incompatible differences that you would
+    not know until you tested on that specific supercomputer!<p>Meanwhile, a lot of
+    commercial products tried to just target one specific platform and limited OS
+    versions. People on the Windows and Mac side were more extreme with this approach.
+    In Windows, there was a similar spectrum of people strugging with &quot;DLL hell&quot;
+    versus those punting and statically linking everything. This same divide today
+    in Linux would be native-packaging versus containerization.<p>Today with CI&#x2F;CD
+    workflows, there is often more testing ritual, but when depending on a lot of
+    specific bits at once there is still a reliance on freezing a whole set of conditions
+    together and defining that as the tested and supported variant, rather than trying
+    to cover the whole range of options.<p>But, even ignoring these broader industry
+    culture shifts, I think the CPU ISA &quot;levels&quot; issue has similar combinatoric
+    hazard. Your critical code wants to use a mixture of instructions together to
+    perform a task well, and cannot just swap out one instruction for another with
+    the rest not also changing to adapt to this. So you try to define whole instruction
+    suites that come together.<p>Yet another problem is that overall optimization
+    needs to know more than which extensions are supported. Different CPU microarchitecture
+    variants may have different throughput, timing, pipelining, and power consumption
+    effects which motivate different instruction mixes and ordering as well as parallel
+    task scheduling! It&#x27;s not just a matter of substituting instructions in an
+    otherwise fixed whole. There may be many different tuning variants even for the
+    same instruction suite...
+  score: 0
+  posted_at: '2026-12-10T18:28:12Z'
+- id: '50842374'
+  parent_id: '50841387'
+  author: kccqzy
+  text: Which other precompiled software use levels besides software provided by a
+    distro? I wasn’t aware of that. I thought levels are only used by distros.
+  score: 0
+  posted_at: '2026-12-10T18:51:54Z'
+- id: '50842479'
+  parent_id: '50841387'
+  author: sph87
+  text: I feel the opposite. I don’t think a maintainer adding “-mpclmul -maes” to
+    their build file when and if they want those features is an undue burden.<p>The
+    flags are there to simplify things by aggregating common flags. The premise that
+    because the flags didn’t cover your exact use case they should change is backwards.
+    The utility was never in covering all cases - it’s the simplicity of having 4
+    presets to choose from. Adding more presets doesn’t fix the problem completely
+    - it just adds even more complexity.
+  score: 0
+  posted_at: '2026-12-10T18:57:38Z'
+- id: '50842534'
+  parent_id: '50842374'
+  author: vhcr
+  text: Binaries distributed through package managers such as pip or npm.
+  score: 0
+  posted_at: '2026-12-10T19:01:18Z'
+- id: '50843036'
+  parent_id: '50842479'
+  author: serbuvlad
+  text: 'Most maintainers for most software don&#x27;t care (and shouldn&#x27;t!)
+    about small-percentage linear improvements from better code gen from individual
+    flags on some particular CPUs.<p>In fact no maintainer except of hot-loop software
+    (core of a game engine, core of pipewire, core of redis, core of haproxy etc.
+    etc.) ever should.<p>At the same consumers DO care (and should) about small-percentage
+    linear improvements from better code gen for their individual CPU, for all software.<p>Hence:
+    architecture levels! If architecture levels actually reflect the capabilities
+    of real CPUs fairly accurately this problem is mostly solved.'
+  score: 0
+  posted_at: '2026-12-10T19:32:09Z'
+- id: '50843176'
+  parent_id: '50841842'
+  author: duskwuff
+  text: A common term for this principle is &quot;race-to-sleep&quot;. The faster
+    the CPU can finish up, the sooner you can put large parts of the system into low-power
+    states and start saving power on those - including ones which need to be powered
+    up at any CPU speed, like the memory controller.
+  score: 0
+  posted_at: '2026-12-10T19:40:23Z'
+- id: '50843184'
+  parent_id: '50841518'
+  author: gumby
+  text: "&gt; Global Versions - Each product of the Ascalon family has a global version
+    (e.g., Ascalon-XG) to comply with US export administration regulations (EAR).
+    Global versions omit Zvkg, Zvkned, and Zvknhb vector-crypto extensions, and should
+    account for reduced floating point throughput. As members of the Ascalon family,
+    global versions support the full set of RVA23 extensions.<p>We solved this back
+    in the 1990s Crypto Wars (in which I was a minor footsoldier).<p>For example,
+    Kerberos was ITAR restricted so could not be used to secure our non-US offices.
+    \ So we (Cygnus) generated a version that 100% conformed to ITAR rules (e.g. when
+    you entered a password the code&#x27;s hash function simply returned the plaintext
+    password; key exchange was essentially completely neutered, and so on but otherwise
+    completely functional).<p>Then we hired a company in switzerland to read the kerberos
+    documents (openly published due to the US first amendment), FTP the neutered implementation,
+    and then add features to the FTPed code so that it could talk to a kerberos deployment
+    in the US.  Once they were done, everybody FTP&#x27;d the release from switzerland
+    and kerberos could be used anywhere.<p>The equivalent could be done for Ascalon
+    and -XG would no longer be needed.  Someone outside the Wasenaar states would
+    have to do this work; Switzerland would no longer be possible.  And the external
+    spec and implementation would de facto <i>become</i> Ascalon.  This procedure
+    would be slightly different but would be the same as how I (no ITAR involved of
+    course, just an angry rms) made GCC independent of the FSF."
+  score: 0
+  posted_at: '2026-12-10T19:40:42Z'
+- id: '50843320'
+  parent_id: '50841842'
+  author: hobo123
+  text: I think it&#x27;s like Windows Vista which IIRC tried to finish code fast
+    at maximum speed so it could enter power saving modes faster, but the better strategy
+    as it turned out was just clocking down and downvolting the CPU. (or was it the
+    other way round?)
+  score: 0
+  posted_at: '2026-12-10T19:49:46Z'
+- id: '50843415'
+  parent_id: '50842053'
+  author: zahlman
+  text: "&gt; In the simdjson library, we use it to find which characters are inside
+    a string: a prefix XOR over a 64-bit mask is a single carry-less multiplication
+    by all ones.<p>Maybe that made sense to the LLM writing it…"
+  score: 0
+  posted_at: '2026-12-10T19:54:51Z'
+- id: '50843462'
+  parent_id: '50843320'
+  author: rcxdude
+  text: It depends on whether your fixed &quot;system is awake&quot; costs are larger
+    or smaller than your CPU power costs. The CPU is less efficient per clock at higher
+    clock speeds, but if it means other stuff in your system is on for a smaller time
+    window, it may be worth the tradeoff.
+  score: 0
+  posted_at: '2026-12-10T19:57:38Z'
+- id: '50843716'
+  parent_id: '50841629'
+  author: PhilipRoman
+  text: What? It&#x27;s such a non-issue, cpuid has been unprivileged since forever.
+  score: 0
+  posted_at: '2026-12-10T20:13:32Z'
+- id: '50843787'
+  parent_id: '50842534'
+  author: kccqzy
+  text: Does pip really do that? I thought the manylinux wheels only care about glibc
+    versions not CPU features. What mechanism does pip use to determine and request
+    a level?
+  score: 0
+  posted_at: '2026-12-10T20:18:27Z'
+- id: '50843800'
+  parent_id: '50840396'
+  author: PhilipRoman
+  text: Linux kernel has a better system using the ALTERNATIVE macro. I guess you
+    could do the same with a small userspace loader.
+  score: 0
+  posted_at: '2026-12-10T20:19:11Z'
+- id: '50843811'
+  parent_id: '50843415'
+  author: esterna
+  text: 'It makes perfect sense: The k-th bit of CLMUL(n, 0xFFFF_FFFF_FFFF_FFFF) is
+    the XOR of the first k bits of n. You can easily see why by viewing it as multiplication
+    by 1&#x2F;(1-X) in GF(2)[X]&#x2F;(X^64).<p>Since we call P&#x2F;(1-X) in Z[X]
+    prefix sums, it follows that P&#x2F;(1-X) in GF(2)[X] is &quot;prefix XOR&quot;.'
+  score: 0
+  posted_at: '2026-12-10T20:19:38Z'
+- id: '50843903'
+  parent_id: '50841339'
+  author: suliko
+  text: In the 90s “a 3 year old computer” was total shit.<p>These days people use
+    10 year old machines just fine (not for the latest games obviously, but for general
+    “office work” type of thing)
+  score: 0
+  posted_at: '2026-12-10T20:26:22Z'
+- id: '50844235'
+  parent_id: '50843811'
+  author: ballmerpoint
+  text: If one is familiar with Lemire’s older writing, it even sounds like him. Might
+    be one of the few sentences that wasn’t generated.
+  score: 0
+  posted_at: '2026-12-10T20:51:18Z'
+- id: '50845500'
+  parent_id: '50840727'
+  author: sidewndr46
+  text: I think the main thing I&#x27;d like to hammer home here is that Intel shipped
+    a product with a feature and then disabled the feature after you bought the hardware.
+  score: 0
+  posted_at: '2026-12-10T22:19:09Z'
+- id: '50845600'
+  parent_id: '50841187'
+  author: nukanse
+  text: ACE is mostly for AI, but cpu ai power is nowhere close to what is needed.
+    Even consumer GPU are weak.<p>I expect ACE to be repurposed for general algorithms
+    outside of ai, in the same way that GPU were repurposed outside of graphics.
+  score: 0
+  posted_at: '2026-12-10T22:26:59Z'
+- id: '50845848'
+  parent_id: '50842374'
+  author: zamadatix
+  text: A lot of proprietary software providers don&#x27;t go out of their way to
+    advertise it as feature levels, even if that&#x27;s what they&#x27;re technically
+    using now, just because it&#x27;s a bit of a &quot;nw term for the nerds&quot;
+    still. Linux distros are fine displaying&#x2F;discussing the info front and center
+    because they have a much higher percentage of users who understand what a CPU
+    feature level is instead of the classic &quot;this list of CPUs or newer&quot;
+    (which works for any method, so you can&#x27;t really assume such a list means
+    targeting the exact features of those CPUs or if those were just examples of the
+    level).<p>Sometimes, if there is good technical documentation for the product,
+    you can find the level info in there though. E.g. for .NET <a href="https:&#x2F;&#x2F;learn.microsoft.com&#x2F;en-us&#x2F;dotnet&#x2F;core&#x2F;compatibility&#x2F;jit&#x2F;11&#x2F;minimum-hardware-requirements#x86x64"
+    rel="nofollow">https:&#x2F;&#x2F;learn.microsoft.com&#x2F;en-us&#x2F;dotnet&#x2F;core&#x2F;compatibility&#x2F;...</a>
+  score: 0
+  posted_at: '2026-12-10T22:47:50Z'
+- id: '50845898'
+  parent_id: '50841518'
+  author: adgjlsfhk1
+  text: I really wish we stopped adopting cryptographic standards that require custom
+    hardware to be efficient. chacha&#x2F;blake are just as fast and secure as aes&#x2F;sha
+    without needing giant hardware IP blocks.
+  score: 0
+  posted_at: '2026-12-10T22:52:43Z'
+- id: '50845918'
+  parent_id: '50831660'
+  author: creatonez
+  text: Will compilers output AES instructions in the first place? I thought AES instructions
+    were not something you really optimize to, but rather use explicitly after feature
+    detection. You wouldn&#x27;t want to accidentally lose the optimization after
+    a small compiler &#x2F; code change.
+  score: 0
+  posted_at: '2026-12-10T22:54:00Z'
+- id: '50847686'
+  parent_id: '50831660'
+  author: snvzz
+  text: 'Here&#x27;s a better strat: Throw it to the bin, and adopt RVA23 (RISC-V).<p>I
+    am fully serious.'
+  score: 0
+  posted_at: '2026-12-11T02:15:28Z'
+- id: '50847706'
+  parent_id: '50843787'
+  author: vhcr
+  text: Not pip itself, but at least for the library I maintain, there&#x27;s a small
+    shim that selects the appropriate binary at import time.
+  score: 0
+  posted_at: '2026-12-11T02:17:54Z'
+- id: '50847898'
+  parent_id: '50841374'
+  author: Archit3ch
+  text: "&gt; And simply the act of doing feature detection can itself make your program
+    slower.<p>How? Surely you are not detecting features inside your hot loop!<p>You
+    only need it during program startup. Or even installation with a fallback `if
+    (USER_HAS_SWAPPED_DESKTOP_CPU) ...`"
+  score: 0
+  posted_at: '2026-12-11T02:47:21Z'
+- id: '50848667'
+  parent_id: '50847706'
+  author: kccqzy
+  text: Yeah but if you are writing your own shim there’s no need for that to be the
+    same as the levels. When I write SIMD code using highway, the Haswell version
+    includes AES, which is different from the v3 level.
+  score: 0
+  posted_at: '2026-12-11T04:43:51Z'
+- id: '50848732'
+  parent_id: '50842053'
+  author: '3836293648'
+  text: Is he writing it in French maybe?
+  score: 0
+  posted_at: '2026-12-11T04:52:00Z'
+article:
+  url: https://lemire.me/blog/2026/12/09/the-x86-64-levels-do-not-match-the-hardware/
+  title: The x86-64 levels do not match the hardware – Daniel Lemire's blog
+  fetch_status: success
+  content: |-
+    9 December 2026 · 5 min
+
+    When you compile code for x86-64 processors, you must decide which instructions the compiler may use. If you target the oldest x86-64 processors, your binary runs everywhere, but it cannot use most of what recent processors offer. If you target a recent processor, your binary may crash on an older machine.
+
+    In 2020, AMD, Intel, Red Hat and SUSE agreed on four microarchitecture levels. They are part of the x86-64 psABI, and both GCC and LLVM accept them as -march=x86-64-v2, -march=x86-64-v3 and so forth.
+
+    The idea is sound. Instead of saying “this binary needs AVX2, BMI2, FMA and LZCNT”, a Linux distribution can say “this binary needs v3”. Red Hat Enterprise Linux 10 requires v3, for example.
+
+    Unfortunately, the levels are wrong. They do not match the hardware that people actually own.
+
+    Take v3. It describes Haswell. But Haswell supports the carry-less multiplication instruction (PCLMULQDQ) and the AES instructions. In fact, Intel added both with Westmere, in 2010, three years before Haswell. AMD has had them since Bulldozer. I am not aware of a v3 processor shipped without carry-less multiplication. AES was left off a few mobile parts, such as the Core i3-4000M, which still has carry-less multiplication.
+
+    Yet v3 does not include them. If you compile with -march=x86-64-v3, the compiler will not emit pclmulqdq or aesenc, and your code cannot use the corresponding intrinsics without extra flags.
+
+    Why should you care? Carry-less multiplication is not just for cryptography. In the simdjson library, we use it to find which characters are inside a string: a prefix XOR over a 64-bit mask is a single carry-less multiplication by all ones. It is also how fast CRC32 computations are done. Without it, a “Haswell” binary must fall back on slower code on every machine that has the instruction.
+
+    So v3 is not Haswell. It is a processor that never existed.
+
+    The v4 level is worse. It is defined by the first AVX-512 subsets: F, BW, CD, DQ and VL. That is what the Skylake-X and Skylake-SP processors offered in 2017, along with their successors, Cascade Lake and Cooper Lake.
+
+    These processors have a known problem. When they run heavy 512-bit instructions, the core lowers its clock frequency, and it stays at the lower frequency for some time after the 512-bit code is done. If only a small part of your program uses AVX-512, you may make the rest of the program slower. The compiler writers know it: when you tune for skylake-avx512, both GCC and LLVM prefer 256-bit vectors by default.
+
+    Later processors fixed this. On Ice Lake and later Intel processors, the frequency penalty is small. On AMD Zen 4 and Zen 5, there is none to speak of. These later processors also brought the instructions that make AVX-512 useful: VBMI and VBMI2 (byte permutations, compress and expand on bytes and words), BITALG, VPOPCNTDQ, IFMA, VNNI, GFNI, VAES and VPCLMULQDQ.
+
+    So the v4 level includes the early processors where you may not want to use AVX-512, and it leaves out the instructions that make AVX-512 worth using. In simdjson, our AVX-512 kernel (icelake) requires VBMI2. We do not run it on Skylake-X: on those processors, we use our AVX2 kernel (haswell). simdjson compiled for v4 gains nothing from it.
+
+    I propose to fix the levels by adding what the real processors have. I call them v2+, v3+ and v4+.
+
+    What do you lose?
+
+    - With v2+, you leave out Nehalem and a few low-end Pentium and Celeron parts that had AES disabled. These are old machines.
+
+    - With v3+, you leave out those few mobile parts.
+
+    - With v4+, you leave out Skylake-X, Cascade Lake and Cooper Lake. Those processors can still run your v3+ binary at full speed, and possibly faster than they would run AVX-512 code.
+
+    What do you get? With v4+, you target Ice Lake, Tiger Lake, Rocket Lake, Sapphire Rapids, Emerald Rapids, Granite Rapids, and AMD Zen 4 and Zen 5. That is most of the AVX-512 hardware sold today, and all of the AVX-512 hardware where AVX-512 is clearly a win.
+
+    Daniel Lemire, "The x86-64 levels do not match the hardware," in Daniel Lemire's blog, December 9, 2026, https://lemire.me/blog/2026/12/09/the-x86-64-levels-do-not-match-the-hardware/. [BibTeX]
+
+    ## Published by
+
+    ### Daniel Lemire
+
+    A computer science professor at the University of Quebec (TELUQ). View all posts by Daniel Lemire
+
+    ## 5 thoughts on “The x86-64 levels do not match the hardware”
+
+    ### Leave a Reply Cancel reply
+
+    Your email address will not be published.
+
+    Comment *
+
+    Name *
+
+    Email *
+
+    Website
+
+    Save my name, email, and website in this browser for the next time I comment.
+
+    Δ
+
+    How to post code (C, C++, Java, Python, etc.):
+
+    Wrap your code in backticks, like this:
+
+    `int main() { return 0; }`
+
+    You can also subscribe by email to this blog (non-commercial, no ads, weekly email).
+
+    Email
+  error:
+  fetched_at: '2026-12-11T05:28:07Z'
+archived_at: '2026-12-11T05:28:09Z'

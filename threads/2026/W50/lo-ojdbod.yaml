@@ -5,14 +5,14 @@ post:
   title: This Month in Redox - November 2026
   url: https://www.redox-os.org/news/this-month-261130/
   hn_url: https://lobste.rs/s/ojdbod
-  score: 11
+  score: 26
   author: gnafuthegreat
   posted_at: '2026-12-10T04:19:40Z'
-  fetched_at: '2026-12-10T09:14:59Z'
+  fetched_at: '2026-12-11T05:28:10Z'
   article_url: https://www.redox-os.org/news/this-month-261130/
   article_fetch_status: success
-  article_fetched_at: '2026-12-10T09:15:00Z'
-  raw_comment_count: 6
+  article_fetched_at: '2026-12-11T05:28:16Z'
+  raw_comment_count: 13
   tags:
   - osdev
   - rust
@@ -26,7 +26,7 @@ comments:
     I will admit that I have no real stake in Redox (I haven't even tried it), but I find this pretty disappointing. Isn't Rust supposed to be (at least partially) about robustness? Why have a microkernel OS, where driver crashes are expected to be survivable, if we're just going to kill random user processes when a driver or the kernel needs more memory?
     The alternative of actually accounting for all memory needs and handling OOM gracefully at all levels of an OS kernel is difficult, I will admit. (We haven't gotten it fully right in Haiku just yet, I know of at least 2 major problems in this area still to be fixed that can sometimes result in panics on OOM; but under many kinds of standard operating conditions, OOMs are relatively survivable already.) And the fact that Linux chose to "solve" the problem this way all those years ago means that a lot of software expects it basically doesn't ever have to deal with ENOMEM, which makes it more difficult.
     But the fact that we've all been living with this for so long doesn't make it any less absurd. The Linux "solution" makes some slight amount of sense if you run large distributed systems where random nodes crashing for arbitrary reasons is supposed to be tolerated anyway, and not having to deal with ENOMEM reduces some maintenance burden. But your local computer is obviously not such a system, and programs being killed resulting in lost work, lost time, or general annoyance, is ridiculous.
-  score: 2
+  score: 12
   posted_at: '2026-12-10T05:35:54Z'
 - id: lo-u2nsm0
   parent_id: '0'
@@ -35,7 +35,7 @@ comments:
     QNX terminating user processes even with zero free memory left. Whenever there's
     a hard microkernel problem, I look for prior art in QNX. They put a lot of thought
     into the microkernel's design and got a lot of stuff right.
-  score: 1
+  score: 7
   posted_at: '2026-12-10T08:12:55Z'
 - id: lo-swahpa
   parent_id: '0'
@@ -44,14 +44,14 @@ comments:
     to their predecessors, for better or for worse, imitating the design flaws closely,
     just memory safe. sudo-rs is the big one, where sudo tends to deal with logic
     errors or Unix environment BS, and has more surface area versus say, doas or run0.
-  score: 1
+  score: 4
   posted_at: '2026-12-10T08:14:09Z'
 - id: lo-3gbycg
   parent_id: '0'
   author: JulianSildenLanglo
   text: 'It''s better than the whole OS crashing, like they say: don''t let good be
     the enemy of "eh it''ll do".'
-  score: 1
+  score: 2
   posted_at: '2026-12-10T08:14:16Z'
 - id: lo-ry6las
   parent_id: '0'
@@ -60,7 +60,7 @@ comments:
     error out on allocation. Since a lot of programs don't handle allocation failures
     very well, or allocate huge regions larger than memory (i.e. Redis), it makes
     the overcommit behaviour sticky.
-  score: 1
+  score: 4
   posted_at: '2026-12-10T08:17:21Z'
 - id: lo-kgmloc
   parent_id: '0'
@@ -71,6 +71,74 @@ comments:
     I do agree with you for non-POSIX processes.
   score: 1
   posted_at: '2026-12-10T09:03:43Z'
+- id: lo-bvypgm
+  parent_id: '0'
+  author: radex
+  text: Can you elaborate on what you wish was done instead? Memory is always limited,
+    what processes are ran is unpredictable, few programs can deal with only static
+    allocations, so an out-of-memory condition is always a possibility and something
+    has to be done then, no?
+  score: 2
+  posted_at: '2026-12-10T09:26:16Z'
+- id: lo-qbdwiv
+  parent_id: '0'
+  author: andyferris
+  text: Sure, I think I can. Overcommit is insane. If you don't want arbitrary processes
+    claiming 99% of your RAM, put them in a cgroup. In either case, feel free to tell
+    processes on malloc "no" (the processor/motherboard/RAM chips are a distributed
+    system, so the software written for that platform really should deal with problems
+    of a distributed systems nature to be valid programs).
+  score: 6
+  posted_at: '2026-12-10T13:45:34Z'
+- id: lo-rgeeex
+  parent_id: '0'
+  author: waddlesplash
+  text: |-
+    POSIX doesn't bake in the fundamental reserve vs commit distinction in its API design and semantics
+
+    Maybe not, but it's not hard to interpret the specs in a way that has it? On Haiku, we reserve whenever you request anonymous memory that is not already reserved elsewhere (e.g. mmap(ANON, PROT_READ|PROT_WRITE), or mprotect(...) on a mapping that had neither read nor write before), and fail with ENOMEM if there's no more memory/swap available to be reserved. (Unless you specify MAP_NORESERVE, in which case we reserve on page faults, but even here we send the application SIGSEGV if we can't reserve at fault time, and the application has a chance to handle it gracefully if it wants to.)
+    So in practice there isn't much need to extend the APIs, and for the most part existing programs seem to do OK with this. Perhaps because on Windows and other non-Linux OSes, allocations very much can fail, so you need to be able to deal with that.
+  score: 3
+  posted_at: '2026-12-10T16:22:12Z'
+- id: lo-yvyx4f
+  parent_id: '0'
+  author: waddlesplash
+  text: |-
+    so an out-of-memory condition is always a possibility and something has to be done then, no?
+
+    Sure: you should just fail the operation with ENOMEM and propagate it upwards. Most operations (besides directly memory-related ones) that could fail with ENOMEM on OOM, can already fail with other error codes, anyway: e.g. a write to a socket can fail for any number of reasons, so if it fails with ENOMEM (or ENOBUFS) if a buffer can't be allocated, that shouldn't be much different.
+    If an application thinks that any particular ENOMEM is bad enough that it should crash, of course it still has that choice, but then that's a choice made by the application developers, and not the OS itself.
+  score: 3
+  posted_at: '2026-12-10T16:25:47Z'
+- id: lo-sxbz1p
+  parent_id: '0'
+  author: 4lDO2
+  text: I think reserving on mmap/mprotect/fork (at least in terms of say a 4k page
+    counter) would make sense, especially for critical daemons like procmgr, init
+    and drivers. Regardless of whether overcommit is the default though, worth noting
+    that most of our current non-system userspace probably wouldn't benefit much from
+    it without significant changes, in part because of Rust libstd's poor support
+    for OOM handling (and most crates built on top), and since much of the 3rd-party
+    ported software has originally been written for Linux.
+  score: 2
+  posted_at: '2026-12-10T17:45:56Z'
+- id: lo-ajwxt2
+  parent_id: '0'
+  author: 4lDO2
+  text: |-
+    Redox did historically allocate all memory ahead-of-time, before demand paging was implemented. The current overcommit behavior was chosen mainly as it was the simplest to implement, and I generally agree overcommit should be avoided at least for userspace that is capable of handling OOM in the first place (such as drivers).
+    It should be mentioned the Redox kernel (and most drivers etc) does not yet properly handle OOM in most places, the exception mostly being when frame-allocating userspace pages, which this new logic affects. This is in part because of the use of liballoc collections in the kernel, which generally lack explicit OOM handling, and since OOM handling in other places (like paging structures) hasn't been worked on much.
+    So this change should be mostly interpreted as an improvement over the old logic to simply kill the same context where OOM occurred, rather than a preference for overcommit.
+  score: 6
+  posted_at: '2026-12-10T18:14:08Z'
+- id: lo-kxxxhl
+  parent_id: '0'
+  author: yokljo
+  text: |-
+    Personally I don't want my stuff to be auto-killed ever ever ever. Seems to me like it should be possible to pause a user process (with enough knowledge, it would pause Firefox, and not pause the desktop environment, so the computer never becomes unusable) just before it becomes unrecoverable and let it page out to disk while it's paused, then the OS can notify the DE to make it open a dialog with a list of the paused processes so you can actually consciously do something about it.
+    If I have a server where I want it to be automatic, a user process could respond to the notification and kill the processes automatically if it wants. The decision is just not built into the kernel.
+  score: 1
+  posted_at: '2026-12-10T22:51:12Z'
 article:
   url: https://www.redox-os.org/news/this-month-261130/
   title: This Month in Redox - November 2026 - Redox - Your Next(Gen) OS
@@ -171,4 +239,4 @@ article:
     0x59\n      #1 0x0000000001026b2c [/lib/libc.so.6] _RNvMs8_NtNtCsgKGMIT2hJR"
   error:
   fetched_at: '2026-12-10T09:15:00Z'
-archived_at: '2026-12-10T09:15:00Z'
+archived_at: '2026-12-11T05:28:17Z'

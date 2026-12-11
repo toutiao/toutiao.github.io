@@ -1,0 +1,126 @@
+---
+post:
+  id: lo-tcqbhl
+  source: lobsters
+  title: Post-quantum MLS
+  url: https://blog.phoenixrd.com/post-quantum-mls/
+  hn_url: https://lobste.rs/s/tcqbhl
+  score: 12
+  author: boxdot
+  posted_at: '2026-12-10T16:48:06Z'
+  fetched_at: '2026-12-11T05:28:10Z'
+  article_url: https://blog.phoenixrd.com/post-quantum-mls/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-11T05:28:17Z'
+  raw_comment_count: 0
+  tags:
+  - cryptography
+  - privacy
+comments: []
+article:
+  url: https://blog.phoenixrd.com/post-quantum-mls/
+  title: Post-quantum MLS
+  fetch_status: success
+  content: "AUTHORS \n\n**Konrad Kohbrok · Raphael Robert**\n\n EDITOR \n\n**Simone
+    Thwaits**\n\nThe protocol is a for secure messaging that supports efficient key
+    updates even in large groups. Since its publication, MLS has been widely adopted.
+    Apple and Google’s rollout of the new encrypted standard alone is bringing MLS
+    to billions of devices.\n\nHowever, since MLS was designed, the prospect of a
+    cryptographically relevant quantum computer has moved closer to reality. In addition,
+    AI has substantially accelerated cryptanalysis, challenging our confidence in
+    the security of widely used classical cryptographic primitives. Both developments
+    make a migration to post-quantum (PQ) primitives such as ML-KEM and ML-DSA more
+    urgent.\n\nThis raises the question…\n\n## Is MLS ready for PQ primitives?\n\n**The
+    short answer is: “Yes”.** MLS uses key encapsulation mechanisms (KEMs) and signature
+    schemes as building blocks, which means it works with either pure-PQ or hybrid
+    KEMs. A that formally standardizes a selection of PQ ciphersuites is currently
+    waiting to be approved for publication. The document specifies both pure-PQ ciphersuites
+    and hybrids based on combiners, with options that provide PQ confidentiality only,
+    as well as some that additionally provide PQ authentication.\n\nFor those that
+    want the ability to do PQ key updates and classical ones independently, there
+    is the Amortized PQ MLS combiner [draft specification](https://datatracker.ietf.org/doc/draft-ietf-mls-combiner/),
+    which is waiting on its last revisions before entering the RFC publication pipeline
+    as well.\n\n**The longer answer is: “Yes, but…”**. For large groups, deployment
+    becomes impractical, especially with clients regularly updating their keys. The
+    problem is the large size of public keys, ciphertexts, and signatures inherent
+    to most PQ primitives like ML-KEM and ML-DSA.\n\nThese large objects significantly
+    increase the message sizes in many common scenarios. The biggest problems are
+    key update messages, as well as the amount of data that clients require to join
+    a group. Keys are regularly updated by clients to recover from a potential compromise.
+    In the course of such an update, a client sends new public keys to the other members
+    of a group. Joining a group, on the other hand, requires a client to download
+    the full state of the group, including the public key material of all other group
+    members, as well as their signatures.\n\nHow post-quantum ciphersuites change
+    MLS message sizes\n\nCiphersuites compared\n\nClassicalMLS\\_\n\nPQ confidentialityMLS\\_\n\nPQ
+    confidentiality and authenticationMLS\\_\n\n1,000 members\n\nKey update\n\nClassical1.5
+    kB\n\nPQ confidentiality25.4 kB\n\nPQ confidentiality and authentication31.6 kB\n\n010
+    kB20 kB30 kB\n\nJoining the group\n\nClassical294 kB\n\nPQ confidentiality2.7
+    MB\n\nPQ confidentiality and authentication6.3 MB\n\n02 MB4 MB6 MB\n\n100 members\n\nKey
+    update\n\nClassical1.2 kB\n\nPQ confidentiality18.3 kB\n\nPQ confidentiality and
+    authentication24.4 kB\n\n010 kB20 kB30 kB\n\nJoining the group\n\nClassical29.7
+    kB\n\nPQ confidentiality266 kB\n\nPQ confidentiality and authentication636 kB\n\n02
+    MB4 MB6 MB\n\nSignatures and signature keysEncryption keys and ciphertextsHashes
+    and other fields\n\nNumber of group members\n\nChoose ciphersuites to compare\n\n_Size
+    of a key update and of the data a new member downloads to join the group, for
+    a classical ciphersuite and two with PQ primitives._\n\nWhile the individual message
+    sizes might not look scary at first glance, they add up. Consider a 1,000-member
+    group where every group member regularly performs a key update. In this case,
+    a device that’s offline for one update period may wake up to find that it has
+    to download tens of megabytes of key updates before it can even start to process
+    actual messages.\n\nTo summarize the problem: the new PQ primitives generally
+    lead to larger messages, most of which become even larger and more numerous in
+    large groups.\n\n## What we’re doing about it\n\nFor the moment, there are no
+    viable alternatives to ML-KEM and ML-DSA, so we have to accept the large objects
+    they produce. There are, however, ways to significantly reduce the number of large
+    objects that clients (and servers) send and store. We’re currently working on
+    three draft specifications that attack the problem from different angles: group
+    size reduction, message size reduction, and an overall reduction of public-key
+    operations.\n\n### A more efficient multi-device mechanism\n\nIn many messaging
+    applications, individual users operate multiple devices. However, MLS doesn’t
+    have a notion of “user” or “device”. It only knows _clients_. As a result, each
+    of a user’s groups typically contains one client for each of the user’s devices.
+    Assuming each user has on average two devices, this increases group sizes by a
+    factor of two.\n\nOne way to mitigate this issue is by using . A virtual client
+    is an MLS client operated by multiple actual MLS clients (e.g. one for each of
+    a user’s devices). That virtual client then represents the user in any groups
+    the user participates in.\n\n_Three users with a phone and a laptop each. Without
+    virtual clients, every device is a separate member of the group. With virtual
+    clients, each user's devices jointly operate one virtual client, which represents
+    the user in the group, so the group has half as many members._\n\nThe use of virtual
+    clients does incur some management overhead for the user’s devices and requires
+    the application to buy into this particular way of representing a user cryptographically.
+    However, it also reduces the overhead for all other members of all of the user’s
+    groups.\n\nAs an additional benefit, virtual clients reduce metadata leakage:
+    Because all of a user’s devices hide behind a single (virtual) client, other users
+    can’t tell which of a user’s devices an incoming MLS message originated from or
+    how many devices there are.\n\nThe MLS Virtual Clients draft specification has
+    been adopted by the working group and is well on its way to becoming an RFC.\n\nThe
+    draft specification is joint work with Joël Alwen, Brendan McMillion and Marta
+    Mularczyk.\n\n### Reducing message sizes in general\n\nWhen using PQ primitives,
+    optimizations to reduce message sizes can make a large difference in the performance
+    of a deployment.\n\nIn our approach we call , we optimize regular MLS message
+    sizes when using PQ primitives based on two general mechanisms: the removal of
+    redundant signatures and the replacement of large objects (public keys, ciphertexts,
+    signatures, etc.) by their hashes whenever possible. The latter mechanism is similar
+    to the approach used in .\n\nThe benefit of reducing signatures is clear: ML-DSA
+    signatures are , and they’re one of the main drivers of increased message sizes.
+    SlimMLS identifies several places where signatures can be avoided. The most impactful
+    one is that key updates, with the exception of those that update the sender’s
+    signature key, require one fewer signature.\n\nReplacing large objects with hashes
+    is a less obvious optimization. In some cases, messages that contain a large object’s
+    hash will need to be accompanied by the large object itself. However, in many
+    cases, recipients already know the large objects and the sender can save bandwidth.
+    For example, in regular MLS, key updates include the sender’s signature public
+    key. With SlimMLS, the client doesn’t need to include the actual signature key
+    if it doesn’t change.\n\nSimilarly, there are scenarios where clients can avoid
+    fetching large objects that they don’t really need.\n\nConsider the earlier example
+    of a client that wakes up to find 1,000 key updates to download and process. With
+    SlimMLS, clients only download the encryption keys they actually need, and only
+    after they have processed the last update in their queue. This reduces the download
+    size by 80-90 percent, or from tens of megabytes to just a few.\n\nHow SlimMLS
+    reduces the data a member downloads\n\nCiphersuiteMLS\\_\n\n1,000 members\n\nKey
+    update downloaded by one member\n\nRegular MLS31.6 kB\n\nSlimMLS5.1 kB\n\n010
+    kB20 kB30 kB\n\nCatching up on one key update from every mem"
+  error:
+  fetched_at: '2026-12-11T05:28:17Z'
+archived_at: '2026-12-11T05:28:17Z'

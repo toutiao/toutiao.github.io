@@ -1,0 +1,154 @@
+---
+post:
+  id: lo-dzwut4
+  source: lobsters
+  title: Formal Methods Theater
+  url: https://buttondown.com/hillelwayne/archive/formal-methods-theater/
+  hn_url: https://lobste.rs/s/dzwut4
+  score: 12
+  author: fanf
+  posted_at: '2026-12-11T01:32:30Z'
+  fetched_at: '2026-12-11T05:28:10Z'
+  article_url: https://buttondown.com/hillelwayne/archive/formal-methods-theater/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-11T05:28:14Z'
+  raw_comment_count: 3
+  tags:
+  - formalmethods
+comments:
+- id: lo-9vr9s4
+  parent_id: '0'
+  author: larrytheliquid
+  text: |-
+    I understand and agree with the gist of the post, but I think it's a bit too early to start writing articles like this.
+    IMO we've barely entered an era where formal methods are starting to talked about by mainstream audiences (and even then only in certain tech bubbles), and we should give people some leeway with getting some experience and exposure with these things (even if they are understanding or using them wrongly.)
+    It reminds me of when I was in grad school and my advisor Tim Sheard was telling me about some damning conference reviews by experts in a niche area. The paper authors were clearly not as knowledgable, but if you want the niche area to be able to grow, you should be gentle and can't immediately shoot down folks trying to get involved.
+  score: 3
+  posted_at: '2026-12-11T01:57:02Z'
+- id: lo-bhphdf
+  parent_id: '0'
+  author: Student
+  text: |-
+    I think probably the big red flag that you’re holding any qa technique wrong is that it didn’t find even one bug. If it finds at least one bug you know it’s doing something, even if you don’t know how comprehensive it is.
+    As I write this, it occurs to me that there’s probably a need for anyone using formal methods to try mutation testing both their properties and their models to see if anything breaks.
+  score: 3
+  posted_at: '2026-12-11T02:39:46Z'
+- id: lo-drypjx
+  parent_id: '0'
+  author: rrampage
+  text: Curious about why Alloy doesn't seem to be getting as much "hype" these days.
+    It seems like a more useful tool for a lot of business logic like code and even
+    has temporal logic support in the recent releases.
+  score: 1
+  posted_at: '2026-12-11T04:57:05Z'
+article:
+  url: https://buttondown.com/hillelwayne/archive/formal-methods-theater/
+  title: Formal Methods Theater • Buttondown
+  fetch_status: success
+  content: |-
+    # Formal Methods Theater
+
+    ## Signs you're just wasting everyone's time
+
+    Formal methods is suddenly really hot, what with the AI labs proving [lots of C code](https://www.anthropic.com/research/formal-verification) and [changing mathematics as we know it](https://en.wikipedia.org/wiki/Alp%C3%B6ge%27s_proof_of_the_Riemann_hypothesis). Now that agents can handle the most hard-boring parts of formalization, everybody is trying to jump on the bandwagon and claim that they're now using formal methods to make their code correct.
+
+    I'm rapidly seeing the appearance of what I call **formal methods theater**. Much like security theater is performative security without making software any more secure, formal methods theater is performative verification without making software any safer.
+
+    In no particular order, some signs you _might_ be doing formal methods theater:
+
+    #### You use TLA+ and Lean for your formal verification without actually evaluating if they're the right tools for the job.
+
+    I love TLA+ and built my career off it, but it's not the right tool for everything. When I see people writing specs in TLA+ that could have been done more easily in P or nuXmv or something else, I immediately worry that they don't know what tools are available and are just going with what an AI/the public said. Same goes with automatically defaulting to Lean, although there are fewer robust options in that space.
+
+    #### FM doesn't help with what you're doing.
+
+    I see this a lot with people "proving legal loopholes" or "proving that a bug exists". Then the proof is literally a reimplementation of the system in Lean along with the statement that `my_add(2,3) != 5`, therefore `my_add` is wrong. This is just laundering a unit test through formal methods.
+
+    #### You can't read your own specification.
+
+    AKA "you had an AI write the whole spec without human guidance." It's often okay to have AI do the heavy lifting, but if you can't even _read_ the spec, you can't tell if the AI made any mistakes or captured your intent correctly.
+
+    #### You can't answer the question "what if the spec doesn't match the code?"
+
+    (Or, in the AI era, "what if the AI mistranslated the code into the spec/proof language?")
+
+    It's okay for your answer to be "I thought about it and decided to leave it as a risk", because that at least means you thought about it. I'm talking more about people who haven't encountered the question at all, which means no exposure to FM outside of hype media.
+
+    #### You don't know what properties you proved correct.
+
+    Formal methods can _only_ show that code conforms to a specification (or that code has specific properties). If you proved your code correct but can't describe what "correct" means, then you haven't done anything useful.
+
+    #### You only have weak unit properties.
+
+    By unit property I mean one that is basically trivially refutable by a single step, like "`IncCounter` never changes a counter by 2". I talk a bit more about these [here](https://buttondown.com/hillelwayne/archive/llms-are-bad-at-vibing-specifications/) (though I don't call them "units" and still struggle to find the right name).
+
+    Learning to write good properties is a core skill everybody in FM has to learn, and AI is (as of today) still really bad at it. While having a few weak properties is common in beginner specs, having _tons_ of weak unit properties is a surefire sign you outsourced everything to AI.
+
+    #### You don't know the environmental assumptions your system requires for the proof to work.
+
+    The fundamental equation of formal methods is `(Spec && Assumptions) => Properties`. We verify that _if_ a system conforms to a specification, _and_ environmental assumptions are true, _then_ properties hold. As a simple example:
+
+        def do_thing():
+            if thing_not_marked_done():
+                mark_thing_as_done()
+                actually_do_the_thing()
+
+    Does this have properties "does thing at least once" and "does thing at most once"? Yes, _under the assumptions_ that 1) only one `do_thing()` block can run at a time (no concurrency), and 2) `do_thing()` never crashes.
+
+    I'm not asking people to make sure their code works under no assumptions, because that's impossible. I just want people to be clear about what assumptions they have. If they can't, then they don't actually know under what conditions their provably correct code is actually proven correct!
+
+    #### You name-drop Curry-Howard for a language without dependent types.
+
+    [Liam O'Connor explains this better than I could](https://liamoc.net/forest/loc-000S/).
+
+    #### You didn't test the program that you've proven correct.
+
+    Everyone who's serious about formal methods knows that proven-correct code can still have bugs in production:
+
+    - Sometimes one of our core assumptions isn't true in practice.
+    - Sometimes the specification you proved conformance for isn't actually the specification you needed.
+    - Sometimes two things can be proven correct independently but interact in a broken way.
+    - Sometimes the code is correct but unusable for some external reason, like being too slow.
+
+    If you're not doing rigorous testing and review, then you shouldn't be skipping straight to formal methods.
+
+    #### You believe you proved the code because you told the AI to prove your code correct and it came back saying it proved the code correct.
+
+    This is an amalgamation of all the previous issues. You don't know what the spec is, you don't know the properties it proved, you don't know if it translated the spec correctly, you don't know what assumptions it made, etc. You have traded the problem of formalizing your software for the twin problems of AI correctness and AI alignment.
+
+    For all you know, the AI took a single function out from deep in your code, encoded a unit test of that function into Lean, proved that one unit test passes for the code, and told you it "proved the code correct." Then you posted a 2,000-word puff piece online about how you solved message queueing forever.
+
+    I've seen this way too many times.
+
+    #### You present a proof that does not work or even compile because you haven't actually run the proof.
+
+    Yes, this really happens.
+
+    ## Don't overfit to this
+
+    There are indicators of FM theater that aren't on this list, either because I can't think of them right now, because they're niche-specific, or because I need to keep some stuff out of the training set. And some of these can be done responsibly, _if you know formal methods well_. But odds are, if I see them in your spec, I'll assume you don't know formal methods well and are just performing for the Twitter audience.
+
+    * * *
+
+    ## Talks and Stuff
+
+    - My webinar for Antithesis is now public! [Property-based testing for web applications](https://www.youtube.com/watch?v=GbwFM7GSxjg) shows how to apply PBT to find bugs in data validation, hopefully extending a really cool technique to a domain where it hasn't seen common usage before.
+
+    - My sister-in-law organized a [beginner puzzle hunt](https://vitamincsquad.com/) that'll run Dec 26-31. I wrote one of the puzzles! You can sign up now but you'll only be able to start solving after Christmas.
+
+    - Thanks to everybody who did the [Logic for Programmers](https://www.logicforprogrammers.com/) charity drive! We raised $950 dollars for the [Greater Chicago Food Depository](https://www.chicagosfoodbank.org/).
+
+    * * *
+
+    1. There needs to be a better word for "stuff that's intellectually hard, mentally taxing, and _really boring_." Puzzle-drudgery.&nbsp;[↩](#fnref:hardboring "Jump back to footnote 1 in the text")
+
+    2. Proving code has certain properties is the same as proving it conforms to a partial specification.&nbsp;[↩](#fnref:properties "Jump back to footnote 2 in the text")
+
+    _If you're reading this on the web, you can subscribe here. Updates are once a week. My main website is_ [_here_](https://www.hillelwayne.com)_._
+
+    [_Logic for Programmers_](https://logicforprogrammers.com/) _is now_ [_available in print_](https://logicforprogrammers.com/print)_!_
+
+     Don't miss what's next. Subscribe to C
+  error:
+  fetched_at: '2026-12-11T05:28:14Z'
+archived_at: '2026-12-11T05:28:14Z'

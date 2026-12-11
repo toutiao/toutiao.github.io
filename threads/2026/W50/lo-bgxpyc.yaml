@@ -1,0 +1,162 @@
+---
+post:
+  id: lo-bgxpyc
+  source: lobsters
+  title: The x86-64 levels do not match the hardware
+  url: https://lemire.me/blog/2026/12/09/the-x86-64-levels-do-not-match-the-hardware/
+  hn_url: https://lobste.rs/s/bgxpyc
+  score: 42
+  author: fanf
+  posted_at: '2026-12-10T17:56:27Z'
+  fetched_at: '2026-12-11T05:28:10Z'
+  article_url: https://lemire.me/blog/2026/12/09/the-x86-64-levels-do-not-match-the-hardware/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-11T05:28:13Z'
+  raw_comment_count: 7
+  tags:
+  - assembly
+comments:
+- id: lo-wwf2vc
+  parent_id: '0'
+  author: calvin
+  text: Note that Celeron/Pentium CPUs until 2020 lacked AVX, so you might exclude
+    people on less expensive older systems. AVX-512 is also locked out of Alder Lake
+    and newer Intel CPUs (because the even though the big cores have it, the little
+    cores do not, and you get lowest common denominator CPU flags) until Nova Lake
+    happens.
+  score: 5
+  posted_at: '2026-12-10T19:27:22Z'
+- id: lo-uwssct
+  parent_id: '0'
+  author: thisalex
+  text: so, we need to compile both versions and use runtime detection for these?
+  score: 3
+  posted_at: '2026-12-10T19:54:12Z'
+- id: lo-d4zraw
+  parent_id: '0'
+  author: calvin
+  text: My personal gut feeling is v2 is fine as a baseline (includes even the trailing
+    edge for people who can't afford newer stuff while not having museum pieces, and
+    includes most things you'd want), and runtime detection is fine for code paths
+    where the newer instruction sets make a big enough difference (i.e. different
+    AVX versions) that the runtime overhead is still worth it. Assuming i.e. v3 as
+    a baseline only makes sense if you're shipping bleeding-edge applications that
+    has an assumed minimum barrier to entry (i.e. AAA games, HPC, etc.).
+  score: 5
+  posted_at: '2026-12-10T19:59:21Z'
+- id: lo-6rkfmt
+  parent_id: '0'
+  author: icefox
+  text: Problem is iiuc that Intel spent 15 years trying to segment their market by
+    instruction set features, vs AMD which mostly seems to say "it'll always work,
+    more expensive stuff is just faster".
+  score: 7
+  posted_at: '2026-12-10T22:09:31Z'
+- id: lo-zjmesr
+  parent_id: '0'
+  author: pervognsen
+  text: |-
+    vs AMD which mostly seems to say "it'll always work, more expensive stuff is just faster".
+
+    "It works" is how we got 40+ uops for AVX2 masked stores on Zen 3 and microcoded PDEP/PEXT on Zen 2. You can end up with programs that run much slower on such processors because the CPUID features trick the program into switching to its not-so-fast path. It means performance-conscious programmers who want to help their users must rely on CPUID not just for feature detection but CPU uarch detection, which is miserable for everyone involved and a compatibility testing nightmare. So AMD's philosophy comes with significant tradeoffs.
+  score: 6
+  posted_at: '2026-12-10T22:34:09Z'
+- id: lo-nehheu
+  parent_id: '0'
+  author: johnklos
+  text: |-
+    The benchmarking that people have done show that compiling with optimizations for specific amd64 levels doesn't give a meaningful performance advantage, and, in some cases, gives worse performance.
+    Moving to higher amd64 levels seems like a very corporate thing to do when there's no data suggesting there're any options. When this came up on the orange site, there were plenty of apologists who were happy to make excuses, saying that all those paid developers couldn't afford the time and energy needed to "support" older versions of amd64 - in other words, handwavy, nonsense excuses.
+    On the other hand, I get it. Red Hat doesn't want to be the OS of choice for people (corporations) who aren't happy to spend money replacing hardware. And, of course, Red Hat will be happy to tell anyone running any systems that don't neatly fit in to their amd64 levels that they're simply not supported, as I and others have had experience with them doing about hardware for which support was explicitly purchased.
+  score: 0
+  posted_at: '2026-12-10T22:45:14Z'
+- id: lo-dtdyxg
+  parent_id: '0'
+  author: icefox
+  text: Absolutely! But I still prefer it to Intel's. Intel arch's have similar problems
+    sometimes anyway, a la AVX-512. Performance tuning for specific platforms is gonna
+    be kinda a nightmare no matter what, I couldn't say which approach is worse besides
+    "I hate Intel's extreme chip segmentation".
+  score: 3
+  posted_at: '2026-12-10T23:06:24Z'
+article:
+  url: https://lemire.me/blog/2026/12/09/the-x86-64-levels-do-not-match-the-hardware/
+  title: The x86-64 levels do not match the hardware – Daniel Lemire's blog
+  fetch_status: success
+  content: |-
+    9 December 2026 · 5 min
+
+    When you compile code for x86-64 processors, you must decide which instructions the compiler may use. If you target the oldest x86-64 processors, your binary runs everywhere, but it cannot use most of what recent processors offer. If you target a recent processor, your binary may crash on an older machine.
+
+    In 2020, AMD, Intel, Red Hat and SUSE agreed on four microarchitecture levels. They are part of the x86-64 psABI, and both GCC and LLVM accept them as -march=x86-64-v2, -march=x86-64-v3 and so forth.
+
+    The idea is sound. Instead of saying “this binary needs AVX2, BMI2, FMA and LZCNT”, a Linux distribution can say “this binary needs v3”. Red Hat Enterprise Linux 10 requires v3, for example.
+
+    Unfortunately, the levels are wrong. They do not match the hardware that people actually own.
+
+    Take v3. It describes Haswell. But Haswell supports the carry-less multiplication instruction (PCLMULQDQ) and the AES instructions. In fact, Intel added both with Westmere, in 2010, three years before Haswell. AMD has had them since Bulldozer. I am not aware of a v3 processor shipped without carry-less multiplication. AES was left off a few mobile parts, such as the Core i3-4000M, which still has carry-less multiplication.
+
+    Yet v3 does not include them. If you compile with -march=x86-64-v3, the compiler will not emit pclmulqdq or aesenc, and your code cannot use the corresponding intrinsics without extra flags.
+
+    Why should you care? Carry-less multiplication is not just for cryptography. In the simdjson library, we use it to find which characters are inside a string: a prefix XOR over a 64-bit mask is a single carry-less multiplication by all ones. It is also how fast CRC32 computations are done. Without it, a “Haswell” binary must fall back on slower code on every machine that has the instruction.
+
+    So v3 is not Haswell. It is a processor that never existed.
+
+    The v4 level is worse. It is defined by the first AVX-512 subsets: F, BW, CD, DQ and VL. That is what the Skylake-X and Skylake-SP processors offered in 2017, along with their successors, Cascade Lake and Cooper Lake.
+
+    These processors have a known problem. When they run heavy 512-bit instructions, the core lowers its clock frequency, and it stays at the lower frequency for some time after the 512-bit code is done. If only a small part of your program uses AVX-512, you may make the rest of the program slower. The compiler writers know it: when you tune for skylake-avx512, both GCC and LLVM prefer 256-bit vectors by default.
+
+    Later processors fixed this. On Ice Lake and later Intel processors, the frequency penalty is small. On AMD Zen 4 and Zen 5, there is none to speak of. These later processors also brought the instructions that make AVX-512 useful: VBMI and VBMI2 (byte permutations, compress and expand on bytes and words), BITALG, VPOPCNTDQ, IFMA, VNNI, GFNI, VAES and VPCLMULQDQ.
+
+    So the v4 level includes the early processors where you may not want to use AVX-512, and it leaves out the instructions that make AVX-512 worth using. In simdjson, our AVX-512 kernel (icelake) requires VBMI2. We do not run it on Skylake-X: on those processors, we use our AVX2 kernel (haswell). simdjson compiled for v4 gains nothing from it.
+
+    I propose to fix the levels by adding what the real processors have. I call them v2+, v3+ and v4+.
+
+    What do you lose?
+
+    - With v2+, you leave out Nehalem and a few low-end Pentium and Celeron parts that had AES disabled. These are old machines.
+
+    - With v3+, you leave out those few mobile parts.
+
+    - With v4+, you leave out Skylake-X, Cascade Lake and Cooper Lake. Those processors can still run your v3+ binary at full speed, and possibly faster than they would run AVX-512 code.
+
+    What do you get? With v4+, you target Ice Lake, Tiger Lake, Rocket Lake, Sapphire Rapids, Emerald Rapids, Granite Rapids, and AMD Zen 4 and Zen 5. That is most of the AVX-512 hardware sold today, and all of the AVX-512 hardware where AVX-512 is clearly a win.
+
+    Daniel Lemire, "The x86-64 levels do not match the hardware," in Daniel Lemire's blog, December 9, 2026, https://lemire.me/blog/2026/12/09/the-x86-64-levels-do-not-match-the-hardware/. [BibTeX]
+
+    ## Published by
+
+    ### Daniel Lemire
+
+    A computer science professor at the University of Quebec (TELUQ). View all posts by Daniel Lemire
+
+    ## 5 thoughts on “The x86-64 levels do not match the hardware”
+
+    ### Leave a Reply Cancel reply
+
+    Your email address will not be published.
+
+    Comment *
+
+    Name *
+
+    Email *
+
+    Website
+
+    Save my name, email, and website in this browser for the next time I comment.
+
+    Δ
+
+    How to post code (C, C++, Java, Python, etc.):
+
+    Wrap your code in backticks, like this:
+
+    `int main() { return 0; }`
+
+    You can also subscribe by email to this blog (non-commercial, no ads, weekly email).
+
+    Email
+  error:
+  fetched_at: '2026-12-11T05:28:13Z'
+archived_at: '2026-12-11T05:28:13Z'

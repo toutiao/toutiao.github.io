@@ -1,0 +1,385 @@
+---
+post:
+  id: '50835970'
+  title: Why Postgres synchronous replication doesn't have to cost 3x
+  url: https://clickhouse.com/blog/why-postgres-synchronous-replication-doesnt-have-to-cost-3x
+  hn_url: https://news.ycombinator.com/item?id=50835970
+  score: 108
+  author: ''
+  posted_at: '2026-12-10T10:04:07Z'
+  fetched_at: '2026-12-11T05:28:08Z'
+  article_url: https://clickhouse.com/blog/why-postgres-synchronous-replication-doesnt-have-to-cost-3x
+  article_fetch_status: success
+  article_fetched_at: '2026-12-11T05:28:08Z'
+  raw_comment_count: 23
+comments:
+- id: '50836204'
+  parent_id: '50835970'
+  author: nr378
+  text: Looks like it&#x27;s inspired by Neon&#x27;s Safekeeper architecture[1].<p>[1]
+    <a href="https:&#x2F;&#x2F;github.com&#x2F;neondatabase&#x2F;neon&#x2F;blob&#x2F;main&#x2F;docs&#x2F;safekeeper-protocol.md"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;neondatabase&#x2F;neon&#x2F;blob&#x2F;main&#x2F;docs&#x2F;safekeep...</a>
+  score: 0
+  posted_at: '2026-12-10T10:33:34Z'
+- id: '50837085'
+  parent_id: '50836204'
+  author: __s
+  text: Neon is on the opposite end of the spectrum being serverless. The 3x cost
+    hit ClickHouse&#x27;s Postgres hardest since being nvme there&#x27;s no durability
+    that you&#x27;d get implicitly with EBS<p>WalListener is just storing wal that
+    hasn&#x27;t reached s3 yet
+  score: 0
+  posted_at: '2026-12-10T12:06:49Z'
+- id: '50837143'
+  parent_id: '50835970'
+  author: fionaswarovskij
+  text: when the standby is behind, promotion waits for wallistener to upload the
+    missing wal and for the standby to replay it. have you measured failover time
+    against the size of that backlog? the docs give a general &quot;within minutes&quot;
+    estimate, but this path seems worth measuring separately.
+  score: 0
+  posted_at: '2026-12-10T12:14:38Z'
+- id: '50837164'
+  parent_id: '50837143'
+  author: __s
+  text: This is meant for synchronous commit, which throttles primary so one standby
+    is always caught up. There should be little backlog outside pathological scenario
+    the other standby was falling far behind still<p>Async HA has same problem replaying
+    from s3 before promotion. WalListener is bridging durability to 2 vm setup, for
+    highest availability we still recommend 3 vm setup
+  score: 0
+  posted_at: '2026-12-10T12:17:36Z'
+- id: '50837236'
+  parent_id: '50835970'
+  author: mkesper
+  text: Is there any chance of getting something like this in upstream postgres?
+  score: 0
+  posted_at: '2026-12-10T12:24:46Z'
+- id: '50837481'
+  parent_id: '50837143'
+  author: trollbridge
+  text: Did you use AI to write this comment?
+  score: 0
+  posted_at: '2026-12-10T12:47:20Z'
+- id: '50837539'
+  parent_id: '50837236'
+  author: gulcin
+  text: I don&#x27;t think it necessarily needs to be part of upstream Postgres, but
+    we&#x27;re planning to open source the repo, so you&#x27;ll be able to use it
+    with any Postgres, not just ours.
+  score: 0
+  posted_at: '2026-12-10T12:52:33Z'
+- id: '50837576'
+  parent_id: '50837236'
+  author: tmach32
+  text: ClickHouse doesn&#x27;t even upstream certain improvements to ClickHouse (the
+    ones that help it operate its managed services) at this point, nevermind Postgres.<p>A
+    huge reason we had to build EventLake is because ClickHouse&#x27;s SharedMergeTree
+    engine is proprietary.
+  score: 0
+  posted_at: '2026-12-10T12:56:11Z'
+- id: '50837598'
+  parent_id: '50837481'
+  author: jjgreen
+  text: Lack of capitals suggests not?
+  score: 0
+  posted_at: '2026-12-10T12:58:28Z'
+- id: '50837625'
+  parent_id: '50837481'
+  author: gulcin
+  text: Knowing who wrote the comment, I assure you not :D (this is also human-written)
+  score: 0
+  posted_at: '2026-12-10T13:01:22Z'
+- id: '50837687'
+  parent_id: '50837085'
+  author: nr378
+  text: 'Both Neon&#x27;s Safekeepers and ClickHouse&#x27;s WalListener solve the
+    exact same 3-AZ 2-of-3 WAL quorum problem on local NVMe.<p>This article describes
+    ClickHouse using a WAL-receiver-only node for the 3rd member of the quorum (1
+    primary + 1 full hot standby + 1 WalListener), while Neon uses WAL-receiver-only
+    nodes (Safekeepers) for all 3 members of the quorum (the stateless compute node
+    doesn&#x27;t hold durable WAL at all).<p>This means they&#x27;re taking a very
+    similar approach for the 3rd member: don&#x27;t pay for a full Postgres node just
+    to fsync WAL on NVMe and hold a 2-of-3 quorum before S3 catches up. ClickHouse
+    just applied it to 1 standby, Neon applied it to all 3.'
+  score: 0
+  posted_at: '2026-12-10T13:06:16Z'
+- id: '50838289'
+  parent_id: '50835970'
+  author: benjiro29
+  text: This is mostly Spanners witness replica design. The problem with this design
+    is that if you have a network disconnect and the witness promotes the standby,
+    you are down to exactly 1 node.<p>Your failover goes from 3x with 3x cost, to
+    2x with 2.1 cost (that third node still need to keep wall logs, and needs to exist).<p>Witness
+    node have limited usefulness vs just running a full extra copy. If your going
+    to spend the money on redundancy, then do it properly.
+  score: 0
+  posted_at: '2026-12-10T13:57:48Z'
+- id: '50840235'
+  parent_id: '50835970'
+  author: cosmodust
+  text: Why not use a highly available storage layer like Google&#x27;s Hyperdisk
+    Highly Available or Microsoft&#x27;s ZRS instead?
+  score: 0
+  posted_at: '2026-12-10T16:18:57Z'
+- id: '50840389'
+  parent_id: '50840235'
+  author: gtowey
+  text: Crash recovery can take quite a long time. If you need failure recovery to
+    happen in seconds and not minutes then a hot standby is better. Additionally,
+    those network storage layers are much slower than internal NvME.
+  score: 0
+  posted_at: '2026-12-10T16:29:53Z'
+- id: '50840617'
+  parent_id: '50838289'
+  author: kevsamuel
+  text: As someone who doesn&#x27;t have enought experience with home made replication,
+    what is &quot;properly&quot;? And why is it properly?
+  score: 0
+  posted_at: '2026-12-10T16:46:35Z'
+- id: '50840891'
+  parent_id: '50838289'
+  author: achudnovskij
+  text: When standby is promoted, witness is still around for sync replication.<p>While
+    the new standby is being built, this setup still keeps cross-AZ durability to
+    prevent data loss in case of primary machine or it&#x27;s whole AZ fails too.<p>2
+    out of 3 failure like this loses availability but preserves durability. This is
+    the explicit trade-off compared to 3x solution, which keep availability even when
+    2 instances down.
+  score: 0
+  posted_at: '2026-12-10T17:07:09Z'
+- id: '50840989'
+  parent_id: '50837143'
+  author: achudnovskij
+  text: "Replay speed depends on what&#x27;s in WAL. for Full Page Writes enabled
+    setup it can be 200mb&#x2F;s to 1GB&#x2F;s of wal replay. This time is added to
+    failover time in case standby is behind. \nCan be improved further with optimizations
+    like prefetching and buffer pool prewarming, so the single redo process spends
+    100% of its CPU on redo itself."
+  score: 0
+  posted_at: '2026-12-10T17:15:02Z'
+- id: '50841009'
+  parent_id: '50840235'
+  author: __s
+  text: ubicloud has a whole blog on this topic<p><a href="https:&#x2F;&#x2F;www.ubicloud.com&#x2F;blog&#x2F;postgresql-performance-local-vs-network-attached-storage">https:&#x2F;&#x2F;www.ubicloud.com&#x2F;blog&#x2F;postgresql-performance-local-v...</a>
+  score: 0
+  posted_at: '2026-12-10T17:16:14Z'
+- id: '50841646'
+  parent_id: '50838289'
+  author: matharmin
+  text: How is 3x nodes any better?<p>In both scenarios, if one node is unavailable,
+    you can continue without issues, with data being persisted 2x.<p>If both scenarios,
+    if a second node goes unavailable, you should stop writing, since you won&#x27;t
+    have redundancy anymore.<p>With three replicas you could theoretically continue
+    writing with only one healthy node. But now you&#x27;re at a very high risk of
+    split brain issues, or data loss issues if anything goes wrong on your last node.
+  score: 0
+  posted_at: '2026-12-10T18:02:19Z'
+- id: '50842315'
+  parent_id: '50840891'
+  author: saltcured
+  text: As a sibling commented, it seems cavalier to keep running with 2 down. You
+    no longer have your minimum 2x storage coverage for durability. Maybe a read-only
+    mode is meaningful for some apps, but continuing writes with one node implies
+    you don&#x27;t actually care about distributed durability.<p>The asymmetry may
+    trouble some conceptually, but it&#x27;s just saying &quot;we need at least 2
+    storage nodes and at least 1 service nodes to keep operating&quot;. A storage+service
+    node can cover both purposes, so this strategy works for any single failure. The
+    storage-only node supports the extra durability you still require when one of
+    the combined nodes is lost.<p>This thinking generalizes into an approach that
+    tries to separate the compute and storage tiers more. Something akin to the Harvard
+    Architecture, with a highly available fleet of DB service nodes on top of a highly
+    available and highly durable storage layer. This is what traditional enterprise
+    SAN DB deployments try to enact.<p>But in a modern IaaS distributed deployment,
+    I think it&#x27;s important to remember that the distributed storage element is
+    also a combined service+storage element. You are just optimizing what computational
+    footprint is enough for the service aspect. You could potentially reprovision
+    to size-up or size-down this component and change the roles of each node on the
+    fly. But, you might think that without a warm or hot DB node already running,
+    you can&#x27;t really count on it for failover.<p>Of course, IaaS brings a new
+    failure mode where the vendor might withdraw the resource depending on your service
+    level agreements. That warm node may not be any real guarantee of future resource
+    allocation either! It reduces failover latency while it is ready to go, but doesn&#x27;t
+    necessarily give you a resource reservation.
+  score: 0
+  posted_at: '2026-12-10T18:47:50Z'
+- id: '50843535'
+  parent_id: '50841646'
+  author: benjiro29
+  text: Its not ... a witness node only hold the wall logs for a specific time.<p>If
+    you make a witness node hold all the wall logs, all the time, its uses more data
+    then a actual full replica node. A witness is there to help act like what Patroni
+    does, but as a easier way. Let me give a example:<p>* 3 nodes, 1 goes down, 2
+    are available. The main issue is promoting 1&#x2F;2 to the main node, and it then
+    taking over the last node as its replication node. And the node that is down need
+    to be reintroduced as a replication node to the new layout.<p>* With this system,
+    you have 1 main, 1 replication and 1 watcher. Now what happens when main is down.
+    Replication one becomes main... But imaging that replication one (now main) also
+    goes down. Your left with zip beyond your (limited) wall logs ... And you can
+    not rebuild a full node out of limited wall logs (or have fun rebuilding a entire
+    node from a checkpoint and then all the wall logs). What they are trying to do,
+    is integrate a quorum into the replication, so a 2 node+1 watcher can automatically
+    upgrade the replicated node, without relying on a third party solution like Patroni.<p>If
+    you ran 2 replication nodes, your already at split brain issues, that is why people
+    run 1 main and 2 replication with Patroni as the external quorum. You can run
+    1 main and one replication node also with patroni and get the same benefit, but
+    you still need those 3 external nodes for the quorum.<p>If you want really good
+    redundancy that is automatic and build in, your looking at things like Yugabyte,
+    Crdb etc... At our company, we run our own (custom) raft backed database and witness
+    nodes ended up being more trouble then it was worth. We actually scrapped the
+    zero data  node design (what was a witness node aka quorum member) in favor of
+    just adding a actual full db node.<p>In our case it was easier to just add more
+    data nodes, and because we shard the data anyway, that extra node gives more storage
+    and a extra vote in the quorum. A witness node can be helpful only in situation
+    like this, where you end up with 1+1 datasets and then have a 2+1. But when you
+    already have 3 voters, adding witness becomes kind of useless, as now you have
+    4 nodes, 3 voters, and a split simply affects only part of the distributed nodes
+    (with their copies). Remember, your dealing with solid databases with postgres,
+    not sharded databases.<p>Systems like cockroachdb are designed to automatically
+    deal with these issues. Postgres really needs a independent system like Patroni
+    over it (and that assumes you do not run it on the same regions or exact same
+    zones).  Watch the fun when you do chaos testing on postgres with that combo <i>lol</i>.<p>Anyway,
+    complex, and it adds very little benefit beyond if we want to be really technical,
+    it saves you 2 cheap vps nodes if you already ran postgres+patroni. That is it
+    ... That is why i absolute dislike how the article starts with comparing a 1M
+    + 2R setup, because the witness has nothing to do with that setup, its just a
+    alternative to a 1M+1R+Patroni setup where its easier to bring the ex-master node
+    back as a replication node (assuming the time between losing the node does not
+    exceed the wall retention time).
+  score: 0
+  posted_at: '2026-12-10T20:02:26Z'
+- id: '50843692'
+  parent_id: '50840617'
+  author: benjiro29
+  text: I made a rather long post above your. But lets just say that the article does
+    a disservice. The first example gives you 3 actual copies of the data but you
+    need something like Patroni above it to get a quorum to deal with split brain
+    and other issues. That costs you 3x extra nodes (small 1 vcpu).<p>The witness
+    system they are proposing drops it down to 2 copies, and a witness node. With
+    the idea that the witness creates the quorum member, brings up the replicated
+    node to main node. And IF nothing goes wrong, brings the ex-main back as a replicated
+    node, using the wall files it holds. That all assumes that the time the replicated
+    node was not gone for longer, then the wall file being logged.<p>Where as in the
+    first example, your more expensive, but you have proper redundancy to go from
+    3 &gt; 2 &gt; 1 master nodes. While the watcher design assumes that the ex-master
+    comes back on time. If it does not, your ** with 2 &gt; 1.<p>Its cheaper but it
+    relies upon the idea too much that the loss of the ex-master is recoverable on
+    time. If another hick happens, your down to zero. That is why i dislike them using
+    1M + 2R as the start example. I get what they want to convey but its a system
+    that trades 1&#x2F;3 the cost, for hopefully cycling the ex-master back.
+  score: 0
+  posted_at: '2026-12-10T20:11:18Z'
+- id: '50843803'
+  parent_id: '50840891'
+  author: benjiro29
+  text: Your simply reducing the costs by ~1&#x2F;3, for the idea that IF nothing
+    goes wrong, your can cycle back the old ex-master node. But if that does not happen
+    properly, your now running on a single node db. That is no different then just
+    running 2 nodes + patroni on a few cheap vps servers. Your really saving only
+    two vps.<p>The article starting to compare it with a 1m+2r is just misleading.
+    In theory, &quot;sure&quot;, you can replace a 1m+2r with a 1m+1r+1w but that
+    makes a lot of assumptions about the state of the ex-1m after losing it. The moment
+    that does not return, congratulations, your down to 1m, instead of a 1m+1r(+1
+    off) situation.
+  score: 0
+  posted_at: '2026-12-10T20:19:15Z'
+article:
+  url: https://clickhouse.com/blog/why-postgres-synchronous-replication-doesnt-have-to-cost-3x
+  title: Why Postgres synchronous replication doesn't have to cost 3x | ClickHouse
+  fetch_status: success
+  content: "- [Blog](/blog)\n- /\n- [Engineering](/blog?category=engineering)\n\n-
+    \n- \n- \n- \n\n# Why Postgres synchronous replication doesn't have to cost 3x\n\n
+    ![andrey](/_next/image?url=%2Fuploads%2Fandrey_f81fcad742.jpg&w=96&q=75) ![image
+    512x512 8](/_next/image?url=%2Fuploads%2FImage_512x512_8_55beb746f6.png&w=96&q=75)\n\n[Andrey
+    Chudnovskiy](/authors/andrey-chudnovskiy) and [Gülçin Yıldırım Jelínek](/authors/gulcin-yildirim)\n\nDec
+    9, 2026 · 9 minutes read\n\nSynchronous HA with one standby is now in public beta
+    for ClickHouse Managed Postgres. Zero-data-loss Postgres across availability zones
+    usually means paying for three full servers; with this option, you need only a
+    primary and one standby. It provides the durability and availability guarantees
+    of our two-standby option at a lower cost and using less capacity, without slowing
+    down NVMe-backed Postgres.\n\n**What it is:** A primary, one full standby, and
+    a lightweight WAL persistence component we call WalListener. The WalListener is
+    a lightweight container running on a small fraction of primary vCPU (typically
+    about 1/16 of the primary's vCPUs, up to 2 vCPUs), that receives the WAL stream
+    and fsyncs it before acknowledging a commit. It doesn't run a full Postgres engine,
+    which is where most of the cost and capacity savings come from.\n\nThis post explains
+    how it works and how we kept the NVMe speed and throughput for Postgres.\n\n##
+    Why two standbys is the standard \n\nTwo standbys is the most common option for
+    a cross-AZ high availability experience. Many cloud PaaS PostgreSQL services support
+    it, and open source Kubernetes Postgres operators recommend two standbys as the
+    default high availability deployment.\n\nThe high availability journey in relational
+    database systems started with a single standby, supported by Oracle, SQL Server,
+    and other enterprise players for many years. With a two-server setup, a standby
+    failure or network partition forces a [partition decision](https://www.infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed/):
+    block write transactions (lose availability) or acknowledge it on one node only
+    (risk durability and consistency).\n\nSwitching from two to three servers, spread
+    across failure domains (e.g., cloud deployments are VMs, hosts, racks, or a whole
+    availability zone), eliminates the single-standby limitation. Now the system can
+    sustain the failure of one domain and continue operating without losing availability
+    and durability guarantees by requiring a quorum in which a commit is acknowledged
+    once two of the three nodes have durably written the WAL. Thus one failure never
+    blocks writes and at least one standby has every acknowledged commit so that it
+    can take over if the primary fails.\n\nTwo standbys also improve the latency and
+    throughput for synchronous replication, as described in a previous post: [PostgresBench:
+    Measuring the impact of High Availability on Managed Postgres performance](https://clickhouse.com/blog/postgresbench-ha).\n\nHowever,
+    two standbys come with increased costs:\n\n- **Higher compute cost:** A second
+    standby makes multi-AZ durability with zero [RPO](https://en.wikipedia.org/wiki/IT_disaster_recovery#Recovery_Point_Objective)
+    more expensive, exceeding the price offered by shared-storage deployments.\n-
+    **Multi-AZ capacity requirement:** Many public cloud regions face severe capacity
+    shortages, so allocating compute in three different AZs takes longer.\n\n## Replacing
+    the second standby \n\nWhen both standbys are fully functional PostgreSQL servers,
+    each one does all of the following:\n\n1. Persists WAL locally, acknowledging
+    it to the primary so it can consider the transaction durable.\n2. Replays the
+    changes and materializes all Postgres database objects.\n3. Remains ready to step
+    up as a primary when promoted.\n\nThe first point ensures data durability; the
+    others allow the server to become primary. For two standbys across different AZs,
+    the second standby does all this work to cover the extremely unlikely scenario
+    of two failure domains going down.\n\nA reasonable trade-off is to allow one hot
+    standby to do full PostgreSQL work while the other focuses solely on WAL persistence.
+    This setup maintains full multi-AZ durability guarantees and keeps redundancy
+    to sustain the failure of any single component without losing the availability
+    or a write quorum.\n\nThe idea of separating WAL persistence from the rest of
+    Postgres processing is not new:\n\n- PostgreSQL has shipped the `pg_receivewal
+    --synchronous` mode designed to support durability improvements since PostgreSQL
+    9.5 (as `pg_receivexlog` until PostgreSQL 10).\n- Shared-storage PostgreSQL offerings,
+    such as Amazon Aurora, Databricks Lakebase, and Azure HorizonDB, separate WAL
+    persistence from other database work and replicate it across failure domains.\n\nWe’re
+    introducing this option for Postgres deployments running on locally attached NVMe
+    disks. Single-standby HA on [ClickHouse Managed Postgres](https://clickhouse.com/cloud/postgres)
+    maintains sub-millisecond commit times, faster page access, and other local NVMe
+    disk advantages, while dramatically reducing the cost of uncompromised durability.\n\n![](/_next/image?url=%2Fuploads%2Fpostgres_sync_replication_dec2026_image1_f1453841a5.gif&w=2048&q=75)\n\n##
+    WalListener \n\nWalListener is a lightweight component we built for synchronous
+    HA with one standby. We built it to ensure the durability of the Postgres WAL
+    stream at minimal compute cost, without latency or throughput trade-offs.\n\nWAL
+    segments are persisted on the listener's container drive. We use locally attached
+    NVMe, so commit latency and throughput remain consistently under 1ms, even when
+    the standby is degraded.\n\nWalListener can run on isolated VMs or Kubernetes
+    operators. For ClickHouse Managed Postgres we opted for the Kubernetes operator,
+    which:\n\n1. Keeps costs low, allowing us to offer a single standby HA option
+    for price sensitive use cases, where multi-AZ, instant durability is nonetheless
+    a hard requirement.\n2. Allows dynamic placement of the listeners on the availability
+    zones alternative to the primary and standby. If a replacement standby lands on
+    the same AZ as the WalListener, the operator moves the listener to a different
+    zone.\n3. Maintains isolation with reasonably-guaranteed resources and limits
+    based on server size.\n\nWe’ll cover the internals of WalListener in a future
+    post, along with the open source release of the codebase.\n\n## Fault tolerance
+    with WalListener \n\nIn this section, we review how one standby and WalListener
+    reacts to system failures to guarantee data durability and minimize disruptions
+    when a failure occurs. In **normal operation** , WalListener runs in **two-acker
+    mode** : the standby and WalListener both receive the WAL stream, and the primary
+    confirms a commit as soon as either of them acknowledges it.\n\n### What happens
+    in the event of a network blip on the standby? \n\nWalListener continues acknowledging
+    WAL records, maintaining throughput.\n\nThe listener also learns from the primary
+    that the standby has disconnected, and switches to **sole-acker mode** , where
+    it is the only node acknowledging commits:\n\n- WalListener stops batching fsyncs
+    and acknowledges each WAL record as soon as it’s on disk, to maintain sub-millisecond
+    commits.\n- The Kubernetes operator holds off node drains, cluster upgrades and
+    listener upgrades while the listener is in solo-acker mode.\n\n![](/_next/image?url=%2Fuploads%2Fpostgres_sync_replication_dec2026_standby_network_v2_1cf32149dc.gif&w=2048&q=75)\n\nWhen
+    the standby recovers, it catches up with the primary on its own, without involvement
+    of any external control plane components. The WalListener moves back to **two-acker
+    mode**.\n\n### What happens if the primary fails while the standby is ahead? \n\n![](/_next/image?url=%2Fuploads%2Fpostgres_sync_replication_dec2026_standby_ahead_v2_1b326ea6e5.gif&w=2048&q=75)\n\nWhen
+    the primary fails, the control plane compares the standby's LSN with WalListener's.
+    The primary confirms a commit only after one of them has acknowledged it"
+  error:
+  fetched_at: '2026-12-11T05:28:08Z'
+archived_at: '2026-12-11T05:28:09Z'

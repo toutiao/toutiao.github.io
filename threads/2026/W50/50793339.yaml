@@ -1,0 +1,177 @@
+---
+post:
+  id: '50793339'
+  title: Learning differential equations from noisy time series on CPU in O(1) memory
+  url: https://causisresearch.com/notes/odes-in-constant-memory/
+  hn_url: https://news.ycombinator.com/item?id=50793339
+  score: 91
+  author: ''
+  posted_at: '2026-12-07T10:05:13Z'
+  fetched_at: '2026-12-11T05:28:08Z'
+  article_url: https://causisresearch.com/notes/odes-in-constant-memory/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-11T05:28:08Z'
+  raw_comment_count: 8
+comments:
+- id: '50793340'
+  parent_id: '50793339'
+  author: notinvariant
+  text: Hi HN, put this together with my co-founder (who wrote the C engine) to walk
+    through how we recover explicit ODEs from noisy time series in O(1) memory on
+    CPU, without buffering raw trajectories or retraining.<p>Figures in the post are
+    browser JS sims of each piece (streaming summaries, do-interventions for hidden
+    confounders, exact cross-site merge, and active exploration) + we added the live
+    C engine at the top.
+  score: 0
+  posted_at: '2026-12-07T10:05:13Z'
+- id: '50836731'
+  parent_id: '50793340'
+  author: endworkai
+  text: Great job - appreciate the easy to understand visuals
+  score: 0
+  posted_at: '2026-12-10T11:28:27Z'
+- id: '50837646'
+  parent_id: '50793339'
+  author: peterabbitcook
+  text: Your page works on mobile but when I tried to use it on desktop it was broken
+    for me.<p>I was hoping there was a demo feature (or demo API) where I could upload
+    some real timeseries data and watch it get to work.<p>Does your model care about
+    timeseries Ergodicity?
+  score: 0
+  posted_at: '2026-12-10T13:03:21Z'
+- id: '50838330'
+  parent_id: '50793340'
+  author: teh
+  text: Do you have a feeling (or even data) where this might work well and where
+    not? Intuitively this seems useful but I can&#x27;t think of any specific use
+    cases. I assume it&#x27;s a state space system where I don&#x27;t know the guiding
+    equations and streaming data?
+  score: 0
+  posted_at: '2026-12-10T14:01:50Z'
+- id: '50839222'
+  parent_id: '50793340'
+  author: jimaway123
+  text: Can you go into more detail about what you&#x27;re doing here?  As far as
+    I can tell, this is some kind of model fitting system, similar to symbolic regression
+    or neural ODEs, where the solver runs remotely on your servers.  But then the
+    model you get back can be fiddled with locally, presumably by adjusting model
+    parameters, and this is where &quot;O(1) memory on CPU&quot; comes in?
+  score: 0
+  posted_at: '2026-12-10T15:10:04Z'
+- id: '50842089'
+  parent_id: '50793339'
+  author: fultonn
+  text: 'This is nice.<p>One of the things that annoys me about SINDy and related
+    methods: there might be many different models that are within some small error
+    of one another, and which have different causal structure. SINDy is incredibly
+    sensitive to the initial knock-out. People have hacks for this but it starts feeling
+    unprincipled.<p>There&#x27;s a way to use decision procedures here to do something
+    more principled (imo). You write down a formula that looks something like &quot;let
+    m be the min error over all ξ. Now, find the set of all ξᵢ s.t. the error for
+    ξᵢ is at most m+ε&quot;. You can write this up in first order logic, eliminate
+    quantifiers (this is the trick), do some symmetry elimination (trivial), maybe
+    group into equivalence classes, and then design experiments to probe causality.
+    There&#x27;s a bunch of other stuff you can do with the cell decomposition of
+    the formula representing &quot;the set of all ξ within ε of the min error&quot;,
+    but experiment design is the most obvious and useful.<p>I have a write-up from
+    many years ago somewhere in overleaf that works this out, and an implementation
+    in Mathematica. It&#x27;s pretty trivial, but of course totally intractable, which
+    is why we never bothered submitting it anywhere.<p>I wonder if this approach makes
+    the QE step in the above method a bit more tractable...'
+  score: 0
+  posted_at: '2026-12-10T18:29:25Z'
+- id: '50842213'
+  parent_id: '50793339'
+  author: vsskanth
+  text: How many states can this generalize to ? For example can it learn the dynamics
+    of a single track vehicle model
+  score: 0
+  posted_at: '2026-12-10T18:39:37Z'
+- id: '50846945'
+  parent_id: '50793339'
+  author: Archit3ch
+  text: Does this work for the (more interesting) DAE case e.g. electrical circuits?
+  score: 0
+  posted_at: '2026-12-11T00:37:35Z'
+article:
+  url: https://causisresearch.com/notes/odes-in-constant-memory/
+  title: Learning differential equations from noisy time series on CPU in O(1) memory
+    · Causis Research
+  fetch_status: success
+  content: |-
+    Research note · December 2026
+
+    # Learning differential equations from noisy time series on CPU in O(1)&nbsp;memory
+
+    CR-Stream and CR-Causal recover explicit governing equations from noisy measurement streams on an ordinary CPU. They hold fixed-size state instead of raw trajectories and update online instead of retraining.
+
+    The problem: you observe a system through noisy measurements over time and want its governing law, / = (), as an explicit equation you can read and check. We want to do this on one CPU, in memory that does not grow with the length of the stream. That rules out a GPU, a growing history buffer, and a batch refit every time new data arrives.
+
+    The engine that does this is written in C and runs at [aitia.causisresearch.com](https://aitia.causisresearch.com), where you can feed it data and watch it fit. This note explains the four mechanisms behind it. Each section has a small interactive figure. The figures are client-side JavaScript simulations of the mechanism, not calls to the engine; every figure says so underneath.
+
+    ## Why standard approaches hit a wall
+
+    **Sparse symbolic regression** (SINDy and its relatives) is the closest prior art and works well: build a library of candidate terms, estimate derivatives, and find a sparse combination that explains them. In its standard batch form it keeps the trajectories, estimates derivatives by finite differences or smoothing over stored windows, and refits from scratch when data arrives. Pooling data across sites means moving raw trajectories. Recursive least-squares variants remove part of the memory cost. What they do not address is the next two problems: a regression on passive data cannot tell a causal term from a confounded one, and nothing in the method chooses which data to collect.
+
+    **Neural ODEs and sequence models** learn as a network. They are flexible, but training is gradient descent over the stored dataset, usually on a GPU. The result is a set of weights rather than an equation, and trained on observational data they learn correlations: a hidden common cause and a real causal link look identical to them.
+
+    | Method | Memory scaling | Compute | Output | Hidden confounders | Cross-site merge | New data update |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | Causis (CR‑Causal + CR‑Stream) | O(1) bounded | Ordinary CPU (C) | Explicit equation + proof trace | Active intervention (do‑operator) | Exact algebraic merge (zero raw data moved) | Online fold, no retraining |
+    | SINDy / batch symbolic regression | O(N) trajectory buffer | CPU | Explicit equation | Confounded under passive data | Requires pooling raw trajectories | Full batch refit |
+    | Neural ODEs / Transformers | O(N) dataset / context | GPU cluster | Opaque weights | Correlational by default | Approximate (federated gradients) | Retraining / fine-tuning |
+
+    Table 1. Architectural comparison. N is the number of samples seen.
+
+    ## 1. Streaming discovery with flat memory (CR-Stream)
+
+    Write the unknown law as a sparse combination of library terms, / = Θ()&nbsp;ξ, where Θ holds candidates such as 1, , , , ² and ξ is the coefficient vector to find. The least-squares estimate of ξ depends on the data only through two sums:
+
+    G = Σ ΘᵀΘ &nbsp;(k×k), &nbsp;&nbsp; b = Σ ΘᵀΔ_x_ &nbsp;(k), &nbsp;&nbsp; ξ = G⁻¹b
+
+    A sum can be updated one sample at a time and the sample thrown away. With library terms the state is ² + numbers per target, whether the stream has a hundred samples or a billion. Sparsity, dropping terms whose coefficients are negligible and refitting, uses sub-blocks of and , so it needs no raw data either. CR-Stream's state is a summary of this kind: fixed size, updated by addition.
+
+    The derivative is the hard part. Differentiating noisy samples amplifies the noise, so the simulation below never does: it integrates instead. Over a short window, (+Δ) − () = ∫Θ&nbsp;&nbsp;·&nbsp;ξ, which averages noise down rather than up. Only the current window is held in memory.
+
+    The test system is Lotka-Volterra predator-prey dynamics with prey law / = +1.50· − 1.00·. Each run is one trajectory from a random start, measured with multiplicative noise.
+
+    A · latest run: measurements and recovered prey curve
+
+    B · equation error vs truth, and memory held, against runs
+
+    _Client-side interactive simulation of the engine's dynamics (JavaScript, in your browser; no network calls). The real C engine runs at aitia.causisresearch.com._
+
+    The error curve falls toward the noise floor while the state stays the same size. The raw-buffer line is what a batch method would have to keep in order to refit on the same data. On the real engine the same test reads `dx/dt = +1.501*x −1.001*xy`, an error of about 0.001 after eight runs, and a state that can be saved, reloaded and continued with a bit-for-bit identical result.
+
+    ## 2. Hidden confounders and active intervention (CR-Causal)
+
+    Suppose and rise and fall together. Either drives , or an unmeasured drives both. These two graphs can produce exactly the same joint distribution of (, ), so no amount of passive data separates them, and any regression on passive data will report a strong term in both cases. This is a limit of identifiability, not of model size.
+
+    Intervention breaks the tie. Setting by hand, written do(), cuts every arrow into . If was the real cause, forcing leaves where it was. If was the cause, follows. CR-Causal treats a term as causal only when it survives this test, and records the test in the proof trace.
+
+    World A · spurious: W drives X and Y
+
+    World B · causal: X drives Y
+
+    _Client-side interactive simulation of the engine's dynamics. Effect sizes here vary from trial to trial; on the engine's own run of this test the spurious link scored 0.4σ and the real one 8.7σ. Live C engine: aitia.causisresearch.com._
+
+    The trial forces through alternating high and low levels and measures the contrast in in units of its standard error. A term is kept above 3σ and rejected otherwise. On the real engine, watching alone fits `dy/dt = +4.011*x −2.990*y` in the confounded world and `+3.141*x −1.250*y` in the causal one. Under do() the first collapses to `dy/dt = +0.007*y` (0.4σ, dropped) and the second keeps its `+3.141*x` (8.7σ, kept).
+
+    ## 3. Exact merge with zero data movement (CR-Stream federation)
+
+    Because the state is a sum over samples, it is additive across datasets: S(A&nbsp;∪&nbsp;B) = S(A) + S(B). Two sites that each fold their own data and then exchange only their summaries end up with exactly the statistics they would have had by pooling every raw record. The fit from the merged summary is the pooled fit, up to the order of floating-point addition. Raw records never cross a network boundary, and the size of what does cross is fixed in advance.
+
+    The example is a saturating response, / = − + 3·hill(; , ) with hill() = /( + ). Each site keeps five sums per candidate (, ). Site A has only observational runs at low , the foot of the curve, where a change in can be absorbed by the amplitude. Site B has only interventional pokes at high , the plateau, which says little about the shape. Neither can pin the law alone.
+
+    _Client-side interactive simulation of the engine's dynamics. The comparison against pooled training is computed live in your browser. Live C engine: aitia.causisresearch.com._
+
+    On the real engine, the merged summaries give `dz/dt = −1.002*z +2.987*hill(x; K=1.50, n=4.02)`, a law neither site produces alone, and the merged result matches training on all the data to about 10⁻¹⁴.
+
+    ## 4. Autonomous experiment design
+
+    Passive data often covers only the boring part of a curve. Below, all observations sit in ∈ [0.35, 1.5], while the turning point is near 4. Many (, ) pairs fit that data equally well, so the band of laws still consistent with it is wide everywhere beyond the data. The engine's response is to choose its own next measurement: the where the surviving candidate laws disagree most. It measures there, discards the candidates that no longer fit, and repeats.
+
+    _Client-side interactive simula
+  error:
+  fetched_at: '2026-12-11T05:28:08Z'
+archived_at: '2026-12-11T05:28:09Z'

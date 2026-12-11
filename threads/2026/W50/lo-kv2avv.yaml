@@ -1,0 +1,150 @@
+---
+post:
+  id: lo-kv2avv
+  source: lobsters
+  title: A 10x faster Hebrew Date algorithm
+  url: https://www.benjoffe.com/fast-hebrew-date
+  hn_url: https://lobste.rs/s/kv2avv
+  score: 22
+  author: benjoffe
+  posted_at: '2026-12-10T21:14:46Z'
+  fetched_at: '2026-12-11T05:28:10Z'
+  article_url: https://www.benjoffe.com/fast-hebrew-date
+  article_fetch_status: success
+  article_fetched_at: '2026-12-11T05:28:11Z'
+  raw_comment_count: 3
+  tags:
+  - c++
+  - performance
+comments:
+- id: lo-thrgmd
+  parent_id: '0'
+  author: tclancy
+  text: |-
+    The bugs manifest only for dates over 80,000 years in the future, and for negative years
+
+
+    I would read an endless set of posts about date weirdness.
+    This is pure wonderful stuff. I have barely crossed the threshold but am fascinated how you generate test cases that accurately exercise how things should be instead of how everything else has done it.
+  score: 4
+  posted_at: '2026-12-11T01:07:39Z'
+- id: lo-dfkwtt
+  parent_id: '0'
+  author: benjoffe
+  text: |-
+    Thanks!
+    The bug in ICU certainly threw me off at first. When I started optimising this much earlier in the year, the ICU bug was raised as a ticket in their system, but unresolved, and unknown to me.
+    The ICU library was my initial test/reference algorithm. The negative year bug was easy to spot, but when I ported the next comparison algorithm, I noticed it was failing tests earlier in the positive direction than I expected, which lead me to inspect the ICU algorithm closer and identify the bug, and then fix my implementation which mirrored it.
+    Testing these algorithms is actually a lot more fiddly than I cared to explain in the blog post. There's four different month-numbering schemes used across the board. Some always use 1-13 with the leap month skipped, others move the leap month to the end, and some start the year in the middle month, because there's a split in this world between civil and traditional month numbering, kind of like how the Byzantine empire used September as the first month.
+    I was hoping that I would get this out in time to release with a simultaneous pull request to ICU, but I got sidelined with other blog posts. I suspect that it was likely resolved by somebody working on ICU using AI automation tools, because the bugs were known by them for quite a long time, and marked as low priority.
+  score: 5
+  posted_at: '2026-12-11T01:42:23Z'
+- id: lo-ybkpih
+  parent_id: '0'
+  author: saadia
+  text: This was a fantastic way to spend my time hiding away from the staff Christmas
+    lunch. Thank you, and happy Chanukah!
+  score: 5
+  posted_at: '2026-12-11T02:32:00Z'
+article:
+  url: https://www.benjoffe.com/fast-hebrew-date
+  title: A 10x Faster Hebrew Date Algorithm
+  fetch_status: success
+  content: "# A 10x Faster Hebrew Date Algorithm\n\n## _Processing Hebrew Dates as
+    fast as most Gregorian Date Algorithms_\n\n_See also: [Fast Easter](/fast-easter).
+    Coming soon: Fast Tabular Islamic & Persian Calendars._\n\n**Note: You do not
+    need prior knowledge of the Hebrew Calendar to follow this article.**\n\nThe Hebrew
+    calendar is the _hard mode_ of calendar algorithms.  \nIt is much more complex
+    than any algorithmic / non-observational calendar in general use today. As&nbsp;such,
+    few have tried to optimise it, leaving a lot on the table.\n\nTo summarise its
+    complexity:\n\n- It has 6 possible year lengths.\n- Years can have 12 or 13 months.\n-
+    Its pattern repeats after 689,472 years _(the western calendar repeats after only
+    400 years)_.\n- It models the solar-year, the lunar-phase, and the mean-solar
+    day with embedded constants.\n- It specifies new-years-day based on the above
+    _(which bounces around a lot)_, but sometimes delays the new year by 1-2 days
+    to avoid religious dates falling on the wrong day of the week!\n\nMost Hebrew
+    date conversion algorithms are around _10-15 times_ slower than equivalent Gregorian
+    (Western) date algorithms (on throughput).\n\nIn this article, I will outline
+    how I achieved the following seemingly impossible feat:\n\nA rata-die _(day-count)_
+    can be converted to a Hebrew _Year, Month and Day_ **as fast as the _majority_
+    of equivalent Gregorian _(Western)_ date algorithms**, including faster than [Howard&nbsp;Hinnant's
+    ![](/static/media/link-external.f2d3f5e2e0517a859106527b07648224.svg)](https://howardhinnant.github.io/date_algorithms.html#civil_from_days)
+    2014 `civil_from_days` function;\n\n- while staying 32-bit native throughout,\n-
+    providing accurate results over the **full** signed 32-bit range,\n- branchlessly,
+    and memory-free / no lookup tables.\n\nFaster as measured in a scalar throughput
+    loop on Apple M4 Pro Processor and AMD Ryzen 9 9950X3D Processor.\n\nA reference
+    C++ implementation is [available as open source software ![](/static/media/link-external.f2d3f5e2e0517a859106527b07648224.svg)](https://github.com/benjoffe/fast-world-calendars/blob/main/hebrew/algorithms/benjoffe.hpp).
+    \ \nHere's how it stacks up against existing Hebrew date libraries:\n\n**Relative
+    Speeds of Fastest Algorithms** As measured in a scalar throughput benchmark, **Apple
+    M4 Pro, Clang 22.1.8**  \n(smaller numbers = faster)  \nThese benchmark results
+    show the results on the best-case platform. See&nbsp;the [benchmark section](#benchmarks)
+    for latency results and results on other platforms.\n\n**HebCal/  \nHdate (Go)**
+    \ \n**48.1**\n\n**ICU**\n **39.1**\n\n**Libhdate**\n **29.6**\n\n**Shapir**\n
+    **23.8**\n\n**New Algo**\n **2.36**\n\nThe new benchmark bar is so tiny I had
+    to shrink the font-size in it.The new benchmark bar is so tiny it's easy to miss.
+    \ \nSome of these existing Hebrew date libraries store partial results in RAM,
+    to speed up subsequent computations.  \nThe benchmark shows the non-cached versions
+    (the raw algorithmic speed).  \nThe new algorithm (uncached) has higher throughput
+    than those cached versions.\n\nGiven the scale, it starts to make sense to compare
+    it to the simpler fast-Gregorian date functions:\n\n**Relative Speeds of Fastest
+    32-Bit Gregorian and Hebrew Algorithms** As measured in a scalar loop benchmark,
+    Apple M4 Pro, Clang 22.1.8  \n(smaller numbers = faster)\n\n**Hatcher  \n(Gregorian)**
+    _(1985)_\n**3.12** Range: 25%\n\n**Fliegel &  \nVan Flandern  \n(Gregorian)**
+    _(1968)_\n**3.09** Range: 25%\n\n**Hinnant  \n(Gregorian)** _(2014)_\n**2.77**
+    Range: 99.9%\n\n**Open JDK  \n(Gregorian)** _(2014)_\n**2.61** Range: 100%\n\n**New
+    Algo  \n(Hebrew)** _(2026)_\n**2.36** Range: 100%\n\n**Baum  \n(Gregorian)** _(1998)_\n**1.90**
+    Range: 0.5%\n\n**Boost  \n(Gregorian)** _(2002)_\n**1.68** Range: 25%\n\n**Neri-
+    \ \nSchneider  \n(Gregorian)** _(2021)_\n**1.18** Range: 25%\n\n**Relative Speeds
+    of Fastest 32-Bit Gregorian and Hebrew Algorithms** As measured in a scalar loop
+    benchmark, AMD Ryzen 9 9950X3D, Clang 20.1.2  \n(smaller numbers = faster)\n\n**Fliegel
+    &  \nVan Flandern  \n(Gregorian)** _(1968)_\n**4.68** Range: 25%\n\n**Open JDK
+    \ \n(Gregorian)** _(2014)_\n**4.15** Range: 100%\n\n**Hatcher  \n(Gregorian)**
+    _(1985)_\n**4.07** Range: 25%\n\n**Hinnant  \n(Gregorian)** _(2014)_\n**3.80**
+    Range: 99.9%\n\n**New Algo  \n(Hebrew)** _(2026)_\n**3.61** Range: 100%\n\n**Baum
+    \ \n(Gregorian)** _(1998)_\n**3.17** Range: 0.5%\n\n**Boost  \n(Gregorian)** _(2002)_\n**2.20**
+    Range: 25%\n\n**Neri-  \nSchneider  \n(Gregorian)** _(2021)_\n**1.47** Range:
+    25%\n\nHinnant's `civil_from_days ` function is singled out as it was something
+    of a standard for Gregorian date calculation as recently as only a few years ago,
+    used by most C++ standard libraries. Beating it for Hebrew dates was something
+    I never expected would be possible. We&nbsp;will&nbsp;end&nbsp;up&nbsp;using a
+    special magic trick that utilises more hardware features than usual in order to
+    achieve this goal, so you'll need to decide for yourself if the comparison is
+    fair!\n\nThe calendar is so complex that it's easy to get wrong; and the majority
+    of consumer devices around the world are right now running a buggy version of
+    it! This is due to two bugs in the ICU library, which implements calendar localisation
+    and is used by all major browsers (Google Chrome, Firefox, Safari, Microsoft Edge),
+    as well as MacOS, Android, iPhone etc. The bugs manifest only for dates over 80,000
+    years in the future, and for negative years _(see the two tabs below)_, but nonetheless
+    the library was documented as being accurate over ±5 million years.\n\nThese bugs
+    are [now fixed in ICU ![](/static/media/link-external.f2d3f5e2e0517a859106527b07648224.svg)](https://github.com/unicode-org/icu/commit/5267bb57783a55dea0e4d35551c76740cb62c9ee),
+    and included in version 79.1, released 22 Oct 2026, but it takes time for these
+    fixes to propagate.\n\n_Test iFrame_ [/resources/hebrew-bug-icu-1.html ![](/static/media/link-external.f2d3f5e2e0517a859106527b07648224.svg)](http://127.0.0.1:3009/resources/hebrew-bug-icu-1.html)\n\n_Test
+    iFrame_ [/resources/hebrew-bug-icu-2.html ![](/static/media/link-external.f2d3f5e2e0517a859106527b07648224.svg)](http://127.0.0.1:3009/resources/hebrew-bug-icu-2.html)\n\nA
+    year ago I knew next to nothing about this calendar, and I suspect it's new to
+    most of my readers.  \nAs such, I will make this easy to follow for a newcomer,
+    by explaining what is being solved at each step.\n\nI will demonstrate how the
+    new algorithm works by showing how I actually developed it in the first place:
+    applying tricks one-by-one to a reference algorithm (ICU). At each step, I will
+    show the range, and the speed gain that was achieved by the new technique.  \nBy
+    the end, every line of code will be replaced.\n\n- [Brief overview of the Hebrew
+    Year](#overview)\n- [Step 1: Day of Year & Year-Length ➜ Month / Day](#doy)\n-
+    [Step 2: Year Determination](#year)\n- [Step 3: `year_start()`: Year ➜ _Rata-Die_
+    (Unix day count)](#year-start)\n- [Step 4: Making `year_start()` 32-bit](#narrow-32)\n-
+    [Step 5: Wide-range 32-bit `year_start()`](#wide-32)\n- [Step 6: Further Micro
+    Optimisations](#micro)\n- [Step 7: The Magic Step](#magic)\n- [Step 8: Making
+    it 100% range](#full-range)\n- Outro:\n  - [Binary Size](#binary-size)\n  - [Next
+    Time](#next-time)\n  - [Benchmarks](#benchmarks)\n\nThe vast majority of this
+    was solved manually. I will point out the one place where LLM tools were used.\n\n##
+    Brief overview of the Hebrew Year [Deep link](#overview)\n\nThe Hebrew year upon
+    first glance might appear quite ugly. Each month is either 29 or 30 days, and
+    it can take on six different possible variants.\n\n_Three variants in \"standard\"
+    years:_\n\nTishreiCheshKislev...ShevatAdarNisan............Elul\n\n- 353:\n- _M1_
+    **30**\n- _M2_ **29**\n- _M3_ **29**\n- _M4_ **29**\n- _M5_ **30**\n- _M6_ **29**\n-
+    _M7_ **30**\n- _M8_ **29**\n- _M9_ **30**\n- _M10_ **29**\n- _M11_ **30**\n- _M12_
+    **29**\n- \"Deficient\" Year\n\n- 354:\n- _M1_ **30**\n- _M2_ **29**\n- _M3_ **30**\n-
+    _M4_ **29**\n- _M5_ **30**\n- _M6_ **29**\n- _M7_ **30**\n- _M8_ **29**\n- _M9_
+    **30**\n- _M10_ **29**\n- _M11_ **30**\n- _M12_ **29**\n- \"Standard\" Year\n\n-
+    355:\n- _M1_ **30*"
+  error:
+  fetched_at: '2026-12-11T05:28:11Z'
+archived_at: '2026-12-11T05:28:12Z'
