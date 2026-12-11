@@ -1,0 +1,106 @@
+---
+post:
+  id: lo-b6ajw0
+  source: lobsters
+  title: Inko 0.22.0 released
+  url: https://inko-lang.org/news/inko-0-22-0-released/
+  hn_url: https://lobste.rs/s/b6ajw0
+  score: 12
+  author: mhm
+  posted_at: '2026-12-11T14:35:35Z'
+  fetched_at: '2026-12-11T22:59:02Z'
+  article_url: https://inko-lang.org/news/inko-0-22-0-released/
+  article_fetch_status: blocked
+  article_fetched_at: '2026-12-11T22:59:04Z'
+  raw_comment_count: 7
+  tags:
+  - plt
+  - release
+comments:
+- id: lo-yqz6z6
+  parent_id: '0'
+  author: yorickpeterse
+  text: |-
+    I need to do a better job at cramming more details into release titles (for some reason I just don't like doing it on the official blog), but some of the highlights are:
+
+    Sandboxing built into the language, discussed a bit here in the past
+    Stack allocated arrays and better support for updated stack allocated values. This is done very similar to what Swift does, both in the good ways (e.g. no borrow checker necessary) and in the bad ways (you may end up copying an array when you don't want to)
+    The move to Codeberg, previously discussed here in more details
+    Fedora and Alpine based AMD64 and ARM64 OCI images, not a huge change but it was somtehing I wanted for a long time, and moving to Codeberg meant I finally had a reason to do this and to do it properly (= not tying it to a bunch of random third-party actions)
+
+    If you look at just the quantity of changes it may not be that impressive, but the stack allocation related work took a lot of time to get right and I'm pretty happy with the result.
+    For the next release I'm planning to (amongst other things) start looking into providing a language server. There are some hurdles here though, such as it requiring JSON parsing/generating support and the Rust ecosystem as far as JSON libraries goes is...a mess. Basically your choices are either serde and a giant hit to your compile times, or a large list of semi maintained or unmaintained crates, some of which are vibe coded (at least from what I remember looking into it a few weeks ago).
+    Doing it in Inko would mean we could use our own sane JSON library, but that will make it much harder to expose compiler data (e.g. type information), so I'm not entirely sure yet what the best approach here is.
+  score: 7
+  posted_at: '2026-12-11T15:13:09Z'
+- id: lo-bhn9tr
+  parent_id: '0'
+  author: Katzenmann
+  text: This looks like someone is trying to fix the issues I have with Rust. What's
+    the package management strategy like? With rust I often end up with projects that
+    have 500+ dependencies. I see this has a batteries-included stdlib so that's nice
+    and I hope that the dependency culture is more like what zig has.
+  score: 2
+  posted_at: '2026-12-11T15:47:24Z'
+- id: lo-nuukkm
+  parent_id: '0'
+  author: yorickpeterse
+  text: |-
+    The goal is similar to Go in which most projects can get 80% of the work done using the standard library, using third-party dependencies for things that just don't make sense in the standard library. Another goal is to write as much in Inko itself as possible, instead of using a bunch of wrappers around C libraries (so a bit more like Java). We're not there of course, but that's the goal :)
+    The package manager itself is pretty simple but sufficient. For example, for version selection it uses minimal version selection like Go so you don't need a massive and expensive SAT solver just to figure out what version to install. Unlike other package managers it deliberately doesn't support any sort of "post install" or build hooks, so you don't have to worry about installing a package stealing your SSH credentials or removing your home directory. The downside is that if a package depends on say a C library, the user has to install it themselves somehow ahead of time.
+    The package manager is also distributed (= packages are just Git repositories), so the usual issues such as name squatting and "oops CI fails because the package registry is down" don't apply (as much), and you basically get support for private packages for free. The downside of this is that finding a package is a bit more tricky, but right now the list is so small (this excludes some older packages that no longer work and used to be on the list) that this isn't really relevant right now.
+    Some of the other goals are discussed here in case it's interesting. More details about the package manager are found here.
+  score: 3
+  posted_at: '2026-12-11T15:58:01Z'
+- id: lo-udj3fe
+  parent_id: '0'
+  author: Katzenmann
+  text: That sounds really cool. Is there a write-up on the memory management? Is
+    there a borrow checker or how does it work?
+  score: 2
+  posted_at: '2026-12-11T16:19:22Z'
+- id: lo-iwqbvb
+  parent_id: '0'
+  author: yorickpeterse
+  text: |-
+    Memory management is discussed here, and how that interacts with concurrency is discussed here.
+    The summary is that there's no borrow checker, instead Inko essentially uses a more specialized/less expensive form of reference counting (based on this paper from 2007), combined with reference capabilities for concurrency (as borrowed from Pony).
+    This comes with a small runtime cost and a potential for invalid programs to crash at runtime (albeit in a controlled manner), with the trade-off being that working with it is a lot easier compared to Rust and certain patterns that are difficult or not possible in Rust are both easy and possible in Inko.
+    The long-term plan is to implement more compile-time checks to guard against dangling references/borrows, such that let's say 80% of the cases are covered, but we're not there yet.
+  score: 2
+  posted_at: '2026-12-11T16:25:23Z'
+- id: lo-antajm
+  parent_id: '0'
+  author: 5d22b
+  text: |-
+    Inko is now on Codeberg ... As part of this move we unfortunately had to drop support for testing on and building runtimes for macOS AMD64 (Intel) platforms.
+
+    What prevents continuing to use GitHub just for that, especially given that Inko is continuing to use GitHub for some other functions?
+    The two specific reasons that the article cites for the move to Codeberg are GitHub's uptime and contribution noise, but, for this particular use, would those reasons apply?
+    GitHub's uptime can't be any less than the zero uptime of Inko's new Intel Mac CI, and, to avoid GitHub contributions, Inko could use a GitHub repository named “inko-mac-intel-ci” that contains just a CI script and not Inko itself (so that anyone(/anything) that ignores the repo name and tries to contribute to Inko there will find no Inko to edit) and has a README prominently warning that PRs will be ignored.
+  score: 1
+  posted_at: '2026-12-11T21:18:21Z'
+- id: lo-p5cssr
+  parent_id: '0'
+  author: yorickpeterse
+  text: |-
+    What prevents continuing to use GitHub just for that, especially given that Inko is continuing to use GitHub for some other functions?
+
+    For one, we'd have to configure two separate CI systems: GitHub Actions and Forgejo Actions. While the latter is mostly compatible, there are a bunch of differences that wouldn't make it a drop-in replacement for us. There's also the unreliability of GitHub Actions that would continue to affect us.
+    There's also a practical issue that the GitHub runners are just really slow, and you end up having to maintain a bunch of extra shell scripts to install the necessary dependencies (instead of using a custom runner that has everything pre-installed).
+    I've been looking for Intel Mac Mini's on the second hand market here in The Netherlands, but so far I've mostly found really old ones (think 2010-2012) being sold for way more than I'm willing to pay for a 10-15 year old device.
+
+    GitHub's uptime can't be any less than the zero uptime of Inko's new Intel Mac CI
+
+    We don't just build for Mac though, we also test on Linux and FreeBSD on both AMD64 and ARM64; the latter is quite painful to run on GitHub Actions while it's mostly trivial on Forgejo Actions. There will also be more platforms I want to support in the future, such as OpenBSD, and anything that isn't macOS, Linux or Windows is just a pain on GitHub Actions as you have to start fiddling with clunky and slow VM setups.
+    Basically, continuing to use GitHub Actions for just Intel is a lot more work, for a platform that's deprecated, and won't be used as a deployment target anyway.
+  score: 2
+  posted_at: '2026-12-11T21:31:38Z'
+article:
+  url: https://inko-lang.org/news/inko-0-22-0-released/
+  title:
+  fetch_status: blocked
+  content:
+  error: HTTP 403
+  fetched_at: '2026-12-11T22:59:04Z'
+archived_at: '2026-12-11T22:59:05Z'

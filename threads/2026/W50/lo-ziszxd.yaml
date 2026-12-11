@@ -1,0 +1,126 @@
+---
+post:
+  id: lo-ziszxd
+  source: lobsters
+  title: Sony's Camera BootROM Backdoor
+  url: https://www.da.vidbuchanan.co.uk/blog/sony-backdoor.html
+  hn_url: https://lobste.rs/s/ziszxd
+  score: 11
+  author: retr0id
+  posted_at: '2026-12-11T16:46:39Z'
+  fetched_at: '2026-12-11T22:59:02Z'
+  article_url: https://www.da.vidbuchanan.co.uk/blog/sony-backdoor.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-11T22:59:03Z'
+  raw_comment_count: 1
+  tags:
+  - reversing
+  - security
+comments:
+- id: lo-7gqwom
+  parent_id: '0'
+  author: k749gtnc9l3w
+  text: This being Sony, I expected an actual backdoor, not «security model does not
+    include protecting the device against its nominal owner, and as a result physical
+    access means gameover». If anything, possibility for the owner to take over the
+    firmware reduces their temptation to push ads in an allegedly-security-critical
+    firmware update.
+  score: 5
+  posted_at: '2026-12-11T18:06:05Z'
+article:
+  url: https://www.da.vidbuchanan.co.uk/blog/sony-backdoor.html
+  title: Sony's Camera BootROM Backdoor | Blog
+  fetch_status: success
+  content: "# Sony's Camera BootROM Backdoor\n\n_By David Buchanan (aka retr0id),
+    11 December 2026_\n\nAfter breaking [Google's](https://www.da.vidbuchanan.co.uk/blog/android-c2pa.html)
+    [C2PA](https://www.da.vidbuchanan.co.uk/blog/hacking-time.html) [implementation](https://www.da.vidbuchanan.co.uk/blog/c2pa-four.html),
+    I wanted to look at how the \"real\" cameras were doing it. The cheapest C2PA-supporting
+    camera I could find was the Sony Alpha 7 IV, which was still eyewateringly expensive:\n\n![](static/f74e2bd0ff5bf564243e726120643b44f5734d42746f234a41eb7b9ce0112c0f.jpg)\n\nDespite
+    the initial motivation, this article is less about C2PA and more about the camera
+    as a whole.\n\nBefore I dive into the security analysis, a reasonable question
+    to ask is \"why does a camera need security in the first place?\"\n\nWell, a camera
+    isn't just a camera these days. It has WiFi and Bluetooth, it connects to The
+    Cloud™, and it has a bunch of integrated sensors. Hypothetical camera malware
+    could do a whole host of nasty things, including:\n\n- Steal your WiFi password.\n-
+    Turn into a covert listening device (via the built-in mics)\n- Encrypt your wedding
+    photos and hold them to ransom.\n\nAnd when you're using C2PA, you also have a
+    signing key that ought to remain un-stolen. With all that on the line, and with
+    the retail price of these cameras in mind, we can expect top-notch security out
+    of Sony, right?\n\nlol. lmao.\n\nAnyway, here's an overview of all the security
+    there isn't:\n\n- It runs an EOL Linux [kernel](https://github.com/DavidBuchanan314/Sony-ILCE-7M4-Linux)
+    (4.9).\n- There is no IOMMU, so peripherals can do fun things with DMA.\n- There
+    is no secure boot chain. Most of the eMMC contents are encrypted, but there is
+    no signing or authentication. The encryption key is the same across all cameras
+    of the same model (at least).\n- There _is_ a hardware cryptography [engine](https://github.com/DavidBuchanan314/Sony-ILCE-7M4-Linux/blob/main/elpspacc/export/elpspacc.h),
+    but it's just an accelerator. There's no secure enclave or other means of protecting
+    key material.\n- The bootrom has a one-wire serial bootloader \"backdoor\", with
+    the RX pin routed to the external accessory port. The serial boot mode is protected
+    by an authentication code, but:\n  - The auth code is only 32 bits\n  - The auth
+    code is stored in plaintext on eMMC\n  - The auth code is common across all cameras
+    of the same model (at least)\n  - There's an [auth bypass](https://github.com/DavidBuchanan314/ILCE-7M4-RE/blob/38edb6daf3ab517cce1989eb7c0798cb2ebb9ee2/scripts/push_payload.py#L80-L89)
+    bug\n\nIf you're a Sony camera owner (or perhaps even a Sony executive) and any
+    of this concerns you, don't worry, it's all [out of scope](https://hackerone.com/sony?type=team):\n\n>
+    The following submissions are not accepted by Secure@Sony:\n> \n> [...]\n> \n>
+    - Any product vulnerability that involves device modification or bypassing of
+    security controls inherent to the device in a way that requires ownership, hardware
+    modification, or direct device access\n\n## [Research Process](#research-process)\n\nThis
+    was a heavily LLM-assisted project, although I tried to stay \"in the loop\" as
+    much as reasonably possible. My setup was the $20/mo Claude subscription, with
+    the default CLI harness, and no \"skills\" or subagents. I'd like to think my
+    insights and steering were important to the success of the project, but that might
+    be wishful thinking. I could've achieved the same results in the pre-LLM era,
+    it would've just taken me longer to get there (\"weeks\" instead of \"days\").\n\nI
+    don't want this post to be a bunch of \"Claude did x, then Claude did y\", so
+    I'll try to keep things high level and focus on the human decision points.\n\nThe
+    camera is expensive, so I wanted to avoid doing anything with a substantial risk
+    of bricking it. This meant no taking it apart, no physical ROM/eMMC dumps, no
+    live protocol fuzzing, and no fault injection.\n\nFor older Sony cameras, you
+    can extract their firmware update files for analysis using [fwtool](https://github.com/ma1co/fwtool.py).
+    But the A7IV is one SoC-generation too new ([BIONZ XR](https://en.wikipedia.org/wiki/Bionz#BIONZ_XR)),
+    and the firmware decryption keys were not publicly known (but you're reading this
+    in the future, so now you can use my [PR'd branch](https://github.com/ma1co/fwtool.py/pull/52)).\n\nOn
+    older cameras, you can get a shell on the device via a \"service mode\" feature,
+    via the [Sony-PCMA-RE](https://github.com/ma1co/sony-pmca-re) project. Again,
+    this did not work on A7IV (at time-of-research).\n\nI considered using fwtool
+    to decrypt a previous-gen camera firmware like the A7III to look for bugs there,
+    but I avoided this because I thought there was a high chance of wasting time on
+    something that turned out to be patched or otherwise not present on the A7IV.
+    I (perhaps mistakenly) assumed that the differences would be substantial, since
+    these previous-gen cameras ran Android.\n\nInstead, I focused on the [GPL-licensed
+    attack surface](https://oss.sony.net/Products/Linux/DI/ILCE-7M4_Ver600.html) (kudos
+    to Sony for making the sources easy to get at). I threw some tokens at it, and
+    a bunch of bugs were identified. However there were no \"quick wins\", and I didn't
+    think any of the bugs were worth trying to exploit blind.\n\nThere was one important
+    finding though, from analysis of the Linux kernel config: There is no IOMMU.\n\nAn
+    IOMMU is pretty much the only thing stopping a malicious peripheral from accessing
+    the entirety of the CPU's physical address space.\n\n## [Building a Malicious
+    Peripheral](#building-a-malicious-peripheral)\n\nThanks to the [PCILeech](https://github.com/ufrisk/pcileech)
+    project and the commoditization of compatible hardware by the game cheat industry,
+    performing PCIe DMA attacks is easier than ever.\n\n![](static/9f5c694ff23b7ef21e64ce192acf9efd75d670d450ca751eb77cb0da1f12fe12.jpg)\n\nWhat
+    you're looking at here is a CFE-A-to-M.2 adapter, chained with an M.2-to-PCIe
+    adapter, with an FPGA card plugged in. All parts are off-the-shelf, and the card
+    in question is a \"leetDMA v1.2\" that cost me £50. As far as camera accessories
+    go, that's a bargain.\n\nThis is a variant of the [\"DaMAgeCard\" attack](https://ptswarm.com/blog/new-dog-old-tricks-damagecard-attack-targets-memory-directly-thru-sd-card-reader/),
+    but with CFExpress in place of SDExpress. It's even easier with CFExpress, because
+    all the adapters are passive (SDEx needs some kind of mode-switch handshake).\n\n##
+    [FPGA Setup](#fpga-setup)\n\nI flashed the stock \"[PCIe Squirrel](https://github.com/ufrisk/pcileech-fpga/tree/master/PCIeSquirrel)\"
+    firmware to the card. I first tested against a desktop PC with IOMMU disabled,
+    and yup, it worked. So then I plugged it into the camera, and the power LEDs on
+    the M.2 slot lit briefly before an error message about not being able to read
+    the card appeared on the screen.\n\nI expected this. By default, the PCIe Squirrel
+    firmware is pretending to be an Ethernet card, and this camera does not support
+    PCIe Ethernet cards (the kernel config is relatively stripped-down).\n\nSo I asked
+    an agent to make it pretend to be an NVMe device instead (which is what a CFExpress
+    card is), and this is what it came up with: [https://github.com/DavidBuchanan314/pcileech-fpga/commit/827b966021da4b2c90976727dc5399c137edc617](https://github.com/DavidBuchanan314/pcileech-fpga/commit/827b966021da4b2c90976727dc5399c137edc617)\n\nThis
+    is not complete emulation of an NVMe device, but it's enough for the linux kernel
+    to successfully _probe_ it. The NVMe driver eventually times out trying to bind
+    to it (I think?), but that doesn't matter—the PCIe link stays up long enough for
+    DMA shenanigans to take place.\n\nIn the past I'd probably have to go on a deep
+    dive of \"How PCIe works\", \"How FPGAs work\", and \"How NVMe works\". LLMs let
+    me skip this step. Is that good? Bad? I don't know, but it's certainly different.\n\n##
+    [Getting Root](#getting-root)\n\nThe camera has a built-in SSH service which is
+    normally used as part of a remote-control system, but it's configured to only
+    allo"
+  error:
+  fetched_at: '2026-12-11T22:59:03Z'
+archived_at: '2026-12-11T22:59:03Z'
