@@ -11,12 +11,12 @@ on:
         description: "AI 模型"
         type: choice
         required: false
-        default: "minimax-cn-coding-plan/MiniMax-M3"
+        default: "minimax-cn-coding-plan/MiniMax-M3.1-Flash"
         options:
-          - "minimax-cn-coding-plan/MiniMax-M3"
-          - "google/gemini-3.5-flash"
-          - "google/gemini-2.5-flash"
-          - "deepseek/deepseek-v4-flash"
+          - "minimax-cn-coding-plan/MiniMax-M3.1-Flash"
+          - "minimax-cn-coding-plan/MiniMax-M4"
+          - "google/gemini-flash-latest"
+          - "deepseek/deepseek-flash"
       mode:
         description: "运行模式 — auto 自动选择 / url 手动指定 / update 已发布文章追加更新段"
         type: choice
@@ -64,7 +64,11 @@ jobs:
           git config user.name "HN Auto-Summarizer"
           git config user.email "hn-auto@yuedulijie.com"
 
+      # 版本固定：不固定时缓存键 opencode-bin-latest 会把二进制冻结在首次安装的
+      # 旧版（2026-11-25 模型注册表 deprecated 事故）；升级 = 改这里（缓存键随之换新）
       - uses: ./.github/actions/setup-opencode
+        with:
+          version: "1.19.6"
 
       # Cold archive (hn-data branch, sole storage since phase 2): skill reads
       # candidates/threads/heat from it and generation-time fetches write into it.
@@ -86,8 +90,8 @@ jobs:
         run: |
           echo "=== Google Gemini ==="
           if [ -n "$GOOGLE_KEY" ]; then
-            for model in gemini-2.5-flash gemini-2.5-flash-lite \
-                         gemini-3.1-flash-lite gemini-3.5-flash; do
+            for model in gemini-flash-latest gemini-3.6-flash \
+                         gemini-3.5-flash-lite gemini-3.8-flash; do
               CODE=$(curl -s -o /dev/null -w "%{http_code}" \
                 "https://generativelanguage.googleapis.com/v1/models/$model?key=$GOOGLE_KEY")
               printf "  %-30s %s\n" "$model" "$CODE"
@@ -133,7 +137,7 @@ jobs:
           TODAY=$(TZ=Asia/Shanghai date +%F)
           echo "baseline=$(ls "_articles/$YEAR/" 2>/dev/null | grep -c "^${TODAY}-" || true)" >> $GITHUB_OUTPUT
           MODEL='${{ inputs.model }}'
-          if [ -z "$MODEL" ]; then MODEL='minimax-cn-coding-plan/MiniMax-M3'; fi
+          if [ -z "$MODEL" ]; then MODEL='minimax-cn-coding-plan/MiniMax-M3.1-Flash'; fi
           MODE='${{ inputs.mode }}'
           HN_URL='${{ inputs.hn_url }}'
           FORCE='${{ inputs.force_fetch }}'
@@ -186,7 +190,7 @@ jobs:
           echo "主模型无产出，开始回退链..."
           force_flag=""
           [ '${{ inputs.force_fetch }}' = "true" ] && force_flag="--force"
-          for MODEL in "google/gemini-3.5-flash" "deepseek/deepseek-v4-flash"; do
+          for MODEL in "google/gemini-flash-latest" "deepseek/deepseek-flash"; do
             PROV=${MODEL%%/*}
             if [ "$PROV" = "deepseek" ] && [ -z "$DEEPSEEK_API_KEY" ]; then echo "no DEEPSEEK_API_KEY, skip $MODEL"; continue; fi
             if [ "$PROV" = "minimax-cn-coding-plan" ] && [ -z "$MINIMAX_API_KEY" ]; then echo "no MINIMAX_API_KEY, skip $MODEL"; continue; fi

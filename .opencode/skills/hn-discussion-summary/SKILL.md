@@ -208,7 +208,7 @@ Append to disclaimer:
 ```
 <br><br><em>本摘要由 AI 模型辅助生成：{provider}/{model}</em>
 ```
-Use actual model (e.g. `google/gemini-2.5-flash`, `deepseek/deepseek-v4-flash`). Never fabricate.
+Use actual model (e.g. `minimax-cn-coding-plan/MiniMax-M3.1-Flash`, `google/gemini-flash-latest`). Never fabricate.
 
 ---
 

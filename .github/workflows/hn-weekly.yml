@@ -10,11 +10,12 @@ on:
         description: "AI 模型"
         type: choice
         required: false
-        default: "minimax-cn-coding-plan/MiniMax-M3"
+        default: "minimax-cn-coding-plan/MiniMax-M3.1-Flash"
         options:
-          - "minimax-cn-coding-plan/MiniMax-M3"
-          - "google/gemini-3.5-flash"
-          - "deepseek/deepseek-v4-flash"
+          - "minimax-cn-coding-plan/MiniMax-M3.1-Flash"
+          - "minimax-cn-coding-plan/MiniMax-M4"
+          - "google/gemini-flash-latest"
+          - "deepseek/deepseek-flash"
 
 permissions:
   contents: write
@@ -42,7 +43,11 @@ jobs:
           git config user.name "HN Auto-Summarizer"
           git config user.email "hn-auto@yuedulijie.com"
 
+      # 版本固定：不固定时缓存键 opencode-bin-latest 会把二进制冻结在首次安装的
+      # 旧版（2026-11-25 模型注册表 deprecated 事故）；升级 = 改这里（缓存键随之换新）
       - uses: ./.github/actions/setup-opencode
+        with:
+          version: "1.19.6"
 
       # Weekly digest reads the week's heat/topic/thread data from the archive
       - uses: ./.github/actions/hn-archive
@@ -59,7 +64,7 @@ jobs:
           git checkout -- _articles/ 2>/dev/null || true
           git clean -fd _articles/ 2>/dev/null || true
           MODEL='${{ inputs.model }}'
-          [ -z "$MODEL" ] && MODEL='minimax-cn-coding-plan/MiniMax-M3'
+          [ -z "$MODEL" ] && MODEL='minimax-cn-coding-plan/MiniMax-M3.1-Flash'
           opencode run "/hn --weekly" --dir . \
             --dangerously-skip-permissions \
             --model "$MODEL" 2>&1
