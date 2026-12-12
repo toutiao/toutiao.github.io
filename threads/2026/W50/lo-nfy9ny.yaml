@@ -1,0 +1,125 @@
+---
+post:
+  id: lo-nfy9ny
+  source: lobsters
+  title: L4 In Small Pieces
+  url: https://tk.inc/blog/l4-in-small-pieces/
+  hn_url: https://lobste.rs/s/nfy9ny
+  score: 16
+  author: GrayGnome
+  posted_at: '2026-12-12T02:02:12Z'
+  fetched_at: '2026-12-12T13:58:17Z'
+  article_url: https://tk.inc/blog/l4-in-small-pieces/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-12T13:58:21Z'
+  raw_comment_count: 0
+  tags:
+  - osdev
+comments: []
+article:
+  url: https://tk.inc/blog/l4-in-small-pieces/
+  title: L4 In Small Pieces — Tonic
+  fetch_status: success
+  content: "**We’re building a Phone. Phones need operating systems. And so this is
+    a post about L4, my favorite operating system. In an era of liquid software, L4
+    is newly relevant. But it’s also a great bit of computer science to know.**\n\nWhat
+    if we could all agree on a tiny, irreducible core of what it means to be an operating
+    system kernel? That core would have a simple, orthogonal, consistent API and fast,
+    well-tested implementations. And those implementations would generally clock in
+    at under 20,000 lines of code, small enough to understand, even fit into your
+    head.\n\nBecause it’s so small, a micro-kernel like this would impose very few
+    design decisions. It could be the core of an operating system like Linux, or the
+    backend for a unikernel, or something like an RTOS, or some weird in-between thing.
+    It consists only of the non-negotiable features that any operating system would
+    need, and nothing else.\n\nIt exists. It’s Jochen Liedtke’s L4. Practically any
+    wacky new operating system you come up with, you could start from L4, and L4 wouldn’t
+    get in the way. You can confidently write “kernel code” for an L4-based OS without
+    worrying about interrupt levels, RCUs, object lifecycles, and reference counts
+    — all the things that will sneak up and panic your system a week after you roll
+    it out.\n\nIn a world where building entirely new operating systems is plausible
+    (maybe even reasonable), L4 is a handy tool to have in your kit. Let’s get into
+    it.\n\n* * *\n\nContent warning: this article is going to expose you to some C
+    code. I have three reassurances to offer:\n\n1. You don’t really need to follow
+    the C code line-by-line. You can let it wash over you like an R.E.M. lyric (reminder:
+    I’m old) and trust that you’re getting the gist.\n2. I’ve done a lot of weird
+    presentational things to condense the code and comment it out and where I’ve hidden
+    code behind a pop-out, I promise you don’t need to read it.\n3. Stop being afraid
+    of C code! It’s 2026, you can paste any of this into Claude and it’ll explain
+    it to you. It’s an operating system post, come on!\n\nI think the best way to
+    understand L4 is to build a toy L4. So let’s you and I build an operating system
+    together. That sounds ambitious, but part of my point is that it’s really not.
+    We’re going to start real dumb, and end up somewhere close to L4.\n\nI want us
+    to begin somewhere basic: running a bare-metal “hello world”.\n\nWeirdly, a majority
+    of practicing software developers have never done this. Now’s your chance! Teenagers
+    used to do this for fun after school in the 1990’s; it’s never been all that hard.
+    But now it’s trivial, because the models have read all the data sheets for you
+    already.\n\nHere’s a hello-world on a hypothetical RISCV:\n\n    kfunc __attribute__
+    ((noreturn, section(\".text.bringup\"))) void kmain(void)\n    {\n        // you
+    are not yet expected to understand this line:\n        unsigned satp = 0x80000000u
+    | ((unsigned)boot_root >> 12);\n    \n        <A blob of assembly you don't have
+    to read ->\n    \n        console_byte('O');\n        console_byte('K');\n        console_byte('\\n');\n
+    \   }\n\nBare-metal bringup\n\nDrop straight into S-mode — RISCV’s “ring 0” —
+    and do stuff. Don’t worry, whichever concepts in here matter, I’m going to explain
+    more as we go.\n\n    __attribute__ ((noreturn, section(\".text.bringup\"))) void
+    kmain(void)\n    {\n        unsigned satp = 0x80000000u | ((unsigned)boot_root
+    >> 12);\n    \n        __asm__ volatile(\n            \"csrw mie, zero\\n\"\n
+    \           \"csrw medeleg, zero\\n\"\n            \"csrw mtvec, %0\\n\"\n            \"csrw
+    satp, %1\\n\"\n            \"sfence.vma zero, zero\\n\"\n            \"li t0,
+    0x800\\n\"\n            \"csrw mstatus, t0\\n\"\n            \"la t0, 1f\\n\"\n
+    \           \"csrw mepc, t0\\n\"\n            \"mret\\n\"\n            \"1:\\n\"\n
+    \           : : \"r\"(demo_done), \"r\"(satp) : \"t0\", \"memory\");\n    \n        console_byte('O');\n
+    \       console_byte('K');\n        console_byte('\\n');\n    \n        __asm__
+    volatile(\".globl demo_done\\ndemo_done:\\nj demo_done\");\n        __builtin_unreachable();\n
+    \   }\n\ndisable interrupts\n\nkeep exceptions in M-mode\n\nunexpected traps park
+    at `demo_done`\n\nmore on this later\n\nflush TLB\n\nselect S-mode for `mret`\n\nresume
+    execution\n\nI’m pretending we have a memory-mapped console device, so we can
+    see our program actually do something, without me writing 1000 words about debuggers.
+    So on this particular RISCV, we can print a character like so:\n\nGah! C code!\n\nTake
+    the number `0x10000000u` and assume it’s an address in memory, of type “byte”.
+    That’s what `(byte*)` means: “treat this value as an address”. `*(byte*)` (note
+    the outer `*`) means “the value at this address”. “Volatile” is a hint to the
+    compiler that this particular address has hardware sensitivity.\n\nIn other words:
+    “write `outchr` to the memory address 0x10000000u”.\n\n    *(volatile byte *)0x10000000u
+    = outchr;\n\nAnd then, the page tables, mapping first the hypothetical console
+    device and then 4MB of memory. In our bare-metal program, virtual and physical
+    addresses are equivalent, so this is easy.\n\nDon’t make me read C code.\n\nThese
+    are preprocessor macros sugaring a 2-entry table. (V)alid, (r)ead, (w)rite, e(x)ecutable,
+    (a)ccessed, and (d)irty. You’re not missing any logic here.\n\n    unsigned boot_root[1024]
+    aligned __attribute__ ((aligned(4096), section(\".page_table\"))) = {\n        [0x10000000u
+    >> 22] = PTE(0x10000000u, V | R | W | A | D),\n        [0x80000000u >> 22] = PTE(0x80000000u,
+    V | R | W | X | A | D),\n    };\n\nRun it, if you like:\n\nThis kind of code was
+    a lot more annoying to write a couple years ago. You’d likely spend about twice
+    as much time poring over data sheets as writing it, and three times as much debugging
+    it. The dopamine hit for getting this kind of stuff working was one of the sweeter
+    rewards in all of programming, and the models have stolen that from you. But on
+    the flip side, you can bang this out for 10 different architectures in a half
+    hour or so.\n\nAt any rate, we now have a RISCV booting into `OK\\n` on a console.
+    Take a second to think about this: it’s just C code — it could easily be Rust
+    — and you can write more C code to make it do more than print.\n\n* * *\n\nNow,
+    even for the sake of argument, I wouldn’t call `OK\\n` an operating system. But
+    we can get very close to one with one more conceptual jump: context switches.\n\nLet’s
+    make this thing run multiple tasks.\n\nFirst we need to precisely define what
+    “context” means. All we need is a C structure that holds metadata about a task.
+    The metadata is simply the register values.\n\nTask context\n\nThere’s not much
+    to it.\n\n    typedef struct {\n        u32 regs[32];\n        u32 pc;\n        u32
+    status;\n        u32 padding[2];\n    } Context;\n\nthe general-purpose register
+    file\n\nthe current instruction\n\nthe status word\n\nWith `struct Context` in
+    place, we can define and initialize a “task”:\n\n    typedef alignedstruct __attribute__
+    ((aligned(PAGE))) {\n        u32 root[1024], leaves[1024], data[1024];\n        u8
+    stack[PAGE];\n        Context context;\n    } Task;\n    \n    void prepare_task(Task
+    *task, u32 code) {\n        <Set up per-task memory maps ->\n    \n        //
+    data starts at 2000h\n    \n        task->context.pc = 0x1000;\n        task->context.regs[2]
+    = 0x7000 + PAGE;\n    \n        task->context.status = 0;\n    }\n\ncode starts
+    at 1000h\n\nstack page starts at 7000h; stack pointer starts at 8000h\n\nSet up
+    memory maps\n\nIn each case, to set up the page table entries that maps the addresses,
+    we cheat: we had the “kernel” self-map paddrs to vaddrs, so to set the backing
+    store for a task’s data, stack, or code, we can just take a reference to a C variable.
+    See, operating systems are easy! I don’t know what all the fuss was about.\n\n
+    \   typedef struct __attribute__ ((aligned(PAGE))) {\n        u32 root[1024],
+    leaves[1024], data[1024];\n        u8 stack[PAGE];\n        Context context;\n
+    \   } Task;\n    \n    void prepare_task(Task *task, u32 code) {\n        // \"kernel\",
+    as before\n        task->root[0x80000000u>>22] = pte(0x80000000u, V | R | W |
+    X | A | D);\n        task->root[0x10000000u>>22] = p"
+  error:
+  fetched_at: '2026-12-12T13:58:21Z'
+archived_at: '2026-12-12T13:58:21Z'
