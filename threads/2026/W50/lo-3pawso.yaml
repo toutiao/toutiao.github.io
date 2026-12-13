@@ -1,0 +1,129 @@
+---
+post:
+  id: lo-3pawso
+  source: lobsters
+  title: Common Lisp data structures
+  url: https://scotto.me/blog/2026-12-12-common-lisp-data-structures-v2/
+  hn_url: https://lobste.rs/s/3pawso
+  score: 11
+  author: silcoon
+  posted_at: '2026-12-12T13:26:46Z'
+  fetched_at: '2026-12-13T05:51:02Z'
+  article_url: https://scotto.me/blog/2026-12-12-common-lisp-data-structures-v2/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-13T05:51:06Z'
+  raw_comment_count: 0
+  tags:
+  - lisp
+comments: []
+article:
+  url: https://scotto.me/blog/2026-12-12-common-lisp-data-structures-v2/
+  title: Common Lisp data structures · Elia Scotto
+  fetch_status: success
+  content: "# Common Lisp data structures \n \n \n  \n\n \n \n \n\nThis is my personal
+    quick reference for the main data structures available in Common Lisp.\n\n## Pick
+    the right data structure\n\n- **Lists** : Useful for small collections and when
+    doing prepending insertion. Ideal for sequential processing, recursive tree processing,
+    structural sharing (multiple lists point to the exact same cons cells in memory),
+    stack (push/pop), and to operate on code (as in macros).\n- **Alists** : Useful
+    for small key-value mapping (fewer than 30 entries), or when non-destructive shadowing
+    is needed, like in lexical environments, undoable state, and human-readable serialization.\n-
+    **Plists** : Useful for small, flat key-value structures, ideally with keys as
+    keywords or symbols and keys are unique. Match `&key` argument directly, so can
+    be used for passing options or storing small configuration.\n- **Vectors** : They
+    are 1-dimensional array, so both an array and a sequence. Ideal when fast lookup
+    is important by accessing data with index, and compact storage. An adjustable
+    vector is resizable and grows automatically as elements get appended. Strings
+    and bit-vectors are also specialised vectors of characters and bits respectively.
+    Can be specialised with `:element-type` for better efficiency.\n- **Arrays** :
+    They accepts a list of dimensions (2D matrices, 3D grids), and its elements are
+    laid out flat in memory row by row. Multi-dimensional arrays (2D, 3D, etc.) are
+    not sequences, so do not support sequence functions like `length` or `map`. They
+    can be adjustable in any dimensions while preserving elements using `adjust-array`,
+    but resizing is not efficient.\n- **Hash Tables** : Ideal for key-value storage
+    (\\> than 30 items), and for fast in-place lookup and updates. Always pick the
+    narrowest `:test` predicate that matches your keys type.\n- **Structures** : Useful
+    for defining objects with a fixed schema, where speed and low memory overhead
+    matter. Compiler automatically generates constructors, predicates, copiers, and
+    accessors. Instances cannot be redefined (contrary of classes).\n\n## Time complexity\n\n|
+    | Access | Search | Insert (front) | Insert (back) | Delete |\n| --- | --- | ---
+    | --- | --- | --- |\n| List | _O_(n) | _O_(n) | _O_(1) | _O_(n) | _O_(1) (head)
+    / _O_(n) otherwise |\n| Simple Vector | _O_(1) | _O_(n) | _O_(n) | _O_(n) | _O_(n)
+    |\n| Adjustable Vector | _O_(1) | _O_(n) | _O_(n) | _O_(1)\\* | _O_(1) (tail)
+    / _O_(n) otherwise |\n| Multi-dimensional array | _O_(1) | _O_(n) | - | - | -
+    |\n| Hash Table | - | _O_(1) | _O_(1) | _O_(1) | _O_(1) |\n\n- **Adjustable Vector**
+    : is a vector with an allocated capacity which makes append operation _O_(1) when
+    spare capacity. When the vector hits full capacity, it grows the backing array
+    geometrically copying the existing elements into it, so the operation takes _O_(n).\n-
+    **Multi-dimensional Array** : do not support element insert or delete. The alternative
+    is to use a resizable array with `adjust-array`, which reallocate and copy all
+    elements in _O_(n).\n- **Hash Table** : Insertion is _O_(1) on average, but can
+    become _O_(n) when the table resizes and rehashes or hits full collision. Deletion
+    and searching are _O_(1) on average, but can become _O_(n) if all keys collide
+    into the same slot.\n\n## List\n\n#### Creation\n\n> (defparameter *list* (list
+    1 2 3 4)) ; default constructor\n    \n    *LIST*\n    \n    > '(1 2 3 4) ; alternative\n
+    \   \n    \n    (1 2 3 4)\n    \n    \n    > (cons 0 *list*) ; prepend O(1)\n
+    \   \n    \n    (0 1 2 3 4)\n    \n    \n    > (list* 0 1 '(2 3)) ; conses elements
+    onto final argument\n    \n    \n    (0 1 2 3)\n    \n    \n    > (make-list 3
+    :initial-element :x)\n    \n    (:X :X :X)\n\n#### Access\n\n> (car *list*) ;
+    head O(1)\n    \n    1\n    \n    > (first *list*) ; readable alternative\n    \n
+    \   1\n    \n    > (cdr *list*) ; tail O(1)\n    \n    \n    (2 3 4)\n    \n    \n
+    \   > (rest *list*)\n    \n    \n    (2 3 4)\n    \n    \n    > (second *list*)
+    ; also third..tenth\n    \n    2\n    \n    > (cadr *list*) ; (car (cdr *list*)),
+    combinable up to 4 levels (e.g. cddadr)\n    \n    2\n    \n    > (nth 3 *list*)
+    ; nth element O(n)\n    \n    4\n    \n    > (nthcdr 2 *list*) ; drop first N
+    elements, returns shared tail\n    \n    \n    (3 4)\n    \n    \n    > (last
+    *list*) ; last cons cell\n    \n    \n    (4)\n    \n    \n    > (car (last *list*))
+    ; last element\n    \n    4\n    \n    > (butlast *list*) ; fresh copy without
+    last element\n    \n    \n    (1 2 3)\n    \n    \n    > (subseq *list* 1 3) ;
+    slice [start, end)\n    \n    \n    (2 3)\n\n#### Destructuring\n\n> (destructuring-bind
+    (action &optional ((x y) '(0 0)) &rest (first-flag . other-flags))\n    \n    \n
+    \       '(:move (10 20) :speed :safe :debug)\n    \n    \n      (list action x
+    y first-flag other-flags))\n    \n    \n    (:MOVE 10 20 :SPEED (:SAFE :DEBUG))\n\n####
+    Stack Operations\n\n;; All O(1)\n    \n    > (push 0 *list*)\n    \n    \n    (0
+    1 2 3 4)\n    \n    \n    > (pushnew 9 *list*) ; push only if absent (default
+    test: eql)\n    \n    \n    (9 0 1 2 3 4)\n    \n    \n    > (pop *list*)\n    \n
+    \   9\n    \n    > *list*\n    \n    \n    (0 1 2 3 4)\n\n#### Modifying & Deleting\n\n>
+    (setf (nth 1 *list*) 10)\n    \n    10\n    \n    > *list*\n    \n    \n    (0
+    10 2 3 4)\n    \n    \n    > (setf *list* (remove 10 *list*)) ; non-destructive\n
+    \   \n    \n    (0 2 3 4)\n    \n    \n    > (remove-if #'evenp *list*)\n    \n
+    \   \n    (3)\n    \n    \n    > (remove-if-not #'evenp *list*)\n    \n    \n
+    \   (0 2 4)\n    \n    \n    > (remove-duplicates '(1 2 1 3 2))\n    \n    \n
+    \   (1 3 2)\n    \n    \n    > (setf *list* (delete 0 *list*)) ; destructive\n
+    \   \n    \n    (2 3 4)\n\n#### Combining, Copying & Sorting\n\n> (append '(1
+    2) '(3 4)) ; non-destructive\n    \n    \n    (1 2 3 4)\n    \n    \n    > (nconc
+    (list 1 2) (list 3 4)) ; destructive append to first argument\n    \n    \n    (1
+    2 3 4)\n    \n    \n    > (reverse *list*) ; non-destructive (destructive: nreverse)\n
+    \   \n    \n    (4 3 2)\n    \n    \n    > (copy-list *list*) ; shallow copy\n
+    \   \n    \n    (2 3 4)\n    \n    \n    > (copy-tree '(1 (2 3))) ; deep copy\n
+    \   \n    \n    (1 (2 3))\n    \n    \n    > (subst :x 2 '(1 (2 3) 2)) ; deep
+    replacement\n    \n    \n    (1 (:X 3) :X)\n    \n    \n    > (sort '(3 1 4 2)
+    #'<) ; destructive\n    \n    \n    (1 2 3 4)\n\n#### Predicates & Searching\n\n>
+    (null '())\n    \n    T\n    \n    > (consp '(1)) ; T for cons cells, NIL for
+    ()\n    \n    T\n    \n    > (listp '()) ; T for cons cells and NIL\n    \n    T\n
+    \   \n    > (length *list*) ; O(n)\n    \n    3\n    \n    > (member 3 *list*)
+    ; returns sublist starting at match, or NIL\n    \n    \n    (3 4)\n    \n    \n
+    \   > (member \"b\" '(\"a\" \"b\") :test #'equal) ; pass :test #'equal for strings/lists\n
+    \   \n    \n    (\"b\")\n    \n    \n    > (find 3 *list*)\n    \n    3\n    \n
+    \   > (position 3 *list*)\n    \n    1\n    \n    > (count 2 '(1 2 2 3 2 4))\n
+    \   \n    3\n    \n    > (some #'evenp '(1 3 4))\n    \n    T\n    \n    > (every
+    #'plusp '(1 2 3))\n    \n    T\n\n#### Iteration & Mapping\n\n> (mapcar #'1+ '(1
+    2 3)) ; transform elements -> new list\n    \n    \n    (2 3 4)\n    \n    \n
+    \   > (mapcar #'+ '(1 2) '(10 20)) ; zip multiple lists (stops at shortest)\n
+    \   \n    \n    (11 22)\n    \n    \n    > (mapcan (lambda (x) (when (evenp x)
+    (list x))) '(1 2 3 4)) ; filter + map\n    \n    \n    (2 4)\n    \n    \n    >
+    (reduce #'+ '(1 2 3 4)) ; fold/accumulate\n    \n    10\n    \n    > (dolist (x
+    '(a b c)) (princ x)) ; used for side effects, returns NIL\n    \n    ABC\n    NIL\n
+    \   \n    > (loop for x in '(1 2 3 4)\n    \n    \n          when (oddp x)\n    \n
+    \   \n          collect (* x 10)) ; collect into a list\n    \n    \n    (10 30)\n\n##
+    Alist\n\nA list of key-value cons pairs.\n\n#### Creation\n\n> (defparameter *alist*
+    (list (cons :a 1) (cons :b 2)))\n    \n    *ALIST*\n    \n    > (pairlis '(:x
+    :y) '(10 20)) ; zip keys & values\n    \n    \n    ((:Y . 20) (:X . 10))\n\n####
+    Lookup\n\n> (assoc :b *alist*) ; lookup by key, NIL for not found\n    \n    \n
+    \   (:B . 2)\n    \n    \n    > (cdr (assoc :b *alist*)) ; extract value\n    \n
+    \   2\n    \n    > (rassoc 2 *alist*) ; lookup by value\n    \n    \n    (:B .
+    2)\n    \n    \n    > (assoc \"age\" '((\"name\" . \"Ada\") (\"age\" . 36)) :test
+    #'equal) ; string keys need :test\n"
+  error:
+  fetched_at: '2026-12-13T05:51:06Z'
+archived_at: '2026-12-13T05:51:06Z'

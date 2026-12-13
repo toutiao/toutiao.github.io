@@ -1,0 +1,166 @@
+---
+post:
+  id: '50869674'
+  title: 'Zinc: An OCaml Bytecode CPU on FPGA'
+  url: https://www.tunbury.org/2026/12/02/zinc-fpga/
+  hn_url: https://news.ycombinator.com/item?id=50869674
+  score: 110
+  author: ''
+  posted_at: '2026-12-12T21:13:04Z'
+  fetched_at: '2026-12-13T05:51:00Z'
+  article_url: https://www.tunbury.org/2026/12/02/zinc-fpga/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-13T05:51:00Z'
+  raw_comment_count: 5
+comments:
+- id: '50871290'
+  parent_id: '50869674'
+  author: bogdan-foo
+  text: Did something similar ~10 years ago with Prolog. I implemented the Warren
+    Abstract Machine on an FPGA, using GNU Prolog to generate WAM instructions, which
+    then got translated to machine code.
+  score: 0
+  posted_at: '2026-12-13T00:07:19Z'
+- id: '50871360'
+  parent_id: '50869674'
+  author: siraben
+  text: I&#x27;ve been playing around with using a minimal Haskell[0] or OCaml via
+    ZINC[1] as a bootstrap for GCC. (It works already and theoretically could be used
+    instead of the Scheme-based bootstrap in GNU) Graph reduction and bytecode machines
+    are well suited to getting to a high-enough level so that the C compiler that
+    is used to compile TCC can be expressed idiomatically. It would be cool to see
+    this bootstrap process start at the hardware level so it&#x27;s truly the root
+    of trust of a system.<p>[0] <a href="https:&#x2F;&#x2F;github.com&#x2F;siraben&#x2F;blynn-bootstrap"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;siraben&#x2F;blynn-bootstrap</a><p>[1]
+    <a href="https:&#x2F;&#x2F;github.com&#x2F;siraben&#x2F;blynn-bootstrap&#x2F;pull&#x2F;68"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;siraben&#x2F;blynn-bootstrap&#x2F;pull&#x2F;68</a>
+  score: 0
+  posted_at: '2026-12-13T00:16:03Z'
+- id: '50871492'
+  parent_id: '50869674'
+  author: rkagerer
+  text: When .NET first came out, I (naively?) thought something like this would be
+    neat for its IL bytecode.
+  score: 0
+  posted_at: '2026-12-13T00:32:47Z'
+- id: '50871720'
+  parent_id: '50869674'
+  author: qubex
+  text: I remember the JavaStation. This reminded me of it.
+  score: 0
+  posted_at: '2026-12-13T01:03:54Z'
+- id: '50871932'
+  parent_id: '50871492'
+  author: pcwalton
+  text: It wouldn&#x27;t work very well because CIL isn&#x27;t typed. Also, it&#x27;s
+    a stack machine with no random access to elements of the stack, so you&#x27;re
+    always pushing and popping locals that traditional uarchs have register random
+    access to.
+  score: 0
+  posted_at: '2026-12-13T01:36:43Z'
+article:
+  url: https://www.tunbury.org/2026/12/02/zinc-fpga/
+  title: 'ZINC: an OCaml bytecode CPU on a Nexys A7 | Tunbury.ORG'
+  fetch_status: success
+  content: "![ZINC: an OCaml bytecode CPU on a Nexys A7](/images/zinc-nexys-a7.jpg)\n\nMark
+    Elvers\n\n- \n12 min read\n\n### Categories\n\n- fpga\n- ocaml\n\n### Tags\n\n-
+    tunbury.org\n\nI’ve had a Digilent Nexys A7-100T sitting in its box for a while.
+    The reason it was still in the box is that I couldn’t think of what to do with
+    it. LED counters, VGA, UARTs, soft RISC-V cores and retro CPUs on FPGAs are all
+    well-trodden ground. I recently enjoyed a YouTube series about building a 6502
+    on an FPGA, [Gate by Gate](https://yvesrobert.com/gate-by-gate/), but what would
+    I do with a 6502?\n\nWhat I settled on was a CPU whose instruction set is OCaml
+    bytecode. It’s the same fun as building a CPU from scratch, but with OCaml all
+    the way down, as the CPU is written in [Hardcaml](https://github.com/janestreet/hardcaml),
+    and there’s a ready-made reference model in `ocamlrun`. Twelve days later, the
+    unmodified OCaml 5.5.2 toplevel runs on it.\n\nThe name comes from Xavier Leroy’s
+    1990 report _The ZINC experiment: an economical implementation of the ML language_.
+    ZINC (“ZINC Is Not Caml”) introduced the abstract machine which became Caml Light’s
+    bytecode, and `ocamlrun` still implements a descendant of it.\n\n# Out of the
+    box [#](#out-of-the-box \"Link to this section\")\n\nThe board is an XC7A100T
+    with 63,400 LUTs, 135 block RAMs (about 600 KB), 240 DSP slices, and 128 MiB of
+    DDR2 memory, plus the usual switches, LEDs, a 7-segment display, and a USB-UART.
+    I connected it to the Raspberry Pi 5, which already sits on my desk, and `openFPGALoader`
+    from Debian found it straight away. The Pi programs the board and talks to its
+    UART, while bitstreams are built on an x86 machine.\n\n![The Nexys A7-100T](/images/zinc-nexys-a7.jpg)\n\n_The
+    Nexys A7-100T running ZINC, with the instruction count in hex on the 7-segment
+    display_\n\nAMD’s Vivado was a pain. It wouldn’t let me sign up with my cam.ac.uk
+    address, but then when I tried to reset the password, it wanted to send me an
+    activation email. The download was 21 GB, even with only Artix-7 selected, and
+    it occupies 61 GB on disk. Then, from 2026.1, it requires a node-locked licence,
+    even for free devices, renewed yearly, and the licence tool won’t run on Ubuntu
+    as shipped because it expects an LSB loader.\n\nSo I also tried the open-source
+    [openXC7](https://github.com/openXC7) flow (Yosys, nextpnr and Project X-Ray).
+    It’s 1.5 GB, builds in seconds rather than minutes, and doesn’t require an account.
+    Digilent’s XDC file crashed nextpnr’s parser, but a couple of `sed` lines sorted
+    that out.\n\n| &nbsp; | Vivado 2026.1 | openXC7 |\n| --- | --- | --- |\n| Install
+    | 61 GB + licence | 1.5 GB |\n| Blinky build time | 2 min 7 s | 12.7 s |\n| Blinky
+    timing at 100 MHz | +6.83 ns slack | 242 MHz estimate |\n\nThe first design was
+    a Hardcaml LED counter, simulated with Cyclesim, then built with both toolchains.
+    It’s blinking! The headline for Hardcaml is that it replaces the Verilog description
+    with an OCaml one, so the tests, the simulator and the generator are all ordinary
+    OCaml programs built with dune.\n\nI kept both workflows throughout, with Vivado
+    as the official timing. nextpnr’s timing estimates proved optimistic for paths
+    through the DSP multipliers, and later, openXC7 couldn’t drive the DDR2 at all.\n\n#
+    The ZINC machine in hardware [#](#the-zinc-machine-in-hardware \"Link to this
+    section\")\n\nThe core uses 32-bit values, as on 32-bit OCaml: 31-bit tagged integers
+    and pointers as byte addresses. Bytecode doesn’t depend on the word size, which
+    halves the memory needed and fits in 32-bit block RAMs. The host does the loading:
+    it reads the bytecode executable, unmarshals the initial global data with the
+    host’s own `Marshal`, and lays it out again as 32-bit blocks. The hardware only
+    ever sees a memory image.\n\nThe core itself is a multi-cycle state machine (fetch,
+    decode, execute) written with Hardcaml’s `Always` DSL. Unimplemented opcodes halt
+    the core with the opcode visible, so each new test program reports what to build
+    next.\n\nThe key piece is lockstep checking. OCaml’s debug runtime, `ocamlrund`,
+    prints the complete machine state before every instruction when run with `OCAMLRUNPARAM=t=2`:\n\n
+    \   ##3\n    [00] 2 MULINT\n    env=0x5f090bbd9628=block<T0/s0>\n    accu=0x5=long2\n
+    \    sp=0x5f0946c87a88 @1:\n    [1] 0x7=long3\n\nThe test harness loads the same
+    image into the simulated memories and compares each step against this trace: pc,
+    opcode, accu, env, stack depth, and every stack slot, with pointers compared by
+    tag and size rather than by address. Adding a test is just adding a `.ml` file.
+    The checker earned its keep straight away. In an early test program, `100 - 58`
+    loads 100 with `CONSTINT`, whose operand is stored untagged (`accu = Val_int(*pc)`).
+    The core put it into accu as-is, and on the very next step, the checker read the
+    even value 100 as a pointer.\n\n# Onto the board [#](#onto-the-board \"Link to
+    this section\")\n\nThe board design wraps the core with a UART loader that uses
+    fixed 9-byte packets to write code and data, start the core, and read back the
+    status. The 7-segment display shows the instruction count, and the LEDs show the
+    current opcode. The host side of the protocol was tested end-to-end in simulation
+    by bit-banging the UART before it touched the hardware. On the board, every program
+    produced the same results as the simulation, with identical instruction and cycle
+    counts.\n\nThe first build with real logic depth failed timing at 100 MHz by 5.7
+    ns, through two cascaded DSP48s for `MULINT`. After four rounds of pipelining
+    and restructuring, the critical path was dominated by routing, as the data RAM
+    address fans out to 64 block RAMs. With the core about to grow significantly,
+    I clocked it at 50 MHz instead, leaving 4 ns of slack.\n\nThen, in roughly the
+    order the test programs needed them:\n\n- **Functions:** closures, `APPLY`, tail
+    calls with `APPTERM`, and partial application through `GRAB` and `RESTART`. Rather
+    than write states for each, the core has one reusable micro-sequence: copy n words
+    up or down the stack, write up to four words, then fetch, jump or return.\n- **Exceptions,
+    `SWITCH`, a divider, mutable fields, arrays, strings** and mutual recursion with
+    infix closures.\n- **A garbage collector:** a copying Cheney collector over two
+    semispaces, as its work queue is the destination semispace itself, so it needs
+    no other memory. Every allocating instruction checks that the block fits; if it
+    doesn’t, the core collects and then re-executes the same instruction. At that
+    point nothing has changed state, so the only roots are accu, env, the globals
+    and the stack. A stress test allocating 20 semispaces’ worth ran 4.2 million instructions
+    with 21 collections in 0.32 s.\n\n# The real standard library [#](#the-real-standard-library
+    \"Link to this section\")\n\nAll of that was with test programs compiled with
+    `-nopervasives -nostdlib`, declaring primitives directly. Compiling ordinary programs
+    against the standard library showed that the opcodes weren’t the problem. Instead,
+    it was code size (`Printf` brings in all of `CamlinternalFormat`, 51K words),
+    primitives, and the reference itself. `Sys` initialises from `caml_sys_const_word_size`,
+    so the 64-bit `ocamlrund` diverges almost immediately from a 32-bit core.\n\nI
+    built OCaml 5.5.2’s runtime for i686, bytecode only and statically linked. That
+    needed one workaround, as glibc 2.39’s 32-bit static libm only exports `fmod`
+    as a compat symbol. All of the existing tests passed unchanged against the 32-bit
+    traces.\n\nAlong the way, I found two bugs in `ocamlrund`’s trace printing. It
+    segfaults when a stack slot holds an infix pointer, because `caml_trace_value_file`
+    treats the infix header’s offset as a field count and reads past the end of the
+    closure. And on 32-bit, it prints a float array as one double per word.\n\nC primitives
+    which aren’t in hardware become **host calls**. The core reserves some heap, then
+    waits while the Pi reads the arguments over the UART, runs the primitive in OCaml
+    against the board’s memory, and resumes the core with the res"
+  error:
+  fetched_at: '2026-12-13T05:51:00Z'
+archived_at: '2026-12-13T05:51:02Z'

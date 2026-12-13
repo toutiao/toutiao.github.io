@@ -1,0 +1,182 @@
+---
+post:
+  id: lo-ya5mq2
+  source: lobsters
+  title: 'Miser: an economical Common Lisp'
+  url: https://www.stylewarning.com/posts/miser/
+  hn_url: https://lobste.rs/s/ya5mq2
+  score: 20
+  author: manuel
+  posted_at: '2026-12-12T17:16:35Z'
+  fetched_at: '2026-12-13T05:51:02Z'
+  article_url: https://www.stylewarning.com/posts/miser/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-13T05:51:04Z'
+  raw_comment_count: 4
+  tags:
+  - lisp
+comments:
+- id: lo-6vnjhn
+  parent_id: '0'
+  author: wink
+  text: Is it really that bad with binary sizes? Never noticed in what little SBCL
+    I used.
+  score: 2
+  posted_at: '2026-12-12T17:36:51Z'
+- id: lo-vuyiqy
+  parent_id: '0'
+  author: robgssp
+  text: Frequently, yes. A barebones SBCL image I tested just now was 38MB, and a
+    more dependency'd project of mine is 162MB without core compression, 19MB with.
+    Cores generally compress pretty well but ime usually cost a few hundred ms in
+    startup time. Like the article says, that doesn't really matter for long-running
+    programs but it's annoying for CLIs.
+  score: 4
+  posted_at: '2026-12-12T19:47:24Z'
+- id: lo-49mshi
+  parent_id: '0'
+  author: vindarel
+  text: |-
+    Oh god it also does static binaries through musl?
+    a script can start with #!/usr/bin/env miser
+
+    With :platform, naming another platform's bare VM, any platform makes executables for any other.
+
+    what, is that cross-compiling?!
+    If Miser works it's a game changer.
+
+
+    Miser has no foreign function interface, sockets, inspection of stack frames, timers, or environment access in the manner of Common Lisp: the Language, 2nd edition, yet. They will come as new packages or new symbols, and will not change what is described above.
+
+
+    Threads are native
+
+    fine, so not a total revolution just yet.
+  score: 1
+  posted_at: '2026-12-12T19:55:12Z'
+- id: lo-fvlzsv
+  parent_id: '0'
+  author: Student
+  text: |-
+    My thoughts:
+
+
+    why a new implementation rather than a tree-shaking saver for eg sbcl (I assume the answer is that would require some crazy rewrite of sbcl)
+
+
+    Why does anyone use clisp?
+
+
+    Is the plan for this to get superfast? Or is this substantially its final form?
+
+
+    Why no comparison with Clasp?
+  score: 2
+  posted_at: '2026-12-12T19:58:29Z'
+article:
+  url: https://www.stylewarning.com/posts/miser/
+  title: 'Miser: an economical Common Lisp'
+  fetch_status: success
+  content: "_[Miser](https://github.com/coalton-lang/miser) is a new, cross-platform
+    implementation of ANSI Common Lisp that can shake a ‘Hello, World’ executable
+    down to 1 MiB and compile projects as complicated as SBCL or Coalton._\n\n_By
+    Robert Smith_\n\n* * *\n\n## Contents\n\n* * *\n\n## Lisp? In this economy?\n\nCommon
+    Lisp has not succeeded at beating the allegations of being bloated. Using the
+    most popular implementation of Lisp, native executables regularly weigh in at
+    tens, even hundreds of megabytes. To combat this, one supported option is to dynamically
+    link a compression library so the executable automatically decompresses itself
+    into memory before hitting your `main()` function. Usually this doesn’t matter
+    so much; who cares if my long-running web server is hefty? But this also takes
+    value away from Lisp in other circumstances, where smaller executables matter,
+    such as command-line utilities or more restricted environments. To work around
+    this, Lispers have employed interesting hacks, such as piling a dozen command-line
+    utilities into one binary executable, and using keywords to dispatch which one
+    gets invoked, so your `ls | grep` implemented in Common Lisp actually invokes
+    an alias like `megacli ls | megacli grep`.\n\nIt’s not just executable size that
+    contributes to this feeling of bloat. Another is that many Lisp implementations
+    require you to specify how much memory your program will be allowed to use, beyond
+    which your program will simply die. Most people choose a “heap size” of between
+    4 and 16 GiB, with 1 GiB being a bare-bones minimum that leaves little room for
+    doing—or even loading—much code. Setting a heap limit may not be so bad, but there’s
+    a consequent problem that doubles down on its bloated perception, namely that
+    Lisp runtimes often see the fixed heap as territory for run-time optimization.
+    If the runtime has 16 GiB dedicated to it, why shouldn’t it use that to its advantage?\n\nNow,
+    all of the above depends heavily on the implementation. In my experience, though,
+    nothing—at least nothing that appears to be actively maintained—seems to hit a
+    sweet spot as a sort of blue-collar Lisp implementation used for building little
+    apps that you want to chuck into your `$PATH` or lob onto your server. What Lisp
+    should I reach for if I want reasonably small application binaries out-of-the-box
+    that consume reasonably small amounts of memory, while still being entirely practical
+    for “real” Common Lisp programming?\n\n_Miser_ is a new Common Lisp implementation
+    that aims to be just that. In terms of its pragmatism:\n\n- It’s 64-bit. That
+    gives us decently fast, unboxed arithmetic with 62-bit integers, 32-bit floats,
+    and 64-bit floats.\n- It doesn’t have a fixed heap size, and growth of that heap
+    is dynamic yet conservative.\n- It can load big, complicated projects. It can
+    cross-compile SBCL and it can load Coalton. A cold load of Coalton and its dependencies
+    takes around 3.5 minutes, whereas in CLISP it takes 5 minutes and in ECL it takes
+    35 minutes.\n- It’s ANSI-compliant, with nice ANSI extensions such as package-local
+    nicknames.\n- The compiler is good enough to bootstrap itself.\n- It’s based on
+    a portable, compact bytecode. Lisp code is compiled into a format that is cross-platform.
+    Miser’s _tapes_ (chunks of object code) and _worlds_ (entire software images)
+    can be sent between platforms.\n- It can compile down to executables that can
+    be code-signed on Windows and Mac and doesn’t use runtime-allocated executable
+    memory.\n\nIn terms of thriftiness:\n\n- It has built-in tree shaking. A “hello
+    world” application weighs in at around 1 MiB on disk. Even without tree shaking,
+    the whole Common Lisp implementation—with a debugger, REPL, and documentation—is
+    about 3 MiB.\n- Opening a REPL consumes about 3 MiB of RAM.\n- The implementation
+    easily fits into the context window of LLMs if that’s your bag. The VM is about
+    10k lines of C, the compiler is about 7k lines of Lisp, and the CL library code
+    is about 28k lines of Lisp.\n\nMiser’s resident memory is typically quite competitive
+    compared to other implementations.\n\n![Miser’s memory performance](memory.svg)\n\nMiser
+    is not an exercise in absolute minimalism, however. We decided to not pursue aggressive
+    leanness at the expense of practicality. (If we wanted that, perhaps a simple
+    tree-walking interpreter would do.) I think there’s still more we could do to
+    trim the fat, but already, Miser outperforms its peers in this respect.\n\nMiser
+    is not in the same league as SBCL or even CCL in terms of raw speed of compiled
+    code. For ordinary work like pushing bits around and slinging lists, it’s around
+    2–5x slower. For optimized number crunching of 32-bit floats, it will be much
+    worse. However, Miser is no slouch: it matches or outperforms implementations
+    like ECL and CLISP, taking as little as one-_fiftieth_ of their wall-clock time
+    in floating-point arithmetic, generic function dispatch, and string output benchmarks.
+    Depending on our appetite for faster code in the future, we have many avenues
+    to make the implementation more complex.\n\nGo check out [Miser](https://github.com/coalton-lang/miser);
+    it’s built for Windows (x64, ARM), macOS (ARM), and Linux (x64, ARM). Pipe code
+    to `miser`:\n\n    PS> '(format t \"apple ~F\" (* 4 (atan 1)))' | .\\miser.exe\r\n
+    \   apple 3.1415927\r\n    NIL\n\nRun a Lisp file:\n\n    PS> Get-Content .\\hello.lisp\r\n
+    \   (write-line \"Hello, world!\")\r\n    PS> .\\miser.exe hello.lisp\r\n    Hello,
+    world!\n\nOr have fun in the REPL with circular lists:\n\n    PS> .\\miser.exe\r\n
+    \   CL-USER> (setq *print-circle* t)\r\n    T\r\n    CL-USER> (defun circle (x)
+    (rplacd x x))\r\n    CIRCLE\r\n    CL-USER> (disassemble #'circle)\r\n    ; CIRCLE:
+    a frame of 1, 9 bytes of bytecode, 0 constants\r\n         0 entry-exact 1\r\n
+    \        2 lda 0\r\n         4 set-cdr 0\r\n         6 lda 0\r\n         8 return\r\n
+    \   NIL\r\n    CL-USER> (defparameter *o* (cons 'miser nil))\r\n    *O*\r\n    CL-USER>
+    (circle *o*)\r\n    #1=(MISER . #1#)\n\nI’d love to hear what Miser needs to get
+    your app to work. It comes with a patched ASDF, and Coalton straight from Git
+    already works.\n\n## Stewardship and AI-assisted programming\n\nMiser was built
+    with the assistance of AI. I haven’t publicly said anything substantial about
+    AI, so I want to make some remarks on this because of some general patterns (at
+    least in the Lisp community) I’ve seen in response to AI projects.\n\nWhenever
+    a new vibecoded artifact hits the Lisp market, the sentiment that I read nowadays
+    is mostly negative and disdainful. I understand the reaction: there are a variety
+    of ethical concerns with AI and everybody and their dog is slinging crap faster
+    than anybody else can keep up.\n\nI want to say, first and foremost, Miser was
+    built to address technical needs. I’ve written dozens of compiled and interpreted
+    Lisps before, all by hand the old-fashioned way. I was the first author of the
+    Coalton compiler, and I was the first author of an industrial-strength optimizing
+    compiler for quantum computers. My hobby as a teenager was implementing weird
+    programming languages, from Prologoids to long-forgotten term rewriters. Miser
+    wasn’t made out of intellectual curiosity or to casually explore unfamiliar territory,
+    but rather because I need to deliver Lisp applications in settings where it is
+    mind-numbingly annoying with current implementations.\n\nBuilding Miser with AI
+    is not the oft-painted experience of slop-coding. It’s not vague prompting that
+    leads to a contraption which I don’t understand internally. Instead, developing
+    Miser was more like a close collaboration with an extremely smart intern, where
+    we share the burden of programming and review, but ultimately, I take responsibility
+    for the design and engineering direction.\n\nFor example, I sketched out a bytecode
+    VM for Lisp. AI gave me some food for thought on what might be good tweaks, and
+    it helped me scaffold an implementation. What could have taken the better part
+    of a week butting my head into certain unforeseen limitations with my design instead
+    took an afternoon of collaboration to get to a "
+  error:
+  fetched_at: '2026-12-13T05:51:04Z'
+archived_at: '2026-12-13T05:51:04Z'

@@ -1,0 +1,156 @@
+---
+post:
+  id: lo-3uabp6
+  source: lobsters
+  title: An offline computer fed through a webcam data diode
+  url: https://dataswamp.org/~solene/2026-12-09-offline-computer-data-diode.html
+  hn_url: https://lobste.rs/s/3uabp6
+  score: 16
+  author: robalex
+  posted_at: '2026-12-12T17:39:19Z'
+  fetched_at: '2026-12-13T05:51:02Z'
+  article_url: https://dataswamp.org/~solene/2026-12-09-offline-computer-data-diode.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-13T05:51:05Z'
+  raw_comment_count: 3
+  tags:
+  - networking
+comments:
+- id: lo-s0zls6
+  parent_id: '0'
+  author: felixs
+  text: I would like to point out that standard SFP fiber modules are common with
+    separate RX and TX ports. So I think it should be easy to get one-way 10G Ethernet
+    by just unplugging the TX side of the offline machine. I think one might need
+    to populate the ARP cache in one direction to use standard IP & UDP but other
+    than that I believe that should work.
+  score: 6
+  posted_at: '2026-12-12T20:09:14Z'
+- id: lo-wl1mp8
+  parent_id: '0'
+  author: k749gtnc9l3w
+  text: Maybe you can even avoid the ARP part with UDP broadcast?
+  score: 3
+  posted_at: '2026-12-12T22:37:02Z'
+- id: lo-qiwzly
+  parent_id: '0'
+  author: imustaskforhelp
+  text: |-
+    This is pretty interesting. (Disclaimer: Please take everything that I say with a grain of salt as I am not familiar with many concepts and I know that and I wish to learn more, so please, if I am wrong about anything, please feel free to correct me and help me learn more and improve my knowledge :-D)
+    It got me thinking and I am thinking of some system and I would love to hear your and other people's opinion about it with this system: What if this could be used for sort of offline backups of databases and other important things within colocation?
+    Could there perhaps be a company which offers a database offering (postgres/sqlite etc.), which suppose runs a machine A inside a colocation. It is then connected to another machine Busing the setup that you mention and then that machine B is connected to storage and the storage itself could perhaps be setup as append only (if need be)
+    Now even if some attacker comes up and hacks machine A, they literally cant do anything about machine B.
+    but there could perhaps still be some worry if the data within machine B is 100% always reliable or not. What if machine A gets hacked and then we try out the data on machine B but it turns out that there was some error somewhere in the middle. We need a way to get that info out.
+    Perhaps two things can be done: Maybe we can have an extremely slow pipe from B to A but also the more interesting (and also relevant to blog option):
+    This machine B actually shows up the qr and machine A has the webcam or basically uses the system that the article talks about, but in reverse!, and just get the hash of what B is actually storing.
+    And now machine A can keep a track of what the hash B is saying and sort of match it with its own. If there turns out to be some error, then machine B can report it through the qr and machine A can now interface it and tell it to the relevant staff of such company.
+    plus points if you think that machine A is hacked, then it won't send such alerts to the team, then well attach a machine C with a webcam perhaps a private tailnet with said company's internal team and not to the larger internet.
+    Extreme overengineering I know and the last parts might be overengineered but I think that there is something extremely practical within all of this as well, especially if it can be offered to the end user out of same convenience yet in the backend, it can be used to guarantee an almost absolute guarantee to the fact that data is not being lost and that no ransom can ever ask for data.
+    We could perhaps have encryption as well within the storage and some other things to make it even more secure perhaps, maybe even make it so that even if some attacker attacks it, then they might not be able to access any valuable data at all because its encrypted (at rest) or otherwise. Maybe this can make databases extremely resilient to ransom or leaks and we can finally stop having database leaks happening (especially now, such a system might be more critical than ever), I am not sure if such a system can absolutely guarantee db leaks from happening to stop given that the db runs on machine A, but I am getting a rough idea that it may be able to stop ransoms.
+    Are there any companies doing such a thing?
+  score: 1
+  posted_at: '2026-12-12T22:45:22Z'
+article:
+  url: https://dataswamp.org/~solene/2026-12-09-offline-computer-data-diode.html
+  title: 'Solene''% : An offline computer fed through a webcam data diode'
+  fetch_status: success
+  content: "# Table of contents\n\n- 1. [Introduction](#_Introduction)\n- 2. [The
+    rules of the game](#_The_rules_of_the_game)\n- 3. [How it feels](#_How_it_feels)\n-
+    4. [What I put on it](#_What_I_put_on_it)\n- 5. [The diode in practice](#_The_diode_in_practice)\n-
+    6. [Managing an offline computer](#_Managing_an_offline_computer)\n- 7. [What
+    I use it for](#_What_I_use_it_for)\n- 8. [What I learned](#_What_I_learned)\n-
+    9. [Conclusion](#_Conclusion)\n\n# 1. Introduction [§](#_Introduction)\n\nThis
+    blog post is about my latest silly project, it has no practical use at all, but
+    I learned a lot of things along the way by serendipity (I love this word).\n\nIf
+    you need to maintain something important that does not need to be on the Internet,
+    the easiest way to protect it is to put it offline, period. But then, how do you
+    update it? And how do you bring useful data to it?\n\nMy answer is a physical
+    data diode, a link where data can only go in one direction.\n\nIn my setup, I
+    use libcimbar (a program displaying a lot of animated color QRcode-like on a screen)
+    and a webcam on the other computer reads them. With hardware I had lying around,
+    I reached about 30 kB/s in practice, while the theoretical maximum is 110 kB/s.
+    This is way faster than the algorithms I tried in my previous experiment, which
+    reached a few kB/s at best.\n\n[cimbar official website](https://cimbar.org)\n\n[Earlier
+    blog post: Sending data over sound and images with a data fountain](https://dataswamp.org/~solene/2026-11-02-airgap-data-fountain.html)\n\nWith
+    a physical diode, you have a strong guarantee that data only goes one way, the
+    offline computer has a webcam, not a screen pointed at the other computer.\n\nWhat
+    is the point for me? Absolutely none. I could use this computer to sign things
+    with a cryptographic key that never goes online, but for all my current use cases,
+    a FIDO2 key holding the signing key and requiring a physical interaction is enough
+    (and this is exactly what it is made for).\n\n# 2. The rules of the game [§](#_The_rules_of_the_game)\n\nThe
+    rule is to never connect this computer to a network. You must not use any storage
+    device on it either, like USB sticks or external disks (which implies no backup
+    possible...).\n\nThe firewall blocks everything in both directions and NetworkManager
+    is disabled, just in case it would be connected to a network by mistake.\n\nIf
+    you put on your tinfoil hat, you could also forbid any USB device. But I use an
+    old Dell OptiPlex USFF (stands for Ultra Small Form Factor, this is a small office
+    desktop), this is not a laptop and I need a keyboard, a mouse, a screen, a webcam
+    and a gamepad on it. You could install USBGuard to only allow known devices, but
+    this was too much for my experiment, check your own threat model :)\n\n# 3. How
+    it feels [§](#_How_it_feels)\n\nThis setup reminds me of the time without Internet,
+    or with a 56k modem when connection hours were limited, and the computer was nearly
+    always offline. And anyway, even with a connection, it was not a \"connected\"
+    computer like we have today. It was not connected to anything else in the house
+    or on the Internet, we checked emails and visited a few pages to look for a specific
+    information, nothing like how we use devices nowadays.\n\nThat feeling when you
+    stare at the screen, and wonder what to do without network. It reminded me a bit
+    the \"Old Computer Challenge\" too.\n\n# 4. What I put on it [§](#_What_I_put_on_it)\n\nI
+    deployed MonicaHQ on it, a software to write down everything you know about your
+    contacts, the relations between them, the gifts you offered them, etc... The easiest
+    way was to use container images, as MonicaHQ is not packaged for Ubuntu, and on
+    the long run it avoids any friction with deb packages.\n\n[MonicaHQ official website](https://www.monicahq.com/)\n\nIt
+    took me about ten hours to transfer the 200 MB of containers, mostly because I
+    had to debug my transfer workflow along the way... In the end, it turns out I
+    have no use for this application, I found it pointless, but this is only my personal
+    opinion. I wanted to try it for a long time, and it was fun to do.\n\nAbout the
+    technicals, I downloaded the OCI images, imported into podman, then exported the
+    images with `podman save`, split them in 33 MB pieces for libcimbar, then reassembled
+    everything with cat on the offline system, and used `podman load`.\n\n# 5. The
+    diode in practice [§](#_The_diode_in_practice)\n\nThe webcam must be placed correctly
+    in front of the screen, with auto focus and white balance disabled, this makes
+    the stream a lot more stable.\n\n[\n_Diode setup with a laptop displayed colored
+    codes, filmed by a camera shown on the desktop screen_\n](static/diode-setup.webp)\n\nlibcimbar
+    can transfer at most 33 MB at once. This means you need to watch the transfer
+    regularly and send the next file when the current one is complete, this is really
+    annoying in practice.\n\nTo solve this, I wrote a script that displays a file
+    for a duration computed from its size and from a magic coefficient I found by
+    trial and error, then it moves to the next file. The sender does not know if the
+    receiver got everything, it can not switch to the next file at the right moment
+    and it has to keep a margin. The magic coefficient is more or less the loss between
+    the theoretical and the practical rate, plus a safety margin. With 2.75, the duration
+    is nearly right (within a few seconds). I also had to add a few fixed seconds,
+    otherwise a small file sent in 2 frames did not have time to be read.\n\nNow,
+    I can send a whole directory with many files and let it run on its own. As this
+    is a data fountain, if a file is still not complete in the end, you can send the
+    file again and the missing parts will be recovered. This requires a manual action
+    though, it is better to keep the coefficient a bit higher to avoid having to check
+    everything by hand afterwards.\n\n# 6. Managing an offline computer [§](#_Managing_an_offline_computer)\n\nFrom
+    the sending computer, you do not know the state of the offline system. I manage
+    the computer with Bivouac, I can send it deb packages with updates, but I do not
+    know what is really installed on it.\n\n[Earlier blog post: Managing Ubuntu desktops
+    \"as code\"](https://dataswamp.org/~solene/2026-12-09-bivouac-ubuntu-desktops-as-code.html)\n\nI
+    ended up doing like NASA do with rovers (No idea if they do in practice, I saw
+    it in \"The Martian\"), I keep a local clone of everything that is \"up there\"
+    (on the offline computer), this way I know what it has and I do not waste time
+    sending files that were already transferred.\n\nI also had to create a small local
+    deb repository on the offline computer using `apt-ftparchive`, it lets me accumulate
+    deb packages over time and prepare the updates more easily, or query the cache.\n\n#
+    7. What I use it for [§](#_What_I_use_it_for)\n\nI play games on an emulator,
+    as games of 2 MB are easy to bring in :D Which is pointless because I can do this
+    on any other devices.\n\nI also keep an offline backup of important files on it.
+    There are better ways to do this, but it is so offline that I will never touch
+    these files, and I may be happy to have a copy in a few years, when the backup
+    of my desktops with a two years retention will have expired.\n\nI will probably
+    put the root CA of my PKI on it, it is currently not very well managed as it lives
+    on Caddy... This way, I would sign a certificate for Caddy from the offline computer.\n\n#
+    8. What I learned [§](#_What_I_learned)\n\nIf you had a whole network of computers
+    connected together but offline from the Internet, this would be a nice gateway
+    to bring data in. The rate can be improved with one way fiber optic hardware,
+    reaching tens of MB/s, for a cost I estimate at about a hundred euros or dollars.\n\nTechnically,
+    you could even imagine a Headscale VPN on this network, this adds defense in depth
+    in case someone plugs something into that network. Each peer would know the others
+    and only talk with them, any traffic on the physical network that is not part
+    of the VPN would be discarded.\n\nBivouac works well here, as long as you "
+  error:
+  fetched_at: '2026-12-13T05:51:05Z'
+archived_at: '2026-12-13T05:51:06Z'

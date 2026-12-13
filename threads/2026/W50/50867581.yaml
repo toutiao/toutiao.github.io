@@ -1,0 +1,892 @@
+---
+post:
+  id: '50867581'
+  title: 'MediaTek AP driver: WPA2/WPA3 auth bypass, SAE key recovery, pre-auth DoS,
+    more'
+  url: https://www.openwall.com/lists/oss-security/2026/12/12/5
+  hn_url: https://news.ycombinator.com/item?id=50867581
+  score: 313
+  author: ''
+  posted_at: '2026-12-12T17:42:47Z'
+  fetched_at: '2026-12-13T05:50:55Z'
+  article_url: https://www.openwall.com/lists/oss-security/2026/12/12/5
+  article_fetch_status: success
+  article_fetched_at: '2026-12-13T05:50:55Z'
+  raw_comment_count: 91
+comments:
+- id: '50868049'
+  parent_id: '50867581'
+  author: BlackRabbit1
+  text: Ouh. That&#x27;s brutal.<p>MediaTek is almost much the &quot;standard&quot;
+    supplier for every  AP&#x2F;Router  you can find in the world. Their SOCs are
+    everywhere.<p>OpenWRT loves them too.
+  score: 0
+  posted_at: '2026-12-12T18:27:46Z'
+- id: '50868079'
+  parent_id: '50868049'
+  author: hyproxia
+  text: OpenWRT is unaffected by these issues (except firmware ones). In fact, I recommend
+    in the writeup that people switch to it.
+  score: 0
+  posted_at: '2026-12-12T18:30:00Z'
+- id: '50868125'
+  parent_id: '50868079'
+  author: akerl_
+  text: 'What does openwrt do differently in their WPA3&#x2F;PAE handling to avoid
+    this issue?<p>Edit: saw your reply is marked dead. I vouched for it to try to
+    bring it back, but just in case: thanks! That answer is very helpful for my understanding.'
+  score: 0
+  posted_at: '2026-12-12T18:35:10Z'
+- id: '50868163'
+  parent_id: '50868125'
+  author: happosai
+  text: Openwrt uses the Mainline kernel mt76 driver and hostap service, which are
+    much better quality than the mediatek vendor driver.
+  score: 0
+  posted_at: '2026-12-12T18:39:11Z'
+- id: '50868174'
+  parent_id: '50868163'
+  author: loeg
+  text: "(And this is mentioned in the second sentence of TFA under discussion.)"
+  score: 0
+  posted_at: '2026-12-12T18:40:17Z'
+- id: '50868183'
+  parent_id: '50868049'
+  author: userbinator
+  text: 'Fortunately AI can probably help fixing this one (as well as finding other
+    bugs and fixing them too): <a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50788025">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50788025</a>'
+  score: 0
+  posted_at: '2026-12-12T18:41:20Z'
+- id: '50868200'
+  parent_id: '50867581'
+  author: mcwhy
+  text: SoC vendors doing their usual SoC vendor thing nothing to see here. Buy the
+    new SoC we just released if you want any updates.
+  score: 0
+  posted_at: '2026-12-12T18:42:49Z'
+- id: '50868233'
+  parent_id: '50867581'
+  author: lukevp
+  text: any idea if this is used in Unifi &#x2F; TP-Link Omada &#x2F; Firewalla &#x2F;
+    Mikrotik or any of the other prosumer stuff, or is this mostly limited to consumer-level
+    hardware?
+  score: 0
+  posted_at: '2026-12-12T18:45:46Z'
+- id: '50868314'
+  parent_id: '50868183'
+  author: BlackRabbit1
+  text: Most likely it will write an direct binary patch, lol
+  score: 0
+  posted_at: '2026-12-12T18:54:02Z'
+- id: '50868392'
+  parent_id: '50868125'
+  author: hyproxia
+  text: 'I presume you mean the stale SAE issue since you asked about it in the other
+    thread (just saw your comment): SAE is basically a way for the router and client
+    to agree on a master key using Elliptic-Curve Cryptography. It&#x27;s expensive,
+    so it gets cached, and both sides refer to the key by its ID (the PMKID). A returning
+    client skips SAE and names that ID in its association request.<p>hostapd (what
+    OpenWrt uses, mt76 has no SAE code at all) only accepts an SAE association if
+    SAE just happened or the PMKID matches a cached key for that address. The handshake
+    then runs on that key, so knowing a MAC address or even copying a PMKID off the
+    air gets you nothing.<p>Mediatek&#x27;s driver just keeps a per-MAC mark that
+    says &quot;passed SAE&quot;. It doesn&#x27;t ask for a PMKID and the mark never
+    expires. And it never puts a key into the handshake for such a client, so it ends
+    up being all zeroes.'
+  score: 0
+  posted_at: '2026-12-12T19:02:14Z'
+- id: '50868491'
+  parent_id: '50868163'
+  author: akerl_
+  text: Ok but they’re both implementing the same spec. The report calls out that
+    in WPA3, the reason you’d cache the initial PAE negotiation is because it’s time
+    consuming. I was asking if the author of the report knew how the open source driver
+    handled that.
+  score: 0
+  posted_at: '2026-12-12T19:11:19Z'
+- id: '50868497'
+  parent_id: '50867581'
+  author: cute_boi
+  text: This is what closed source give us. Closed source softwares are like trojan
+    horses, we don&#x27;t know what they are doing.
+  score: 0
+  posted_at: '2026-12-12T19:11:27Z'
+- id: '50868552'
+  parent_id: '50868233'
+  author: r1ch
+  text: 'You&#x27;ll generally find Mediatek in all of them in the mid-range &#x2F;
+    budget tiers, I know at least Unifi and Mikrotik use them. The high end &#x2F;
+    flagship products are almost always Qualcomm.<p>Whether they are using the vendor
+    driver or not probably requires some firmware dumping.<p>EDIT: I dumped RouterOS,
+    there&#x27;s only the mt76 driver with no sign of mt_wifi so it shouldn&#x27;t
+    be affected.<p>UniFi MediaTek APs (U6 Lite&#x2F;LR&#x2F;Mesh&#x2F;IW&#x2F;Extender,
+    U6+, U6 LR+, nanoHD&#x2F;FlexHD&#x2F;BeaconHD&#x2F;In-Wall HD and U7 LR) all run
+    the vulnerable mt_wifi, though it looks like a custom build so presumably they
+    have source access to fix it.<p>TP-Link Omada: Based on analysis of the current
+    firmware from TP-Link&#x27;s US Omada download site, these TP-Link Omada access
+    points use MediaTek&#x27;s proprietary mt_wifi driver and should be treated as
+    potentially exposed: EAP603-Outdoor v1, EAP650 v2 and v3, EAP650-Desktop v1, EAP653
+    v3, and EAP653 UR v1 and v2 (MT7981, mt_wifi 7.6.6.1); EAP683 UR v1 and EAP683
+    LR v1 (MT7986, mt_wifi 7.6.6.1); EAP727 v1 (MT7987&#x2F;MT7992 Wi-Fi 7, mt_wifi
+    8.2.1.5); EAP650GP-Desktop v1 (MT7916); EAP610 v3 and v4, EAP613 v1 and v2, and
+    EAP615-Wall v1 (MT7621&#x2F;MT7915, driver compiled into the kernel); EAP235-Wall
+    v1 (MT7621 with MT7603&#x2F;MT7663, mt_wifi 4.1.2.0); EAP223 v1 and EAP225 v5
+    (MT7622); and EAP115 v5 and EAP100-Bridge KIT v1 (MT7628). Regional sub-variants
+    of these hardware versions (for example v2.60 or v1.26) were not checked separately
+    but appear to share the same firmware line. Other hardware versions of the same
+    model names are Qualcomm-based and not affected by mt_wifi issues, including EAP610
+    v1&#x2F;v2, EAP650 v1, EAP653 v1 and EAP223&#x2F;EAP225 v1–v4, as are all other
+    Omada and Omada Pro access points and bridges. It&#x27;s a custom build, as with
+    UniFi, so hopefully they can patch it.'
+  score: 0
+  posted_at: '2026-12-12T19:15:02Z'
+- id: '50868578'
+  parent_id: '50868174'
+  author: akerl_
+  text: The article says to use it. I was asking how its handling of the auth behavior
+    differs.<p>It’s interesting how many folks turned up with a quite uncharitable
+    parsing of my question just to try to snark. Thankfully the author of the research
+    grokked what I was asking.
+  score: 0
+  posted_at: '2026-12-12T19:17:49Z'
+- id: '50868621'
+  parent_id: '50867581'
+  author: Havoc
+  text: Oh that looks horrendous. Isn&#x27;t that going to require at minimum firmware
+    updates for a large portion of the world&#x27;s APs?
+  score: 0
+  posted_at: '2026-12-12T19:23:20Z'
+- id: '50868821'
+  parent_id: '50868497'
+  author: br0ceph
+  text: "this is brutal, i havent tested this, but if true, its gonna be a golden
+    age of wardriving.<p>i agree about closed source fully. but alot the same mentality
+    exists in opensource as the corporate sociopaths start using for it (tivoization),
+    and trying to colonize it (init-freedom).<p>look at all the bloated opensource
+    stuff happening in and around linux.  \nopensource helps if you actually have
+    the sources, and can examine and audit stuff.   \nif you use and treat opensource
+    like a corporate product, its gonna start behaving like one."
+  score: 0
+  posted_at: '2026-12-12T19:42:36Z'
+- id: '50868989'
+  parent_id: '50867581'
+  author: cesarb
+  text: "&gt; WPS does not have to be enabled.<p>This is not the first time I&#x27;ve
+    seen a WPS vulnerability which works even when WPS is &quot;disabled&quot;. A
+    long time ago (Wikipedia says it was 15 years ago), there was another authentication
+    bypass WPS vulnerability, which also affected many brands of domestic routers.
+    The one I had back then had exactly that issue: even when WPS was disabled in
+    its configuration, it was still vulnerable to that attack. The manufacturer then
+    released an updated firmware which fixed the &quot;disabling WPS&quot; issue,
+    allowing that option to be used as a workaround for the vulnerability."
+  score: 0
+  posted_at: '2026-12-12T20:00:46Z'
+- id: '50869199'
+  parent_id: '50868621'
+  author: bigfatkitten
+  text: The majority will never get firmware updates.
+  score: 0
+  posted_at: '2026-12-12T20:22:50Z'
+- id: '50869293'
+  parent_id: '50867581'
+  author: mullingitover
+  text: Who&#x27;s going to be the hero who makes a white hat patching worm for this?
+  score: 0
+  posted_at: '2026-12-12T20:33:23Z'
+- id: '50869325'
+  parent_id: '50867581'
+  author: InsidiousWombat
+  text: Wifi hardware companies really should move into more of a dumb accessory mode.<p>There
+    is no reason for every vendor to implement their own WPAx and extensions, have
+    card&#x27;s firmware be just be dumb packet processor that just does &quot;turn
+    radio into packets&quot; part and leaves rest to the common part in OS.<p>But
+    hey that way you could get new features on old chips and We Can&#x27;t Have That
+    ;(
+  score: 0
+  posted_at: '2026-12-12T20:37:48Z'
+- id: '50869360'
+  parent_id: '50868989'
+  author: IshKebab
+  text: Hands up if you&#x27;ve ever actually used WPS. I know I&#x27;ve used it 0
+    times in my life. I assume that&#x27;s true of almost everyone?
+  score: 0
+  posted_at: '2026-12-12T20:40:34Z'
+- id: '50869361'
+  parent_id: '50868821'
+  author: InsidiousWombat
+  text: It&#x27;s a PR problem.<p>The software running not being open should be a
+    red flag for buyer and the software being open should be a point that people look
+    at when buying things.
+  score: 0
+  posted_at: '2026-12-12T20:40:37Z'
+- id: '50869379'
+  parent_id: '50869199'
+  author: the8472
+  text: A lot of APs are part of the ISP-rented hardware, so it&#x27;s their duty
+    to keep it updated and hopefully they have some leverage to make patches happen.
+  score: 0
+  posted_at: '2026-12-12T20:42:12Z'
+- id: '50869393'
+  parent_id: '50869199'
+  author: Havoc
+  text: Then I guess wardriving is about to become fashionable again
+  score: 0
+  posted_at: '2026-12-12T20:43:29Z'
+- id: '50869452'
+  parent_id: '50868233'
+  author: izacus
+  text: Yes, probably all of them. There isn&#x27;t all that many WiFi 7 chipset manufacturers
+    out there.
+  score: 0
+  posted_at: '2026-12-12T20:50:29Z'
+- id: '50869472'
+  parent_id: '50869360'
+  author: subscribed
+  text: Me, many times in the past. Many, many times. Not in the last 5 years though.
+  score: 0
+  posted_at: '2026-12-12T20:53:02Z'
+- id: '50869488'
+  parent_id: '50869360'
+  author: smalu
+  text: I used WPS to pair my Brother HL-1210 wifi printer to my network without using
+    USB cable.
+  score: 0
+  posted_at: '2026-12-12T20:54:55Z'
+- id: '50869511'
+  parent_id: '50868497'
+  author: akerl_
+  text: Does that really track? Modern vulnerability research and exploit development
+    have entire disciplines around blackbox analysis, reverse engineering, etc.<p>It
+    is in fact pretty possible to figure out what a closed source kernel module is
+    doing.<p>The thing that closed source makes much harder is fixing the problem
+    yourself without the vendor shipping an update.
+  score: 0
+  posted_at: '2026-12-12T20:56:40Z'
+- id: '50869568'
+  parent_id: '50869360'
+  author: chasil
+  text: When you can share the QR code from an Android device in four clicks and a
+    security confirmation, why bother?<p>Downswipe &gt; long-click Internet &gt; Gear
+    click on connected WiFi &gt; Share<p>This prints both the clear text password
+    and the QR.<p>It&#x27;s more hassle to get the QR scanner into the iOS control
+    center (when it&#x27;s missing).
+  score: 0
+  posted_at: '2026-12-12T21:03:45Z'
+- id: '50869642'
+  parent_id: '50869488'
+  author: schmichael
+  text: This is the only time I&#x27;ve used WPS as well and now just use ethernet
+    for my Brother printer. (WPS-aside these really are the only home office laser
+    printer anybody ever needs. Mine has to be over a decade old and on its second
+    cartridge.)
+  score: 0
+  posted_at: '2026-12-12T21:10:42Z'
+- id: '50869760'
+  parent_id: '50869325'
+  author: za_creature
+  text: It&#x27;s a bit more complicated than that. In order to get approval from
+    the governing body (e.g. FCC), you must prove that your radio doesn&#x27;t cause
+    harmful interference. My understanding is that this is significantly more difficult
+    to do for a software defined radio.
+  score: 0
+  posted_at: '2026-12-12T21:22:06Z'
+- id: '50869769'
+  parent_id: '50869325'
+  author: ssl-3
+  text: Which component would control access to the wireless infrastructure, if not
+    firmware in devices that serve as access points?
+  score: 0
+  posted_at: '2026-12-12T21:22:46Z'
+- id: '50869811'
+  parent_id: '50869393'
+  author: DANmode
+  text: Just because people stopped talking about it doesn’t mean our version of geocaching
+    went away!
+  score: 0
+  posted_at: '2026-12-12T21:26:37Z'
+- id: '50869823'
+  parent_id: '50869642'
+  author: akerl_
+  text: How are the software update lifecycles?<p>I got an HP laserjet something like
+    a decade old and the thing that’s irritating me now is that it’s the only thing
+    on my network that won’t do TLS 1.3.<p>It feels dumb to buy a new printer just
+    for that but it doesn’t stop it from taking up some amount of my brain space.
+  score: 0
+  posted_at: '2026-12-12T21:27:34Z'
+- id: '50869845'
+  parent_id: '50867581'
+  author: Doohickey-d
+  text: 'Author&#x27;s more detailed write-up: <a href="https:&#x2F;&#x2F;subjective.work&#x2F;blog&#x2F;saenguine&#x2F;en.html"
+    rel="nofollow">https:&#x2F;&#x2F;subjective.work&#x2F;blog&#x2F;saenguine&#x2F;en.html</a>'
+  score: 0
+  posted_at: '2026-12-12T21:29:14Z'
+- id: '50869876'
+  parent_id: '50869360'
+  author: JoshTriplett
+  text: Likewise. &quot;Press a button on a device that&#x27;s elsewhere&quot; is
+    never going to be as convenient as &quot;paste in the long secure password&quot;.
+  score: 0
+  posted_at: '2026-12-12T21:31:42Z'
+- id: '50869980'
+  parent_id: '50867581'
+  author: rollulus
+  text: Looks like a new era of war driving has been started.
+  score: 0
+  posted_at: '2026-12-12T21:40:27Z'
+- id: '50869996'
+  parent_id: '50868497'
+  author: wickedsight
+  text: Right. Open source hasn&#x27;t had any issues at all the pas few months.
+  score: 0
+  posted_at: '2026-12-12T21:42:24Z'
+- id: '50870086'
+  parent_id: '50869876'
+  author: snlwl
+  text: "&quot;Press a button on a device that is next to you&quot; is going to be
+    more convenient that &quot;type the long secure password letter by letter&quot;"
+  score: 0
+  posted_at: '2026-12-12T21:52:35Z'
+- id: '50870088'
+  parent_id: '50868578'
+  author: loeg
+  text: 'Some of that is addressed in, you know, the 4th sentence of the article.  A
+    lot of this is: it&#x27;s just different software, it does different things.  Without
+    knowing anything else, as long as these are software bugs, there&#x27;s no reason
+    to assume the drivers are doing the same things.  And we know it&#x27;s software
+    bugs from the 2nd sentence, where the author suggests the solution is using different
+    software!  A lot of these are really dumb elementary things mt_wifi is getting
+    wrong -- using a non-CSPRNG for &quot;random&quot; numbers, etc.'
+  score: 0
+  posted_at: '2026-12-12T21:52:39Z'
+- id: '50870099'
+  parent_id: '50867581'
+  author: cyberax
+  text: Sigh. So I guess now the best practice is to quarantine the WiFi network into
+    an &quot;untrusted&quot; bucket that doesn&#x27;t provide access to your internal
+    home network.
+  score: 0
+  posted_at: '2026-12-12T21:53:35Z'
+- id: '50870140'
+  parent_id: '50869360'
+  author: gambiting
+  text: Lots of times. It makes it so easy to configure new clients and add guests
+    to your network. I&#x27;m actually disappointed it got completely dropped from
+    new devices.
+  score: 0
+  posted_at: '2026-12-12T21:57:44Z'
+- id: '50870143'
+  parent_id: '50869360'
+  author: sdoering
+  text: Yesterday to pair two Fritz!Box routers. One as Mesh repeater, the other as
+    main node in the mesh - because AVM actually in the UI tells one to do so.
+  score: 0
+  posted_at: '2026-12-12T21:58:11Z'
+- id: '50870216'
+  parent_id: '50868125'
+  author: Grimburger
+  text: openwrt caches the same way, but uses hostapd&#x27;s pmksa cache, its quite
+    different<p>entries only on a successful sae completion plus it skips sae on reconnect,
+    the client must present a valid pmkid, hostapd does a lookup, if that fails it
+    does a fallback to the initial exchange again
+  score: 0
+  posted_at: '2026-12-12T22:04:28Z'
+- id: '50870265'
+  parent_id: '50869360'
+  author: saghm
+  text: I <i>tried</i> to use it once for something. It didn&#x27;t work though.
+  score: 0
+  posted_at: '2026-12-12T22:10:41Z'
+- id: '50870353'
+  parent_id: '50869360'
+  author: ssl-3
+  text: 'I&#x27;ve always turned WPS off and set the passphrase to something like
+    CorrectHorseBatteryStaple[1].<p>[1]: <a href="https:&#x2F;&#x2F;xkcd.com&#x2F;936&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;xkcd.com&#x2F;936&#x2F;</a>'
+  score: 0
+  posted_at: '2026-12-12T22:19:49Z'
+- id: '50870403'
+  parent_id: '50869823'
+  author: hypercube33
+  text: Imagine if we could take the source and fix this or reverse the firmware with
+    ai and fix this.<p>On the far up question about WPS I think I tried it once and
+    it didn&#x27;t work and never tried again. No one in the room with me knows what
+    it even is (push a button to join wifi no password).<p>I refuse to buy a printer
+    without ethernet. Some wifi printers will never shut off their hotspot direct
+    printing.
+  score: 0
+  posted_at: '2026-12-12T22:24:35Z'
+- id: '50870458'
+  parent_id: '50869568'
+  author: UnserMannInK
+  text: "&gt; It&#x27;s more hassle to get the QR scanner into the iOS control center
+    (when it&#x27;s missing).<p>No need to do so, the camera app has been handling
+    QR codes perfectly fine for some time now."
+  score: 0
+  posted_at: '2026-12-12T22:29:11Z'
+- id: '50870477'
+  parent_id: '50869823'
+  author: ssl-3
+  text: My Brother MFC-L2750DW came to me in 2020 (still on first cartridge), and
+    AFAICT that model was released in 2017.<p>It still sees firmware updates every
+    now and then.  I just accepted another one when I walked over to see what model
+    it actually is.<p>(It does not support TLS 1.3; it tops out at TLS 1.2.)
+  score: 0
+  posted_at: '2026-12-12T22:30:44Z'
+- id: '50870505'
+  parent_id: '50869760'
+  author: PhilipRoman
+  text: This is not an issue in practice. The firmware still has the final say on
+    most critical aspects, like channel availability, etc. For everything else, userspace
+    control is fine from regulatory POV.
+  score: 0
+  posted_at: '2026-12-12T22:33:10Z'
+- id: '50870534'
+  parent_id: '50870099'
+  author: br0ceph
+  text: |-
+    sigh...
+    2question: is ssh safe naked on the lan? if it is, is it also safe on wan?
+  score: 0
+  posted_at: '2026-12-12T22:36:04Z'
+- id: '50870544'
+  parent_id: '50870086'
+  author: JoshTriplett
+  text: That&#x27;s what password managers are for. Or, for devices like TVs, that&#x27;s
+    what &quot;scan the QR code&quot; or &quot;enter the short pairing code on a device
+    on the same network that has the long password&quot; is for.
+  score: 0
+  posted_at: '2026-12-12T22:36:46Z'
+- id: '50870591'
+  parent_id: '50869769'
+  author: PhilipRoman
+  text: 'The term &#x27;firmware&#x27; is overloaded, some people use it to refer
+    to things like embedded Linux images, while others reserve it for code running
+    outside the main CPU, on the chip itself.<p>&gt; Unlike mt76, mt_wifi does not
+    use hostapd: it runs authentication, the 4-way handshake, SAE and WPS inside the
+    kernel.<p>This is the stupid part. The card should integrate with common nl80211
+    API (even if it requires vendor extensions) and use the common linux wifi stack.'
+  score: 0
+  posted_at: '2026-12-12T22:41:06Z'
+- id: '50870686'
+  parent_id: '50870099'
+  author: Gigachad
+  text: Best practice has always been a zero trust assumption. The local network should
+    be as trusted as the public internet. Even without this exploit you could very
+    well have iot or guest devices running residential proxies.<p>Each device on the
+    network should be authenticating everything as if it was directly exposed to the
+    internet.
+  score: 0
+  posted_at: '2026-12-12T22:49:50Z'
+- id: '50870721'
+  parent_id: '50870088'
+  author: akerl_
+  text: I don’t know why you’re so intent on trying this approach.<p>The actual researcher
+    has already replied upstream calling out the specific difference in how the negotiation
+    is handled, which is helpful in understanding what the correct implementation
+    looks like.<p>At this point it feels like you’re just looking for a reason that
+    my follow up question isn’t valid, and I can’t figure out why.
+  score: 0
+  posted_at: '2026-12-12T22:53:14Z'
+- id: '50870799'
+  parent_id: '50870591'
+  author: ssl-3
+  text: 'I refer to firmware as something that&#x27;s relatively unchanging by intent,
+    compared to software.  Firmware is less malleable and adjustable than software
+    is.  (And hardware is anything you can kick.)<p>That&#x27;s not a finely-defined
+    line, and I&#x27;m not sure that it has to be in order to understand and reasonably
+    communicate that the box with antennas has <i>stuff</i> inside of it that may
+    contain vulnerabilities.  :)<p>---<p>Anyway, that box with antennas, and its <i>stuff</i>.  It
+    doesn&#x27;t really matter to the owner of such a box whether it runs mt76, mt_wifi,
+    hostapd, or some other combination of things.<p>If this box has a vulnerability
+    and it can&#x27;t be patched, then one must decide whether to accept that vulnerability
+    or replace it.  This decision remains the same whether someone has labeled it
+    as a firmware issue, a software issue, or a hardware issue.<p>(And no, hostapd
+    is not magically immune to issues.  It&#x27;s had at least its fair share of CVEs,
+    too.)<p>---<p>And none of that answers the question:  If the box-with-antennas
+    is just a dumb radio-to-wire media converter with store-and-forward repeater,
+    then which part of the resulting system controls access to it?<p>(In some of the
+    old days of analog 2-way radio repeaters, sometimes we&#x27;d control access with
+    PL tones.  This didn&#x27;t always work very well.)'
+  score: 0
+  posted_at: '2026-12-12T23:01:42Z'
+- id: '50870849'
+  parent_id: '50869325'
+  author: sam1714
+  text: That&#x27;s the <i>thin MAC</i> stack that PCs have been using since sometime
+    in the XP era.<p>For computers, the benefits are that it shifts processing power
+    from chipset to the CPU (saves money), and since Windows Vista (IIRC), Microsoft
+    provides the stack so there&#x27;s only one set of bugs to work around.<p>The
+    issues are for embedded systems, there&#x27;s increased power having to wake the
+    applications processor and interface for every packet. That&#x27;s why phones
+    use the traditional <i>full&#x2F;fat MAC</i>. The chipset itself handles the majority
+    of broadcast&#x2F;multicast packets, saving power.<p>It&#x27;s harder to scale
+    for APs rather than your MAC coming along per radio, and you&#x27;re not saving
+    money there.<p>Wi-Fi has become somewhat ossified because everybody just tests
+    against Microsoft and the phone vendor stacks. And Microsoft drags their feet
+    on new features; 6 GHz is not supported on Windows 10, if you want Wi-Fi 7, you
+    need Windows 11 24H2.
+  score: 0
+  posted_at: '2026-12-12T23:08:45Z'
+- id: '50870865'
+  parent_id: '50868552'
+  author: akerl_
+  text: It does look like the Unifi U7 Pro and XG are a Qualcomm chip instead of Mediatek.<p>I
+    am taking a deep sigh of relief; I happened to migrate to those less than a month
+    ago.
+  score: 0
+  posted_at: '2026-12-12T23:10:28Z'
+- id: '50870892'
+  parent_id: '50870544'
+  author: Avamander
+  text: Those described solutions haven&#x27;t been around that long nor been that
+    widespread compared to WPS to be fair here.
+  score: 0
+  posted_at: '2026-12-12T23:14:03Z'
+- id: '50870912'
+  parent_id: '50870505'
+  author: Avamander
+  text: "&gt;  The firmware still has the final say on most critical aspects, like
+    channel availability, etc.<p>That approach has its own problems, such as Intel
+    half-baking these features in, neutering the hardware for vast majority of users
+    with no fix in sight."
+  score: 0
+  posted_at: '2026-12-12T23:16:07Z'
+- id: '50870952'
+  parent_id: '50869876'
+  author: mzajc
+  text: I was putting a password into an IoT device with only a handful of buttons
+    just yesterday, and it was not a pleasant experience, must&#x27;ve taken around
+    5 minutes including the double-check. WPS is much faster, especially because the
+    button push can be triggered from LuCI on OpenWRT.<p>Assuming no MITM, you get
+    a unique 32-byte PSK on both ends. It&#x27;s plenty secure, but it won&#x27;t
+    work with WPA3 :(<p>It&#x27;s a shame that WPS (especially push button) gets so
+    much bad rep from insecure and poorly thought-out implementations. The concept
+    of wirelessly assigning per-device keys with the option to revoke them seems very
+    appealing to me.
+  score: 0
+  posted_at: '2026-12-12T23:20:37Z'
+- id: '50870992'
+  parent_id: '50869472'
+  author: inquirerGeneral
+  text: I remember when I finally found out what WPS was I thought wow that seems
+    like something I would totally use over and over again if I actually ever used
+    it once.
+  score: 0
+  posted_at: '2026-12-12T23:25:52Z'
+- id: '50870995'
+  parent_id: '50869360'
+  author: therein
+  text: I used to bruteforce it back in the day, successfully.
+  score: 0
+  posted_at: '2026-12-12T23:26:23Z'
+- id: '50871038'
+  parent_id: '50870799'
+  author: PhilipRoman
+  text: It&#x27;s quite ironic that firmware nowadays is often loaded from the host
+    PC upon hotplug, so it&#x27;s even more malleable than the &quot;software&quot;
+    kernel.
+  score: 0
+  posted_at: '2026-12-12T23:31:54Z'
+- id: '50871074'
+  parent_id: '50869876'
+  author: bahmboo
+  text: Everytime I&#x27;ve set up a new WAP the unique password is printed on that
+    device that&#x27;s elsewhere. The idea is that once you are there pressing a button
+    is easier. I usually take a picture of it anyway because I can&#x27;t read it.
+    Then that photo gets uploaded to Google or Apple but I digress.
+  score: 0
+  posted_at: '2026-12-12T23:37:41Z'
+- id: '50871261'
+  parent_id: '50869379'
+  author: bigfatkitten
+  text: A moral duty perhaps, but in practice it’s not something into which they invest
+    any particular effort. Compromised CPE is already an enormous problem.
+  score: 0
+  posted_at: '2026-12-13T00:04:37Z'
+- id: '50871329'
+  parent_id: '50870534'
+  author: peddling-brink
+  text: Yes. It has its own layer of encryption.
+  score: 0
+  posted_at: '2026-12-13T00:12:08Z'
+- id: '50871427'
+  parent_id: '50867581'
+  author: nly
+  text: I think my AP is MediaTek based and hasn&#x27;t seen a firmware update since
+    2023. It&#x27;s a powerline bridge also, so no hope of OpenWRT support.
+  score: 0
+  posted_at: '2026-12-13T00:24:11Z'
+- id: '50871506'
+  parent_id: '50871038'
+  author: ssl-3
+  text: It can be malleable.<p>It can also be hardened and embrittled, whereby changing
+    it breaks the cryptographic signing and the changed version doesn&#x27;t work
+    at all.
+  score: 0
+  posted_at: '2026-12-13T00:34:53Z'
+- id: '50871643'
+  parent_id: '50867581'
+  author: KennyBlanken
+  text: This trend of thumbing your nose at responsible disclosure has to got to stop.<p>It&#x27;s
+    not perfect, but it&#x27;s better than telling the world that millions upon millions
+    of devices are vulnerable and leaving everyone scrambling to get things patched.
+  score: 0
+  posted_at: '2026-12-13T00:52:30Z'
+- id: '50871755'
+  parent_id: '50870477'
+  author: selectodude
+  text: They’re on top of making sure you can’t use third party toner.
+  score: 0
+  posted_at: '2026-12-13T01:08:37Z'
+- id: '50871836'
+  parent_id: '50871643'
+  author: octoberfranklin
+  text: The term &quot;responsible disclosure&quot; got hijacked to mean &quot;let
+    the vendor decide when disclosure happens.&quot;<p>Leaving the timeline up to
+    the vendor is <i>totally irresponsible</i>.  Even Google agrees with this.
+  score: 0
+  posted_at: '2026-12-13T01:20:42Z'
+- id: '50871844'
+  parent_id: '50869393'
+  author: octoberfranklin
+  text: alwayshasbeen.jpeg<p>Plus, LLM tokenstreams are low-bandwidth enough that
+    you can run them over cellular, even with crappy coverage, and basically never
+    hit plan caps.  We are in the era of LLM-assisted wardriving.
+  score: 0
+  posted_at: '2026-12-13T01:22:02Z'
+- id: '50871874'
+  parent_id: '50869845'
+  author: janc_
+  text: 'And the real gem is at the bottom:<p><i>Bonus: GL.iNet&#x27;s firmware has
+    an SQL injection through the DHCP host name. It is outside the driver. GL.iNet
+    patched dnsmasq so that it no longer validates host names, and a daemon that runs
+    as root (gl_clients_update) pastes the host name into an SQL statement without
+    escaping it. In an emulation of firmware 4.9.1, a host name with SQL in it created
+    a table in the router&#x27;s client database and created root-owned files at paths
+    it named. The daemon&#x27;s code is the same in 4.11.4 and its dnsmasq still accepts
+    such a host name, but I didn&#x27;t run it there or on my router.</i><p>Bobby
+    Tables&#x27; Dhcp2Root ?'
+  score: 0
+  posted_at: '2026-12-13T01:25:21Z'
+- id: '50871965'
+  parent_id: '50870686'
+  author: cyberax
+  text: This works for laptops but not for my weather station or air quality monitor.
+    Or even a printer.
+  score: 0
+  posted_at: '2026-12-13T01:43:44Z'
+- id: '50872011'
+  parent_id: '50871643'
+  author: janc_
+  text: To be fair, they also mention that other vulnerabilities that were disclosed
+    &amp; patched by MediaTek were never fixed in most of the OEM firmwares, so no
+    matter what there will be millions upon millions of vulnerable devices around…
+  score: 0
+  posted_at: '2026-12-13T01:49:26Z'
+- id: '50872026'
+  parent_id: '50868552'
+  author: flyinghamster
+  text: The older Unifi AC Lite (24V passive PoE) is Qualcomm-based. <i>breathes sigh
+    of relief, for now at least</i>
+  score: 0
+  posted_at: '2026-12-13T01:51:37Z'
+- id: '50872125'
+  parent_id: '50869360'
+  author: justsomehnguy
+  text: 'ITT: &quot;it [never] happens to me means it [never] happens to anyone&quot;'
+  score: 0
+  posted_at: '2026-12-13T02:07:09Z'
+- id: '50872131'
+  parent_id: '50871755'
+  author: ssl-3
+  text: I&#x27;m very interested in reviewing all non-anecdotal evidence that supports
+    this claim.
+  score: 0
+  posted_at: '2026-12-13T02:08:20Z'
+- id: '50872177'
+  parent_id: '50870892'
+  author: JoshTriplett
+  text: Of course. It&#x27;s understandable why it made some sense at the time. And
+    it&#x27;s understandable why it makes less sense now.
+  score: 0
+  posted_at: '2026-12-13T02:17:36Z'
+- id: '50872274'
+  parent_id: '50869361'
+  author: br0ceph
+  text: Theres actually very few truly open systems out there.<p>Most modern systems
+    require blobz to initialize the hardware.<p>even systems with opensource bios,
+    and diy boards like the PIs and RiscV dev stuff, have alot of mandatory closed
+    source software.
+  score: 0
+  posted_at: '2026-12-13T02:35:24Z'
+- id: '50872284'
+  parent_id: '50871329'
+  author: br0ceph
+  text: Is that a joke lol<p>Literally this thread is about a bypass of an encryption
+    based access control<p>my question is wether its safe to allow ssh service on
+    an untrusted network. and does lan qualify as an untrusted network (as per the
+    poster one post up)
+  score: 0
+  posted_at: '2026-12-13T02:38:35Z'
+- id: '50872336'
+  parent_id: '50871643'
+  author: JJJollyjim
+  text: the vendor in this case has proven itself unable to get fixes out.
+  score: 0
+  posted_at: '2026-12-13T02:47:24Z'
+- id: '50872355'
+  parent_id: '50867581'
+  author: haukem
+  text: |-
+    A similar flaw was discovered in the Broadcom home router wifi stack too.
+    &gt; One Parser, Two Bugs, Many Routers: Exploiting Broadcom WiFi Across eCos and Linux
+    article: <a href="https:&#x2F;&#x2F;quentinkaiser.be&#x2F;security&#x2F;2026&#x2F;10&#x2F;16&#x2F;one-parser-two-bugs&#x2F;" rel="nofollow">https:&#x2F;&#x2F;quentinkaiser.be&#x2F;security&#x2F;2026&#x2F;10&#x2F;16&#x2F;one-parser-two-...</a>
+    hacker news: <a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50122058">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50122058</a><p>The Broadcom one allowed unauthenticated wireless remote code authentication.
+    It has no CVE number, because Broadcom thinks it is not necessary. Broadcom advised their customers to upgrade to a new SDK which uses hostapd some years ago, many did not do that.
+    The author thinks more than 1M devices in Belgium alone are affected.
+  score: 0
+  posted_at: '2026-12-13T02:49:48Z'
+- id: '50872377'
+  parent_id: '50869760'
+  author: haukem
+  text: 'The OpenWrt One is FCC approved with the open source wifi driver from mainline
+    Linux. The firmware running on the wifi chip is closed source, like it is for
+    all modern wifi chips.<p>From The SFC announcement:<p>&gt; This new product has
+    completed full FCC compliance tests; it&#x27;s confirmed that OpenWrt met all
+    of the FCC compliance requirements. Industry “conventional wisdom” often argues
+    that FCC requirements somehow conflict with the software right to repair. SFC
+    has long argued that&#x27;s pure FUD. We at SFC and OpenWrt have now proved copyleft
+    compliance, the software right to repair, and FCC requirements are all attainable
+    in one product!<p><a href="https:&#x2F;&#x2F;sfconservancy.org&#x2F;news&#x2F;2024&#x2F;nov&#x2F;29&#x2F;openwrt-one-wireless-router-now-ships-black-friday&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;sfconservancy.org&#x2F;news&#x2F;2024&#x2F;nov&#x2F;29&#x2F;openwrt-one-wirel...</a><p>Certification
+    documents: <a href="https:&#x2F;&#x2F;one.openwrt.org&#x2F;hardware&#x2F;certification&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;one.openwrt.org&#x2F;hardware&#x2F;certification&#x2F;</a>'
+  score: 0
+  posted_at: '2026-12-13T02:53:11Z'
+- id: '50872475'
+  parent_id: '50870544'
+  author: imabanana
+  text: If your device already knew the password you wouldn&#x27;t need to enter it.
+  score: 0
+  posted_at: '2026-12-13T03:10:38Z'
+- id: '50872479'
+  parent_id: '50869568'
+  author: imabanana
+  text: Now I&#x27;m thinking they should make routers with QR code LCD screens on
+    top, that activate and show the password-code when you press a button.
+  score: 0
+  posted_at: '2026-12-13T03:11:31Z'
+- id: '50872555'
+  parent_id: '50867581'
+  author: imabanana
+  text: So all routers using this chipset are trivially hacked into?
+  score: 0
+  posted_at: '2026-12-13T03:25:37Z'
+- id: '50872580'
+  parent_id: '50872377'
+  author: za_creature
+  text: Not sure what you&#x27;re arguing for. If I wanted blobs I&#x27;d use DD-WRT.
+    Sure it&#x27;s better than nothing and it breaks this particular attack, but it&#x27;s
+    still not the full story. You have some unverifiable code running in response
+    to radio waves that&#x27;s hooked up to your memory bus and can trigger interrupts.
+  score: 0
+  posted_at: '2026-12-13T03:30:12Z'
+- id: '50872772'
+  parent_id: '50869360'
+  author: SoftTalker
+  text: I&#x27;ve tried to use it. It&#x27;s never worked for me.
+  score: 0
+  posted_at: '2026-12-13T04:12:53Z'
+- id: '50872786'
+  parent_id: '50869823'
+  author: schmichael
+  text: Other than briefly needing their Scanner driver for Linux, I have never used
+    Brother&#x27;s client&#x2F;driver software. AFAIK Brother printers Just Work on
+    macOS and Linux (I have not owned or used Windows in 20+ years).<p>I have no idea
+    what protocol it speaks. If it gets hacked due to using SSL3.0 with RC4-40-MD5,
+    I assume I&#x27;ll find out somehow, but until there&#x27;s evidence I really
+    couldn&#x27;t care less. I have it on a power switch and leave it off most of
+    the time anyway.
+  score: 0
+  posted_at: '2026-12-13T04:14:54Z'
+article:
+  url: https://www.openwall.com/lists/oss-security/2026/12/12/5
+  title: |-
+    oss-security - MediaTek mt_wifi AP driver: WPA2/WPA3 authentication bypass, SAE key
+     recovery, pre-auth DoS, and more
+  fetch_status: success
+  content: "| [![Openwall](/logo.png)](/) | |\n\n| \n\n| [Follow @Openwall on Twitter
+    for new release announcements and other news](https://twitter.com/openwall) |\n\n
+    |\n\n[[\\<prev]](4) [[next\\>]](6) [[day]](.) [[month]](..) [[year]](../..) [[list]](../../..)\n\n
+    \   Message-ID: <CAHhJDrfNLGrP35vxUFWdsVeSR3xn6TG-978mtZq8y6nYMTzO-g@mail.gmail.com>\n
+    \   Date: Sat, 12 Dec 2026 09:22:04 +0300\n    From: Mohammed al-Ramadany <me@...jective.work>\n
+    \   To: oss-security@...ts.openwall.com\n    Subject: MediaTek mt_wifi AP driver:
+    WPA2/WPA3 authentication bypass, SAE key\n     recovery, pre-auth DoS, and more\n
+    \   \n    Hi,\n    \n    A note on topicality first: mt_wifi is MediaTek's proprietary
+    Wi-Fi\n    access point driver, not open source software. I'm posting here\n    because
+    it ships in the stock firmware of many routers that people on\n    this list run
+    or support (GL.iNet, ASUS, Xiaomi, TP-Link, Cudy and\n    others), and because
+    the practical fix for many of them is to move to\n    OpenWrt and the open source
+    mt76 driver. If that is off-topic, please\n    drop this message.\n    \n    Unlike
+    mt76, mt_wifi does not use hostapd: it runs authentication, the\n    4-way handshake,
+    SAE and WPS inside the kernel.\n    \n    The issues below were run over the air
+    against my own GL.iNet GL-MT6000\n    on firmware 4.11.4 (mt_wifi 7.6.7.1), from
+    a device that does not know\n    the Wi-Fi password. This is published without
+    prior coordination.\n    \n    1. Authentication bypass (WPA3 and WPA2), in two
+    steps.\n    \n       a. An association request that carries a WPS vendor element\n
+    \         (dd 04 00 50 f2 04) is accepted without validating its RSN\n          element,
+    on any network with a visible SSID that is not\n          WEP/TKIP-only. WPS does
+    not have to be enabled.\n    \n       b. A refused association leaves its AKM
+    on the station entry. A\n          second association through (a) then starts
+    a 4-way handshake in\n          which the PMK is 32 zero bytes and both addresses
+    are\n          00:00:00:00:00:00. Message 1 is never sent, but the ANonce comes\n
+    \         from GenRandom(), which is PRF-SHA1 keyed with 32 zero bytes over\n
+    \         a MAC address and jiffies. The tick is recovered from any\n          ordinary
+    message 1. The handshake completed after 32 to 40\n          guesses, followed
+    by a DHCP lease. Works on WPA3-only (PMF\n          required) and on WPA2-PSK;
+    on WPA2 no legitimate client is\n          needed.\n    \n    2. Authentication
+    bypass by reusing a stale SAE login. Association\n       from the MAC address
+    of a WPA3 client that logged in earlier and\n       has left is accepted with
+    no SAE exchange and no PMKID. The\n       handshake then runs with a zero PMK
+    and the real addresses, so\n       nothing has to be guessed.\n    \n    3. Unauthenticated
+    frame injection. Plaintext data frames are accepted\n       between association
+    and the end of the 4-way handshake on WPA2, and\n       from a station associated
+    through 1a. The WPA2 case is\n       CVE-2025-20674 (DEVCORE); the fix in MediaTek's
+    7.6.7.3 source is\n       in none of the 7.6.x firmware images I examined.\n    \n
+    \   4. Passive recovery of WPA3 session keys. RandomByte() is a 32-bit\n       LFSR
+    seeded once from jiffies. The AP's SAE rand and mask are 64\n       consecutive
+    output bytes, and their sum is sent in the clear as the\n       commit scalar.
+    Searching all 2^32 states takes about 10 seconds and\n       gives the PMK of
+    a captured WPA3 login without the password. The\n       generator is known from
+    WPS (CVE-2023-32831, pixiewps); its use for\n       SAE is, as far as I can tell,
+    not.\n    \n    5. Predictable group key. The group master key equals the group
+    nonce\n       (both from GenRandom in the same tick). See Vanhoef and Piessens,\n
+    \      USENIX Security 2016.\n    \n    6. Client disconnection that bypasses
+    PMF.\n    \n       a. One spoofed Authentication frame deletes a connected client's\n
+    \         station entry: algorithm 1 to the client's own BSS, or algorithm\n          0
+    to another BSS of the same AP. Related: CVE-2024-20137.\n    \n       b. One 4-address
+    data frame naming another client as Address 4\n          deletes that client's
+    entry. GL.iNet 4.11.x requires a completed\n          handshake from the sender;
+    a session from 1b satisfies that.\n    \n    7. Pre-authentication denial of service
+    (router reboot).\n    \n       a. NULL pointer dereference in build_owe_dh_ie():
+    an association\n          request that lists the OWE AKM without a Diffie-Hellman
+    element.\n          Two frames on a WPA2 network, three on WPA3-only. OWE does
+    not\n          have to be enabled.\n    \n       b. NULL pointer dereference in
+    WPABuildPairMsg4(): an unencrypted\n          EAPOL-Key frame shaped like message
+    3, sent to the AP after a\n          WPA2 association. Three frames.\n    \n    8.
+    PMF bypass for action frames. The robustness check uses the\n       category byte
+    as received; the dispatcher clears its top bit.\n       Category 0x85 is treated
+    as not robust and handled as category 5.\n    \n    The write-up lists 47 further
+    issues found by fuzzing the driver in\n    emulation and by reading the binary,
+    17 of them memory safety bugs.\n    Some match CVEs that MediaTek has published;
+    the fixes are mostly\n    absent from shipped firmware.\n    \n    In the firmware
+    images I examined, none fixes 1, 2, 4, 7 or 8.\n    \n    Write-up, with links
+    into copies of the driver source that third\n    parties have published:[https://subjective.work/blog/saenguine/en.html](https://subjective.work/blog/saenguine/en.html)Mohammed\n\n[Powered
+    by blists](https://www.openwall.com/blists/) - [more mailing lists](https://lists.openwall.net)\n\nPlease
+    check out the[Open Source Software Security Wiki](https://oss-security.openwall.org/wiki/),
+    which is counterpart to this[mailing list](https://oss-security.openwall.org/wiki/mailing-lists/oss-security).\n\nConfused
+    about [mailing lists](/lists/) and their use?[Read about mailing lists on Wikipedia](https://en.wikipedia.org/wiki/Electronic_mailing_list)and
+    check out these[guidelines on proper formatting of your messages](https://www.complang.tuwien.ac.at/anton/mail-news-errors.html)."
+  error:
+  fetched_at: '2026-12-13T05:50:55Z'
+archived_at: '2026-12-13T05:51:02Z'

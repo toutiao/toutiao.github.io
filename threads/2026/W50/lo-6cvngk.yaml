@@ -1,0 +1,144 @@
+---
+post:
+  id: lo-6cvngk
+  source: lobsters
+  title: We can do better than realloc
+  url: https://belkadan.com/blog/2026/12/realloc/
+  hn_url: https://lobste.rs/s/6cvngk
+  score: 18
+  author: carlana
+  posted_at: '2026-12-12T19:18:59Z'
+  fetched_at: '2026-12-13T05:51:02Z'
+  article_url: https://belkadan.com/blog/2026/12/realloc/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-13T05:51:02Z'
+  raw_comment_count: 3
+  tags:
+  - rust
+comments:
+- id: lo-vxjisn
+  parent_id: '0'
+  author: david_chisnall
+  text: 'There’s a bigger reason to just give up on realloc: if you want good performance
+    on a modern system, you are going to use a sizeclass-based allocator. There is
+    never an operation that resizes an allocation when you have a sizeclass allocator,
+    there is only an equivalent of malloc_usable_size and a no-op if the size is less
+    than the requested size. The API you therefore want is simply one that queries
+    the size of the allocation and allows the object to fill that space.'
+  score: 13
+  posted_at: '2026-12-12T20:49:31Z'
+- id: lo-gmssg8
+  parent_id: '0'
+  author: fanf
+  text: |-
+    Yes, with the caveat that many existing C allocator APIs don’t interact well with pointer provenance and bounds-aware compiler analysis, as discussed here previously. That is presumably why the article says it needs support from LLVM, not just the allocator. For instance, mi_expand() returns a pointer at the same address but with updated provenance and bounds (it can use the alloc_size attribute), whereas xallocx() returns the available size but there isn’t an attribute it can use to update the compiler’s idea of the pointer’s implicit state.
+    An allocator should have shrink-in-place as well as expand-in-place, so it can tell its caller if something like Vec::shrink_to_fit() is able to save memory, or if it might as well keep the same capacity.
+  score: 3
+  posted_at: '2026-12-12T22:25:06Z'
+- id: lo-qwazrw
+  parent_id: '0'
+  author: kornel
+  text: |-
+    I don't think that's relevant. The fixed size classes are for small allocations, which should be cheap to copy anyway.
+    The growth that gets expensive to copy exceeds the small pooled allocs and is based on allocating pages, and that's where the allocator could be smart extending it as much as the address space allows.
+  score: 1
+  posted_at: '2026-12-13T03:04:50Z'
+article:
+  url: https://belkadan.com/blog/2026/12/realloc/
+  title: We can do better than realloc // -dealloc
+  fetch_status: success
+  content: "# [![-dealloc](https://belkadan.com/blog/images/blog-banner)](https://belkadan.com/blog)\n\n#
+    [Technical](https://belkadan.com/blog/technical)\n\n &nbsp; \n« [ROSE-9?](https://belkadan.com/blog/2026/08/ROSE-9/)\n\n«
+    [Type Erasure in Rust](https://belkadan.com/blog/2023/10/Type-Erasure-in-Rust/?tag=rust)\n\n##
+    [We can do better than realloc](#)\n\n> Every time I think realloc might be the
+    answer, I look up its behavior and shake my head. Baking the memcpy into the semantics
+    is just so, so bad. - [Doug Gregor](https://sfba.social/@dgregor79/116292107053109109)\n\nThe
+    C and POSIX standards define a few functions for managing heap-allocated memory.\n\n-
+    `malloc`, which allocates memory on the heap\n- `calloc`, which does an overflow-checking
+    multiplication before allocating the memory and zeroes it out after\n- `aligned_alloc`
+    (and `posix_memalign`), which guarantees the memory you get has a certain alignment
+    instead of just trusting that `malloc`’s is good enough\n- `free`, which returns
+    the memory to the heap\n\nThis is all you really need—well, actually, `aligned_alloc`
+    and `free` are all you really need—but it leaves two possibilities on the table:\n\n-
+    you asked for too much memory\n- you asked for too little memory\n\nTo address
+    this, C and POSIX also specify one additional function:\n\n- `realloc`, which
+    acts like `malloc`+`memcpy`+`free`, except _sometimes_ it can just expand (or
+    shrink) your original allocation in-place. Hooray, optimization!\n\n`realloc`
+    does have a _number_ of problems, several around various edge cases:\n\n- what
+    happens when you pass `0` as the new length? (does the caller have to free the
+    result afterwards or not?)\n- what happens when allocation fails?\n- what happens
+    if you pass `NULL`? (okay, this one actually has a reasonable answer, it just
+    behaves like `malloc` then)\n\nBut the bigger problem is that if you wanted to
+    use `malloc`+`memcpy`+`free`, you could have just done that, likely with greater
+    knowledge of how much you actually want to memcpy. The reason people want to use
+    realloc is because of that optimization path, where the allocation is updated
+    in-place. And that _is_ a useful optimization in a lot of cases!\n\n_This post
+    was prompted by me griping about Rust’s recently-stabilized [Allocator](https://doc.rust-lang.org/std/alloc/trait.Allocator.html)
+    API and someone else asking “what’s wrong with `realloc`?” None of this is novel,
+    just accumulated insight from others over years working on compilers and low-level
+    libraries. It’s probably been written up before, even, but this is my version;
+    if you find others, send them to me and I’ll link them._\n\n### Okay we are all
+    caught up now\n\n#### We can do better\n\nWhen resizing a vector (Rust Vec, Swift
+    Array, Zig ArrayList), realloc’s behavior is pretty close to ideal. But that isn’t
+    always true; as a simple example, expanding a hashtable requires moving the items
+    around to the positions appropriate for the new table size. In this case, the
+    “memcpy” part of the realloc slow path is wasted work! Not only are some of the
+    entries in the hashtable unoccupied, but if you already have an in-place post-realloc
+    adjustment algorithm available, it works just as well as a _cross-allocation_
+    adjustment algorithm. So a hashtable expand would ideally look something like
+    this:\n\n    if expand(buckets, new_size) {\n      rehash(buckets, old_size, buckets,
+    new_size)\n    } else {\n      let new_buckets = alloc(new_size)\n      fill(new_buckets,
+    EMPTY)\n      rehash(buckets, old_size, new_buckets, new_size)\n      free(buckets)\n
+    \     buckets = new_buckets\n    }\n\nNow, you might say this is a micro-optimization,
+    and you wouldn’t be wrong. But data structures are exactly where micro-optimizations
+    can make a real difference. Still, if that doesn’t convince you, there is a correctness
+    argument to be made as well.\n\n#### We can _promise_ better\n\nThe other consequence
+    of realloc formally doing a new allocation is that…the contents of the allocation
+    are no longer at the same address! Which wouldn’t matter so much except that _pointers
+    exist._ Expanding an existing allocation would mean that existing objects would
+    keep their addresses, and that means pointers to them don’t need to be updated
+    or recreated.\n\nNow, this still has to be used carefully. Extending an allocation
+    in-place can _fail_ (e.g. if there’s already something immediately following the
+    existing allocation!), but whatever reason you originally had for _wanting_ to
+    expand the allocation didn’t go away. But what you do about it might be different;
+    in a [rope](https://en.wikipedia.org/wiki/Rope_(data_structure)) data structure,
+    for example, failure to extend an existing allocation could mean adding a new
+    link in the chain rather than replacing an existing one. For a C++ vector containing
+    types that are [non-trivial to move](https://isocpp.org/files/papers/P2786R13.html#basic.ideas),
+    reallocating the buffer in a new place _requires_ that custom code be run to move
+    the objects rather than `memcpy`. (The most common reason for this is that the
+    object is self-referential, i.e. it has a pointer referring to something within
+    its own bounds.) As is, realloc cannot be used with such types, dropping that
+    fast path on the floor. Basically, by doing less, we can make stronger guarantees,
+    which in turn makes the API suitable for a broader set of use cases.\n\n### A
+    survey\n\nAs I mentioned above, none of this is new. People have known that `expand`
+    is a better API for a long time, and consequently a lot of them have done something
+    about it!\n\n| Windows | [`_expand`](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/expand?view=msvc-170)
+    |\n| mimalloc (Microsoft) | [`mi_expand`](https://microsoft.github.io/mimalloc/group__malloc.html#ga19299856216cfbb08e2628593654dfb0)
+    |\n| jemalloc | [`xallocx`](http://jemalloc.net/jemalloc.3.html) |\n| Zig | [`Allocator.resize`](https://ziglang.org/documentation/master/std/#std.mem.Allocator.resize)
+    |\n| glibc | [❌](https://sourceware.org/glibc/manual/latest/html_node/Summary-of-Malloc.html)
+    |\n| Apple | [❌](https://github.com/apple-oss-distributions/libmalloc/blob/libmalloc-812.100.31/man/malloc.3)
+    |\n\nUnfortunately, it’s not in the [C standard](https://www.open-std.org/jtc1/sc22/wg14/www/projects#9899),
+    though it was [proposed back in _2004_](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1085.htm#resize_alloc).
+    It’s not in [POSIX](https://pubs.opengroup.org/onlinepubs/9799919799/functions/malloc.html#tag_17_322_10)
+    either, since there doesn’t _quite_ seem to be a common interface for it. And
+    it’s not in Rust’s Allocator API, though it [may get added in the future](https://github.com/rust-lang/wg-allocators/issues/40).
+    And every time I see it, it’s just a little more frustrating that it’s not there.\n\n###
+    What’s the holdup?\n\nFor Rust, they’re [worried about the current compiler assumptions](https://github.com/rust-lang/rust/pull/156882):\n\n>
+    Notably, in-place growing and/or shrinking without invalidating preexisting pointers
+    (i.e. actually changing the size of the allocation in the abstract machine) needs
+    proper support from LLVM which may not happen in the near future.\n\nThis does
+    make me wonder whether Clang, an LLVM-based C compiler, is doing the correct thing
+    when interacting with C code that uses the `expand`/`resize` functions above.
+    (If any LLVM folks know where this is tracked, I’ll link it here.)\n\nIn any case,
+    there are _years_ of discussion around allocators in Rust, and I did not find
+    the _precise_ place where the in-place APIs were removed from the proposal, which
+    were there in the past. (Nor did I look very hard, nor do I want you to use an
+    LLM to look for me.) Don’t go shout at the Rust folks about this; they at least
+    left space for adding it in the future, since it can have a trivial default implementation
+    (“failed to resize”). If you _do_ want to get involved here, go ask—in a _friendly_
+    way—if there’s a way to help in one of their usual channels. A possible reference:
+    “[Support realloc without copying?](https://github.com/rust-lang/"
+  error:
+  fetched_at: '2026-12-13T05:51:02Z'
+archived_at: '2026-12-13T05:51:03Z'
