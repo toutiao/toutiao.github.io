@@ -5,14 +5,14 @@ post:
   title: We can do better than realloc
   url: https://belkadan.com/blog/2026/12/realloc/
   hn_url: https://lobste.rs/s/6cvngk
-  score: 18
+  score: 33
   author: carlana
   posted_at: '2026-12-12T19:18:59Z'
-  fetched_at: '2026-12-13T05:51:02Z'
+  fetched_at: '2026-12-13T21:01:42Z'
   article_url: https://belkadan.com/blog/2026/12/realloc/
   article_fetch_status: success
-  article_fetched_at: '2026-12-13T05:51:02Z'
-  raw_comment_count: 3
+  article_fetched_at: '2026-12-13T21:01:43Z'
+  raw_comment_count: 10
   tags:
   - rust
 comments:
@@ -25,7 +25,7 @@ comments:
     there is only an equivalent of malloc_usable_size and a no-op if the size is less
     than the requested size. The API you therefore want is simply one that queries
     the size of the allocation and allows the object to fill that space.'
-  score: 13
+  score: 20
   posted_at: '2026-12-12T20:49:31Z'
 - id: lo-gmssg8
   parent_id: '0'
@@ -33,7 +33,7 @@ comments:
   text: |-
     Yes, with the caveat that many existing C allocator APIs don’t interact well with pointer provenance and bounds-aware compiler analysis, as discussed here previously. That is presumably why the article says it needs support from LLVM, not just the allocator. For instance, mi_expand() returns a pointer at the same address but with updated provenance and bounds (it can use the alloc_size attribute), whereas xallocx() returns the available size but there isn’t an attribute it can use to update the compiler’s idea of the pointer’s implicit state.
     An allocator should have shrink-in-place as well as expand-in-place, so it can tell its caller if something like Vec::shrink_to_fit() is able to save memory, or if it might as well keep the same capacity.
-  score: 3
+  score: 9
   posted_at: '2026-12-12T22:25:06Z'
 - id: lo-qwazrw
   parent_id: '0'
@@ -41,8 +41,65 @@ comments:
   text: |-
     I don't think that's relevant. The fixed size classes are for small allocations, which should be cheap to copy anyway.
     The growth that gets expensive to copy exceeds the small pooled allocs and is based on allocating pages, and that's where the allocator could be smart extending it as much as the address space allows.
-  score: 1
+  score: 5
   posted_at: '2026-12-13T03:04:50Z'
+- id: lo-u3dxfc
+  parent_id: '0'
+  author: david_chisnall
+  text: |-
+    Small allocations are typically up to a chunk. And chunks are multiples of page sizes. After that you’re typically handed a set of pages, but the same applies. Allocating more pages after a large block may be possible but isn’t something allocators typically bother with because realloc on a huge allocation is incredibly rare and not something worth optimising for (if you’re doing huge allocations and don’t know the size you will need, you’re a niche use case and a general-purpose allocator will likely be far worse in performance than something custom using your specific workload knowledge).
+    Having allocations span a memory mapping is painful. On UNIX, mappings aren’t exposed as an abstraction in userspace, so you can mmap a page, mmap the page after it, and then munmap the same thing. But in Windows, they are part of the userspace API contract. If you map two pages, you must change their protection and unmap them in separate calls,  which means you have a load more bookkeeping to do.
+  score: 6
+  posted_at: '2026-12-13T10:54:00Z'
+- id: lo-klfzgw
+  parent_id: '0'
+  author: clubby789
+  text: I once tried to make use of in-place resizing in the Rust standard library;
+    it had to be reverted pretty swifttly because of the lack of allocator guarentees
+    in this area (and also because it may be UB).
+  score: 2
+  posted_at: '2026-12-13T15:19:30Z'
+- id: lo-neeu8o
+  parent_id: '0'
+  author: cmcaine
+  text: |-
+    The API you therefore want is simply one that queries the size of the allocation and allows the object to fill that space.
+
+    That sounds like the expand API that the blog post suggested.
+  score: 1
+  posted_at: '2026-12-13T16:08:41Z'
+- id: lo-4vezxa
+  parent_id: '0'
+  author: masklinn
+  text: |-
+    The suggested API is to extend an allocation in-place (e.g. mremap), but if you're in the "small" size classes of a modern allocator it's unlikely to ever succeed as with most growth patterns you'll be moved to the same size classes, in a different slab.
+    However if you can know what actual allocation size you got (and most allocators do have an API for that, though there's nothing standardised), then you can just use that as your allocated size rather than what you requested. The savings are not amazing because the round-up is rarely huge (under 100%), and is only going to be for relatively small allocations (a few kBs).
+  score: 1
+  posted_at: '2026-12-13T18:14:25Z'
+- id: lo-d5d9if
+  parent_id: '0'
+  author: masklinn
+  text: 'Right but that''s specifically using realloc, which is kind-of the article''s
+    point: in theory it does the job, but in practice it does too much and doesn''t
+    offer enough reliable guarantees.'
+  score: 1
+  posted_at: '2026-12-13T18:17:35Z'
+- id: lo-vdiqrt
+  parent_id: '0'
+  author: fanf
+  text: |-
+    Is there any consensus on what a replacement API should look like, taking into account provenance and so on? It’s easier to do the right thing with a size class allocator than a traditional allocator like glibc’s: with a size class allocator, a variable-sized data structure can use nallocx() or mi_good_size() to round the capacity before (re)allocation; but with a traditional allocator the allocated size depends on the pointer (not just the requested size).
+    Size classes are typically m << e for 1 <= m <= 7 so the rounding overhead is up to 12.5%
+    Note that malloc_usable_size() has been retrospectively redefined so that you must call realloc() before using the “usable” size, you can’t “just use” it. It is undefined behaviour to access an allocation beyond the originally requested size: compilers perform bounds-aware analysis using annotations on libc function declarations, and FORTIFY_SOURCE can extend these checks to run time, so this UB really can break programs in practice.
+  score: 2
+  posted_at: '2026-12-13T19:09:12Z'
+- id: lo-nng27e
+  parent_id: '0'
+  author: clubby789
+  text: The point being that I've previously felt the absence of these APIs internally
+    in Rust and would be very happy to see these be introduced.
+  score: 2
+  posted_at: '2026-12-13T19:45:23Z'
 article:
   url: https://belkadan.com/blog/2026/12/realloc/
   title: We can do better than realloc // -dealloc
@@ -141,4 +198,4 @@ article:
     “[Support realloc without copying?](https://github.com/rust-lang/"
   error:
   fetched_at: '2026-12-13T05:51:02Z'
-archived_at: '2026-12-13T05:51:03Z'
+archived_at: '2026-12-13T21:01:43Z'
