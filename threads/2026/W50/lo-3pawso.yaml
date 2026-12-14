@@ -5,14 +5,14 @@ post:
   title: Common Lisp data structures
   url: https://scotto.me/blog/2026-12-12-common-lisp-data-structures-v2/
   hn_url: https://lobste.rs/s/3pawso
-  score: 18
+  score: 25
   author: silcoon
   posted_at: '2026-12-12T13:26:46Z'
-  fetched_at: '2026-12-13T21:01:42Z'
+  fetched_at: '2026-12-14T12:55:48Z'
   article_url: https://scotto.me/blog/2026-12-12-common-lisp-data-structures-v2/
   article_fetch_status: success
-  article_fetched_at: '2026-12-13T21:01:45Z'
-  raw_comment_count: 6
+  article_fetched_at: '2026-12-14T12:55:51Z'
+  raw_comment_count: 12
   tags:
   - lisp
 comments:
@@ -27,7 +27,7 @@ comments:
     should default to some subset with 1/3 (?) the bindings (everything else marked
     as deprecated in user code) with a Clojure-compat API (using common get, set etc.
     functions on performant data structures instead of...
-  score: 5
+  score: 6
   posted_at: '2026-12-13T07:15:54Z'
 - id: lo-naupds
   parent_id: '0'
@@ -36,7 +36,7 @@ comments:
     I will never cease to be shocked that list, alist and plist are seriously discussed (beyond implementation details or historic curiosity) in the Common Lisp space.
 
     Strikes me as a similar (the same?) situation as C++, where the language is so old that there's different "strata" of increasing modernity and people keep falling back on older ones because that's what they've themselves learnt back in the day and hadn't kept up.
-  score: 2
+  score: 3
   posted_at: '2026-12-13T07:51:49Z'
 - id: lo-0yibt0
   parent_id: '0'
@@ -59,7 +59,7 @@ comments:
     people think lists are slow because of many small allocations. True for malloc/free, and false for sane Lisp: bump allocator takes a few instructions. Generational copying GC are born for lots of small allocations, and e.g. SBCL allocate CONS in dedicated area with no fragmentation.
 
     Many of my list slinging programs becomes slower when rewritten with arrays.
-  score: 9
+  score: 10
   posted_at: '2026-12-13T08:51:30Z'
 - id: lo-batpc3
   parent_id: '0'
@@ -87,7 +87,7 @@ comments:
 
     It breaks if you allocate between them, e.g. when using a loop calling a func to generate a list.
     Conses themselves are bigger (16 bytes) than the value they hold (8 bytes). sort also plays weirdly with them, relinking the conses. Even if next to each other, it's not like you could make a SIMD equivalent taking multiple conses per instruction nor use out of order execution, because you're limited by load latency (the next cdr depends on the last.)
-  score: 4
+  score: 5
   posted_at: '2026-12-13T13:16:20Z'
 - id: lo-owwb63
   parent_id: '0'
@@ -96,7 +96,7 @@ comments:
     What kind of programs only have 3 or less than dozens of things in a list?
 
     Where you attach data to something else. Short lists can also be used to enable indirection.
-  score: 2
+  score: 3
   posted_at: '2026-12-13T15:53:55Z'
 - id: lo-av5gr4
   parent_id: '0'
@@ -104,6 +104,90 @@ comments:
   text: Why allocate a whole hashmap if you’re keeping a tiny number of mappings?
   score: 2
   posted_at: '2026-12-13T17:15:36Z'
+- id: lo-huuqxi
+  parent_id: '0'
+  author: kchanqvq
+  text: |-
+    I'll upvote you, because yay lisp yay debate
+
+    have mine as well :)
+    I was kind of reminded of the C family myths but it look like that wasn't what you mean, apologies. IMO the original comment can stay there for C folks on this site though…
+
+    What kind of programs only have 3 or less than dozens of things in a list?
+
+    Not "only" but "mostly". Let me try again: defaulting to list is more convenient and gives better performance if most of your code is processing mostly small list.
+    My list-slinging program: term-rewriting applications, compilers
+    Also small mappings are very common. Basically, ad-hoc objects are small key-value maps. Like everything in JavaScript. I recall even Clojure idiomatically use this heavily.
+
+    No data will fit in that, only e.g. keys/headers.
+
+    Yeah I occasionally deal with some server prod stuff and of course no sane person would use list for "real data" that you want to query over. But it's not that most of my code are about accessing that data so I complain. I often want to e.g. do some macro/DSL (note a set of helper functions around accessing the data is also DSL), pass some small mapping around, parse some JSON (that fits well into alists of arrays), and using list is ergonomic enough.
+
+    (Clojure stores maps under 8 elements as flat arrays, then they become hash tries)) and then you don't have to teach/remember assoc/gethash/getf/aref
+
+    I believe newer SBCL hash tables basically do this. They're still more costly than alist, maybe skill issue? Ask them. The pattern is also reinvented in CL many time when the mappings are often small but can get large, maybe we should add it to serapeum or something…
+
+    locality pitfall, SIMD
+
+    Yes different data structures are good at different workload. Maybe I somehow left the impression but I definitely didn't mean to say list dominates other data structures for all workload. Let me try again: list is not too bad, and pretty good for what a large portion of Lisp code do.
+    That's why we still have other data structures and we do care about sensible interface for all of them.
+    I think I get your overall sentiment that now we are left with too many interfaces (in standard and libraries) for literally everything, and maybe if we start over and pick different design decisions (including the core data type, but many others) we'd get a smaller interface.
+  score: 2
+  posted_at: '2026-12-13T21:03:42Z'
+- id: lo-neuyn1
+  parent_id: '0'
+  author: veqq
+  text: |-
+    To me, elegance of API is most important. So I womder: why exose a diffferent API for small and big data?
+
+    why allocate a whold
+
+    Indeed. I prefer to make the same interface implement the optimizatioms. For example, a compiler could place various hashmaps in the same one, which I will now implement for Janet and benchmark.
+    Update: To avoid collisions, I prefixed the users' names to the keys and a few other such schemes, which cost more than the gain already. I gave up, but hoped I could find another scheme, and just tested things with distinct keys, but with merged lifetimes... I leaked memory. (Particularly bad, because at first things declared in functions were combining with top level declarations). Bad idea!
+  score: 1
+  posted_at: '2026-12-13T23:40:23Z'
+- id: lo-a7ap0j
+  parent_id: '0'
+  author: kchanqvq
+  text: |-
+    Maybe user know they definitely have small data, or definitely have big data. A generic API will always have some overhead, so you'll need to provide some way to let user specify this, maybe via declaration — oops, now the interface is as complex as before and less uniform!
+    In this case I prefer 3 separate sets of functions for alist, hash-table, and adaptive data structure. Then I can use adaptive by default and specialize if I have more knowledge, and everything is plain function. Turns out this is exactly what we do in Common Lisp.
+
+    a compiler could place various hashmaps in the same one
+
+    There are definitely many, many case I will be unhappy about this if compiler do it and I can't opt out. E.g. if I know certain partition of data are likely accessed together. So I will want compiler to provide an interface for me to declare these — again this will be hairy.
+    BTW, hash tables in CL often suck for my specific use cases so I write my own, e.g. https://github.com/kparen/lp-hash-table
+    This may all sound overly critical. But I can sympathize e.g. in the first case you want only the adaptive data structure in the language standard, and e.g. make lower-level alist and hash-table implementation-specific extensions. Alas CL is simultaneously a high-level and low-level system language and I'm thankful for that!
+  score: 2
+  posted_at: '2026-12-14T00:13:06Z'
+- id: lo-nf7ftm
+  parent_id: '0'
+  author: veqq
+  text: |-
+    https://github.com/kparen/lp-hash-table
+
+    Very nice library and readme presentation!
+  score: 2
+  posted_at: '2026-12-14T02:42:34Z'
+- id: lo-x85jlb
+  parent_id: '0'
+  author: kchanqvq
+  text: Thanks!! Glad to know fellow human enjoyed my code! These day I often fear
+    that the only readers of my code are LLM lab corpus harvesting pipeline...
+  score: 2
+  posted_at: '2026-12-14T03:33:08Z'
+- id: lo-7vzr6d
+  parent_id: '0'
+  author: rau
+  text: |-
+    Tangential, but I will never cease to be shocked that list, alist and plist are seriously discussed (beyond implementation details or historic curiosity) in the Common Lisp space. There's literally no reason not to just use arrays and hashmaps instead (although even better alternatives exist)(vector is a subtype of array etc.).
+
+
+    There’s no standard reader syntax for hash tables.
+    Alists and plists both enable shadowing, which is a really powerful technique.
+    Lists are more pleasant to use than vectors.
+  score: 1
+  posted_at: '2026-12-14T11:20:39Z'
 article:
   url: https://scotto.me/blog/2026-12-12-common-lisp-data-structures-v2/
   title: Common Lisp data structures · Elia Scotto
@@ -214,4 +298,4 @@ article:
     #'equal) ; string keys need :test\n"
   error:
   fetched_at: '2026-12-13T05:51:06Z'
-archived_at: '2026-12-13T21:01:46Z'
+archived_at: '2026-12-14T12:55:51Z'

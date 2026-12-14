@@ -5,14 +5,14 @@ post:
   title: We can do better than realloc
   url: https://belkadan.com/blog/2026/12/realloc/
   hn_url: https://lobste.rs/s/6cvngk
-  score: 33
+  score: 39
   author: carlana
   posted_at: '2026-12-12T19:18:59Z'
-  fetched_at: '2026-12-13T21:01:42Z'
+  fetched_at: '2026-12-14T12:55:48Z'
   article_url: https://belkadan.com/blog/2026/12/realloc/
   article_fetch_status: success
-  article_fetched_at: '2026-12-13T21:01:43Z'
-  raw_comment_count: 10
+  article_fetched_at: '2026-12-14T12:55:50Z'
+  raw_comment_count: 12
   tags:
   - rust
 comments:
@@ -25,7 +25,7 @@ comments:
     there is only an equivalent of malloc_usable_size and a no-op if the size is less
     than the requested size. The API you therefore want is simply one that queries
     the size of the allocation and allows the object to fill that space.'
-  score: 20
+  score: 24
   posted_at: '2026-12-12T20:49:31Z'
 - id: lo-gmssg8
   parent_id: '0'
@@ -33,7 +33,7 @@ comments:
   text: |-
     Yes, with the caveat that many existing C allocator APIs don’t interact well with pointer provenance and bounds-aware compiler analysis, as discussed here previously. That is presumably why the article says it needs support from LLVM, not just the allocator. For instance, mi_expand() returns a pointer at the same address but with updated provenance and bounds (it can use the alloc_size attribute), whereas xallocx() returns the available size but there isn’t an attribute it can use to update the compiler’s idea of the pointer’s implicit state.
     An allocator should have shrink-in-place as well as expand-in-place, so it can tell its caller if something like Vec::shrink_to_fit() is able to save memory, or if it might as well keep the same capacity.
-  score: 9
+  score: 10
   posted_at: '2026-12-12T22:25:06Z'
 - id: lo-qwazrw
   parent_id: '0'
@@ -41,7 +41,7 @@ comments:
   text: |-
     I don't think that's relevant. The fixed size classes are for small allocations, which should be cheap to copy anyway.
     The growth that gets expensive to copy exceeds the small pooled allocs and is based on allocating pages, and that's where the allocator could be smart extending it as much as the address space allows.
-  score: 5
+  score: 6
   posted_at: '2026-12-13T03:04:50Z'
 - id: lo-u3dxfc
   parent_id: '0'
@@ -57,7 +57,7 @@ comments:
   text: I once tried to make use of in-place resizing in the Rust standard library;
     it had to be reverted pretty swifttly because of the lack of allocator guarentees
     in this area (and also because it may be UB).
-  score: 2
+  score: 3
   posted_at: '2026-12-13T15:19:30Z'
 - id: lo-neeu8o
   parent_id: '0'
@@ -100,6 +100,34 @@ comments:
     in Rust and would be very happy to see these be introduced.
   score: 2
   posted_at: '2026-12-13T19:45:23Z'
+- id: lo-tyrhys
+  parent_id: '0'
+  author: kornel
+  text: |-
+    That's a circular logic. realloc is bad and slow -> so people bend backwards to avoid realloc -> nobody uses realloc in the bad cases.
+    Of course when the allocation is known upfront people can just not resize, and then realloc is irrelevant. But the cases where resizing is unavoidable need to have fast resizing, and the fact that large resizes are the slowest and most painful is exactly the demonstration why a better solution is needed (and that mmap sucks too is part of the same problem - maybe the fast realloc APIs need rethinking all the way into the kernel).
+    There's a secondary effect: it's easy to avoid realloc by preallocating too much, wasting memory. If resizing with a smaller step was cheaper, or shrink_to_fit was free, people could waste less memory.
+    This is about Rust, where the Vec is the workhorse for 99% of things. It backs everything from format! (of unknown length) into a String, io::Read::read_to_end (prealloc is patchy, since the underlying I/O APIs have their own warts), to collect of Iterator (has clever tricks to preallocate and reuse buffers, but it takes one .filter() to ruin it).
+    In the Rust ecosystem it's common to use ArrayVec to avoid heap alloc or TinyVec for SSO, but for large data it's mostly just Vec or Bytes, both contiguous. In Rust slices are a common primitive, so people generally don't use ropes. mmap isn't in libstd and needs dealing with unsafe OS-specific quirks, so also doesn't get used except desperate situations.
+    Faster Vec would be beneficial across Rust ecosystem. Shrinking would be useful too for String -> Box<str> conversions (it's not used much currently due to a threat of realloc slow path in a common case of format! preallocating too much, but dropping capacity would avoid a "peanut butter" kind of overhead).
+  score: 5
+  posted_at: '2026-12-14T00:58:03Z'
+- id: lo-c7gtwr
+  parent_id: '0'
+  author: ralfj
+  text: |-
+    And then complain if Clang and GCC don’t handle it correctly
+
+    LLVM supports growing allocations just fine if they were created "opaquely", e.g. via mmap. If LLVM sees the allocation site, such as a normal malloc, then it will apply optimizations that are simply wrong if the allocation ever changes size. So there is a tricky trade-off here where all code will have to pay a tax just so that some code can grow its allocations in-place. I don't know the size of that tax. We might want to require users to explicitly say at allocation time that the allocation may be grown later to avoid that tax.
+    Shrinking is worse. LLVM does not support shrinking allocations under any circumstances, again because of optimizations. When those optimizations were taken away as part of a refactor, that had measurable impact in Google (and maybe elsewhere, I don't know if anyone else looked). So https://github.com/llvm/llvm-project/pull/218657 enables the optimization again. This is therefore an even harder tradeoff and whoever argues for allowing allocation shrinkage better have solid data to convince people that the global cost this imposes on all code is worth it.
+    I don't know much about GCC, to my knowledge its UB assumptions are much less documented than those of LLVM, but I would expect it to have similar issues.
+    Note that this problem only arises for in-place grow/shrink, where existing pointers remain valid. An operation that conceptually creates a new allocation with fresh provenance, where all old pointers are invalid if even if the allocation did not move, is easy to support.
+
+    This does make me wonder whether Clang, an LLVM-based C compiler, is doing the correct thing when interacting with C code that uses the expand/resize functions above.
+
+    Such code will probably often have UB. C has no operation to grow/shrink allocations without giving them a fresh provenance and when programmers do this anyway, they have to ensure that their compiler supports this.
+  score: 2
+  posted_at: '2026-12-14T10:16:35Z'
 article:
   url: https://belkadan.com/blog/2026/12/realloc/
   title: We can do better than realloc // -dealloc
@@ -198,4 +226,4 @@ article:
     “[Support realloc without copying?](https://github.com/rust-lang/"
   error:
   fetched_at: '2026-12-13T05:51:02Z'
-archived_at: '2026-12-13T21:01:43Z'
+archived_at: '2026-12-14T12:55:50Z'

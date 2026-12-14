@@ -1,0 +1,101 @@
+---
+post:
+  id: lo-jcu79h
+  source: lobsters
+  title: 'MediaTek mt_wifi AP driver: WPA2/WPA3 authentication bypass, SAE key recovery,
+    pre-auth DoS, and more'
+  url: https://www.openwall.com/lists/oss-security/2026/12/12/5
+  hn_url: https://lobste.rs/s/jcu79h
+  score: 14
+  author: freddyb
+  posted_at: '2026-12-13T07:51:39Z'
+  fetched_at: '2026-12-14T12:55:48Z'
+  article_url: https://www.openwall.com/lists/oss-security/2026/12/12/5
+  article_fetch_status: success
+  article_fetched_at: '2026-12-14T12:55:50Z'
+  raw_comment_count: 0
+  tags:
+  - networking
+  - security
+comments: []
+article:
+  url: https://www.openwall.com/lists/oss-security/2026/12/12/5
+  title: |-
+    oss-security - MediaTek mt_wifi AP driver: WPA2/WPA3 authentication bypass, SAE key
+     recovery, pre-auth DoS, and more
+  fetch_status: success
+  content: "| [![Openwall](/logo.png)](/) | |\n\n| \n\n| [Follow @Openwall on Twitter
+    for new release announcements and other news](https://twitter.com/openwall) |\n\n
+    |\n\n[[\\<prev]](4) [[next\\>]](6) [[thread-next\\>]](../../../2026/12/14/1) [[day]](.)
+    [[month]](..) [[year]](../..) [[list]](../../..)\n\n    Message-ID: <CAHhJDrfNLGrP35vxUFWdsVeSR3xn6TG-978mtZq8y6nYMTzO-g@mail.gmail.com>\n
+    \   Date: Sat, 12 Dec 2026 09:22:04 +0300\n    From: Mohammed al-Ramadany <me@...jective.work>\n
+    \   To: oss-security@...ts.openwall.com\n    Subject: MediaTek mt_wifi AP driver:
+    WPA2/WPA3 authentication bypass, SAE key\n     recovery, pre-auth DoS, and more\n
+    \   \n    Hi,\n    \n    A note on topicality first: mt_wifi is MediaTek's proprietary
+    Wi-Fi\n    access point driver, not open source software. I'm posting here\n    because
+    it ships in the stock firmware of many routers that people on\n    this list run
+    or support (GL.iNet, ASUS, Xiaomi, TP-Link, Cudy and\n    others), and because
+    the practical fix for many of them is to move to\n    OpenWrt and the open source
+    mt76 driver. If that is off-topic, please\n    drop this message.\n    \n    Unlike
+    mt76, mt_wifi does not use hostapd: it runs authentication, the\n    4-way handshake,
+    SAE and WPS inside the kernel.\n    \n    The issues below were run over the air
+    against my own GL.iNet GL-MT6000\n    on firmware 4.11.4 (mt_wifi 7.6.7.1), from
+    a device that does not know\n    the Wi-Fi password. This is published without
+    prior coordination.\n    \n    1. Authentication bypass (WPA3 and WPA2), in two
+    steps.\n    \n       a. An association request that carries a WPS vendor element\n
+    \         (dd 04 00 50 f2 04) is accepted without validating its RSN\n          element,
+    on any network with a visible SSID that is not\n          WEP/TKIP-only. WPS does
+    not have to be enabled.\n    \n       b. A refused association leaves its AKM
+    on the station entry. A\n          second association through (a) then starts
+    a 4-way handshake in\n          which the PMK is 32 zero bytes and both addresses
+    are\n          00:00:00:00:00:00. Message 1 is never sent, but the ANonce comes\n
+    \         from GenRandom(), which is PRF-SHA1 keyed with 32 zero bytes over\n
+    \         a MAC address and jiffies. The tick is recovered from any\n          ordinary
+    message 1. The handshake completed after 32 to 40\n          guesses, followed
+    by a DHCP lease. Works on WPA3-only (PMF\n          required) and on WPA2-PSK;
+    on WPA2 no legitimate client is\n          needed.\n    \n    2. Authentication
+    bypass by reusing a stale SAE login. Association\n       from the MAC address
+    of a WPA3 client that logged in earlier and\n       has left is accepted with
+    no SAE exchange and no PMKID. The\n       handshake then runs with a zero PMK
+    and the real addresses, so\n       nothing has to be guessed.\n    \n    3. Unauthenticated
+    frame injection. Plaintext data frames are accepted\n       between association
+    and the end of the 4-way handshake on WPA2, and\n       from a station associated
+    through 1a. The WPA2 case is\n       CVE-2025-20674 (DEVCORE); the fix in MediaTek's
+    7.6.7.3 source is\n       in none of the 7.6.x firmware images I examined.\n    \n
+    \   4. Passive recovery of WPA3 session keys. RandomByte() is a 32-bit\n       LFSR
+    seeded once from jiffies. The AP's SAE rand and mask are 64\n       consecutive
+    output bytes, and their sum is sent in the clear as the\n       commit scalar.
+    Searching all 2^32 states takes about 10 seconds and\n       gives the PMK of
+    a captured WPA3 login without the password. The\n       generator is known from
+    WPS (CVE-2023-32831, pixiewps); its use for\n       SAE is, as far as I can tell,
+    not.\n    \n    5. Predictable group key. The group master key equals the group
+    nonce\n       (both from GenRandom in the same tick). See Vanhoef and Piessens,\n
+    \      USENIX Security 2016.\n    \n    6. Client disconnection that bypasses
+    PMF.\n    \n       a. One spoofed Authentication frame deletes a connected client's\n
+    \         station entry: algorithm 1 to the client's own BSS, or algorithm\n          0
+    to another BSS of the same AP. Related: CVE-2024-20137.\n    \n       b. One 4-address
+    data frame naming another client as Address 4\n          deletes that client's
+    entry. GL.iNet 4.11.x requires a completed\n          handshake from the sender;
+    a session from 1b satisfies that.\n    \n    7. Pre-authentication denial of service
+    (router reboot).\n    \n       a. NULL pointer dereference in build_owe_dh_ie():
+    an association\n          request that lists the OWE AKM without a Diffie-Hellman
+    element.\n          Two frames on a WPA2 network, three on WPA3-only. OWE does
+    not\n          have to be enabled.\n    \n       b. NULL pointer dereference in
+    WPABuildPairMsg4(): an unencrypted\n          EAPOL-Key frame shaped like message
+    3, sent to the AP after a\n          WPA2 association. Three frames.\n    \n    8.
+    PMF bypass for action frames. The robustness check uses the\n       category byte
+    as received; the dispatcher clears its top bit.\n       Category 0x85 is treated
+    as not robust and handled as category 5.\n    \n    The write-up lists 47 further
+    issues found by fuzzing the driver in\n    emulation and by reading the binary,
+    17 of them memory safety bugs.\n    Some match CVEs that MediaTek has published;
+    the fixes are mostly\n    absent from shipped firmware.\n    \n    In the firmware
+    images I examined, none fixes 1, 2, 4, 7 or 8.\n    \n    Write-up, with links
+    into copies of the driver source that third\n    parties have published:[https://subjective.work/blog/saenguine/en.html](https://subjective.work/blog/saenguine/en.html)Mohammed\n\n[Powered
+    by blists](https://www.openwall.com/blists/) - [more mailing lists](https://lists.openwall.net)\n\nPlease
+    check out the[Open Source Software Security Wiki](https://oss-security.openwall.org/wiki/),
+    which is counterpart to this[mailing list](https://oss-security.openwall.org/wiki/mailing-lists/oss-security).\n\nConfused
+    about [mailing lists](/lists/) and their use?[Read about mailing lists on Wikipedia](https://en.wikipedia.org/wiki/Electronic_mailing_list)and
+    check out these[guidelines on proper formatting of your messages](https://www.complang.tuwien.ac.at/anton/mail-news-errors.html)."
+  error:
+  fetched_at: '2026-12-14T12:55:50Z'
+archived_at: '2026-12-14T12:55:51Z'
