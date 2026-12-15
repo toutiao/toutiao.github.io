@@ -4,14 +4,11 @@ post:
   title: 'The state of Rust allocators in 2026: stabilised'
   url: https://cetra3.github.io/blog/state-of-allocators-2026-finally-stabilised/
   hn_url: https://news.ycombinator.com/item?id=50676130
-  score: 204
-  author: ''
+  score: 219
+  author: fanf2
   posted_at: '2026-11-28T09:42:09Z'
-  fetched_at: '2026-11-30T22:04:46Z'
-  article_url: https://cetra3.github.io/blog/state-of-allocators-2026-finally-stabilised/
-  article_fetch_status: success
-  article_fetched_at: '2026-11-30T22:04:46Z'
-  raw_comment_count: 83
+  fetched_at: '2026-12-15T11:53:10Z'
+  raw_comment_count: 90
 comments:
 - id: '50696745'
   parent_id: '50676130'
@@ -834,6 +831,96 @@ comments:
     do not communicate an allocator, so they&#x27;re agnostic to allocation.
   score: 0
   posted_at: '2026-11-30T21:51:22Z'
+- id: '50707202'
+  parent_id: '50698919'
+  author: tialaramex
+  text: AIUI the problem in C++ was that until C++ 20 it didn&#x27;t have a slice
+    type and so you couldn&#x27;t communicate that you aren&#x27;t allocating or de-allocating
+    anything and so you don&#x27;t care about allocators. Which means if you use either
+    Allocator mechanism in C++ every part of the software needs to care about allocators.
+    Rust doesn&#x27;t have that problem<p>Vec&lt;u8,Goose&gt; and Vec&lt;u8,Global&gt;
+    both implement AsRef&lt;[u8]&gt; and AsMut&lt;[u8]&gt; which means code which
+    doesn&#x27;t want to grow or shrink the Vec needn&#x27;t care about the Goose
+    allocator or interact with it in any way.<p>In C++ today you can write this way
+    using std::span&lt;T&gt; from C++ 20, and enough people write C++ 20 that it probably
+    won&#x27;t cause overwhelming anger from people you&#x27;ve shut out, but in C++
+    17 it could not be expressed at all, so that means even today some places cannot
+    use your code.
+  score: 0
+  posted_at: '2026-11-30T22:06:43Z'
+- id: '50707364'
+  parent_id: '50700764'
+  author: tialaramex
+  text: "&gt; This way you don&#x27;t need the SSO types at all.<p>Where it&#x27;s
+    applicable SSO is much better than your strategy and yet much less intrusive and
+    with better cache locality. Suppose we want to make a growable array of Hacker
+    News usernames, the naive Vec&lt;String&gt; is 24 bytes per user <i>plus</i> a
+    heap allocation for each username<p>But Vec&lt;CompactString&gt; is 24 bytes per
+    user <i>in total</i> because of SSO.<p>You might be able to get close with a single
+    Box&lt;[u8]&gt; full of bytes from usernames and then slices into those bytes
+    as a Vec&lt;&amp;str&gt; of only 16 bytes per user, but I suspect that Box is
+    pretty big, if it&#x27;s more than 8 bytes per user the total is larger <i>and</i>
+    you&#x27;ve got much worse cache locality.<p>On the other hand if usernames are
+    tiny (or if your text is say, individual English words) you might do better with
+    Vec&lt;ColdString&gt; at only 8 bytes per user. ColdString has a much more extreme
+    SSO than CompactString, for which it pays in CPU cycles, but if RAM is precious
+    and your texts are often short that&#x27;s a price worth paying.<p>ColdString
+    is significantly smaller than string slice references popular in modern languages
+    including C++ and Zig, the only competitor if you needed this feature is the raw
+    char* slim pointer from C, which is the same size as a ColdString but less capable."
+  score: 0
+  posted_at: '2026-11-30T22:18:56Z'
+- id: '50710923'
+  parent_id: '50701514'
+  author: LoganDark
+  text: You could use something similar to tracing, where each task switch lets a
+    global variable know which task is currently running. It could be a thread-local
+    to reduce contention. Then a global allocator would always know which task (if
+    any) is the one allocating.
+  score: 0
+  posted_at: '2026-12-01T04:52:57Z'
+- id: '50711888'
+  parent_id: '50701771'
+  author: pjmlp
+  text: Which is one of the reasons, that unlike C++, Rust has the issue with allocate
+    first on the stack, move into the heap afterwards, instead of directly allocating
+    into the heap.
+  score: 0
+  posted_at: '2026-12-01T07:40:22Z'
+- id: '50713255'
+  parent_id: '50696745'
+  author: alerighi
+  text: It&#x27;s indeed extremely useful to define custom allocators for embedded
+    programs, since you don&#x27;t usually have a flat memory layout where it doesn&#x27;t
+    matter where you put stuff, for example you may need an allocator that allocates
+    normal RAM, RAM with DMA capability, RAM in an external SPI PSRAM chip, etc. For
+    example a display buffer that needs to be sent trough DMA to a SPI LCD needs to
+    be allocated in DMA capable memory, but that is limited and you don&#x27;t want
+    to use that for everything, a buffer used for logging purposes can be well allocated
+    to external PSRAM chip, etc.<p>That is the reason why in embedded C (and sometime
+    C++) still are the most used languages, because being able to control the allocation
+    of the memory is very important.
+  score: 0
+  posted_at: '2026-12-01T10:48:54Z'
+- id: '50714606'
+  parent_id: '50702611'
+  author: charcircuit
+  text: "&gt;Since you need to use the same allocator to allocate and deallocate memory<p>This
+    isn&#x27;t true for jemalloc. You can allocate from one thread and deallocate
+    on another."
+  score: 0
+  posted_at: '2026-12-01T13:17:19Z'
+- id: '50717320'
+  parent_id: '50714606'
+  author: vlovich123
+  text: That is still 100% true for jemalloc you just misunderstood what OP said.
+    You can’t allocate using jemalloc and deallocate using mimalloc. Which is what
+    could happen if you have custom global allocators per thread.<p>Btw nothing stops
+    you from implanting an allocators that has TLS state and counters. You can even
+    have a global allocators that counts per thread and delicates to an arbitrary
+    allocator that may not have those counters.
+  score: 0
+  posted_at: '2026-12-01T16:47:06Z'
 article:
   url: https://cetra3.github.io/blog/state-of-allocators-2026-finally-stabilised/
   title: The State of Allocators in 2026 - Finally Stabilised!
@@ -894,4 +981,4 @@ article:
     let thresher = Thresher::new(); thresher.set_callback_threshold(100 * 1024 * 1024); thresher.set_callback(|allocation| { println!("Threshold reached! Allocated: {} bytes", allocation); }); // This is what we're adding to our vec each loop let bytes = vec![0u8; 10 * 1024 * 1024]; // The vec allocates through the handle, so its buffer counts towards the // threshold. `bytes` above uses the global allocator and is not counted let mut vec = Vec::<u8, _>::new_in(thresher.handle()); for i in 0..10
   error:
   fetched_at: '2026-11-30T22:04:46Z'
-archived_at: '2026-11-30T22:04:51Z'
+archived_at: '2026-12-15T11:53:36Z'

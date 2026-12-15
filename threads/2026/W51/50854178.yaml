@@ -1,0 +1,803 @@
+---
+post:
+  id: '50854178'
+  title: How to get P-384 certificates from Let's Encrypt
+  url: https://sslboard.com/blog/p384-certificates-lets-encrypt.md/
+  hn_url: https://news.ycombinator.com/item?id=50854178
+  score: 163
+  author: ''
+  posted_at: '2026-12-11T15:14:40Z'
+  fetched_at: '2026-12-15T11:53:03Z'
+  article_url: https://sslboard.com/blog/p384-certificates-lets-encrypt.md/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-15T11:53:03Z'
+  raw_comment_count: 66
+comments:
+- id: '50900809'
+  parent_id: '50854178'
+  author: einichi
+  text: I was thinking of going to RSA-3072 or even RSA-4096 instead, where supported,
+    because we don&#x27;t deal with much traffic on our web services, and for SSH
+    keys the performance is negligible since we also do not expose any SSH ports to
+    the entire Internet.<p>Hard to know what to do with the ongoing lack of information,
+    my incomplete amateur conclusion was that EC seems more likely to be broken before
+    RSA.<p>What are you folks doing?
+  score: 0
+  posted_at: '2026-12-15T04:04:41Z'
+- id: '50900827'
+  parent_id: '50854178'
+  author: sneak
+  text: This says how to go about replacing Traefik’s default 4096 bit RSA with P-384.<p>RSA
+    isn’t postquantum, but neither is P-384, and it seems like the unreleased secret
+    is that ECs are a lot less secure than previously believed. Nothing yet points
+    to any issues with 4096 bit RSA.<p>I’ll hold off on this until such time the postquantum
+    story is fully ironed out.<p>&gt; <i>Traefik’s ACME resolver defaults to RSA 4096,
+    not P-256. A default Traefik install is therefore not part of the P-256 problem
+    at all, and Chrome’s March 15, 2027 rule doesn’t touch it either, because Let’s
+    Encrypt’s RSA chain has no P-256 CA. If you set EC256 at some point to get smaller
+    certificates, that is the case to fix.</i><p>Sounds like Traefik defaults are
+    fine for today.
+  score: 0
+  posted_at: '2026-12-15T04:08:34Z'
+- id: '50900843'
+  parent_id: '50900809'
+  author: etherlink
+  text: |-
+    Use Hybrid wherever possible. RSA-4096 is an interesting choice, it should be safer than X25519.<p>X25519MLKEM768 or X448MLKEM1024 (Non-NIST Curves)
+    SecP256r1MLKEM768 or SecP384r1MLKEM1024 (NIST Curves + MLKEM)<p>It seems that ECDH is weakened, but I don&#x27;t believe its &quot;broken&quot; per se.
+  score: 0
+  posted_at: '2026-12-15T04:12:34Z'
+- id: '50900847'
+  parent_id: '50900809'
+  author: NegativeLatency
+  text: Also amateur but it feels like EC might have some shortcut that RSA doesn’t
+  score: 0
+  posted_at: '2026-12-15T04:12:43Z'
+- id: '50900855'
+  parent_id: '50854178'
+  author: eugene3306
+  text: when I run &quot;certbot certificates&quot; , I see just &quot;ECDSA&quot;.<p>when
+    I open the certificate details in a chrome browser, I see &quot;X9.62 ECDSA Signature
+    with SHA-384&quot;.<p>Is it P-384 ?
+  score: 0
+  posted_at: '2026-12-15T04:13:39Z'
+- id: '50900863'
+  parent_id: '50900809'
+  author: shawnz
+  text: The common theory right now is that an algorithm has been discovered which
+    reduces the effective bits of security of an elliptic curve key to N&#x2F;3, whereas
+    it was previously believed to be N&#x2F;2. (See <a href="https:&#x2F;&#x2F;www.johndcook.com&#x2F;blog&#x2F;2026&#x2F;12&#x2F;05&#x2F;dlp-attack&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;www.johndcook.com&#x2F;blog&#x2F;2026&#x2F;12&#x2F;05&#x2F;dlp-attack&#x2F;</a>)<p>This
+    would mean a P384 key only gives 128 bits of security, not 192 like previously
+    believed, but that&#x27;s still sufficient by modern standards. RSA-3072 is already
+    known to give about 128 bits of security, so even with this new suspected attack,
+    EC keys are still much more efficient bit-for-bit
+  score: 0
+  posted_at: '2026-12-15T04:14:41Z'
+- id: '50900867'
+  parent_id: '50900809'
+  author: stingraycharles
+  text: Going to elliptic curve, no reason to use RSA when there’s ed25519, which
+    is supported nearly everywhere, and much more efficient.<p>We’ll upgrade to EC
+    384 as soon as platform support is widely available, it’s currently lacking in
+    some places.
+  score: 0
+  posted_at: '2026-12-15T04:15:23Z'
+- id: '50900877'
+  parent_id: '50900809'
+  author: r14c
+  text: The standard recommendation is a hybrid key exchange scheme with ECC.
+  score: 0
+  posted_at: '2026-12-15T04:17:05Z'
+- id: '50900888'
+  parent_id: '50900867'
+  author: shawnz
+  text: Ed25519 is widely suspected to be weakened in the same manner as P256 with
+    this new research, since they both use 256-bit keys
+  score: 0
+  posted_at: '2026-12-15T04:18:23Z'
+- id: '50900942'
+  parent_id: '50900809'
+  author: vbezhenar
+  text: Just use RSA-2048 for now. It&#x27;s safe. And if&#x2F;when it won&#x27;t
+    be safe, we will be in post-quantum world anyway.
+  score: 0
+  posted_at: '2026-12-15T04:25:07Z'
+- id: '50900973'
+  parent_id: '50900809'
+  author: wowczarek
+  text: Assuming you aren&#x27;t especially worried with HNDL, one vote for RSA.<p>Have
+    been using RSA-4096 &#x2F; MODP-4096 wherever available and since available and
+    not breaking my back moving to P-521 or 384 all over, unless easily and readily
+    supported. HOWEVER I don&#x27;t do things at scale. For scenarios with serious
+    handshake volumes I&#x27;d simply benchmark it to see whether I <i>must</i> use
+    ECC for its performance benefits - I suppose I&#x27;d maybe consider energy usage
+    for mobile or IoT &#x2F; low power stuff, but where I don&#x27;t need to, RSA.
+    Whatever group of attacks &quot;shortens&quot; EC, may go further, and no such
+    sign for RSA-3072+ in the open.<p>Needless to say I don&#x27;t see quantum happening
+    very soon. Though tempted, I&#x27;m not saying never, but not while I&#x27;m around.
+    Quantum and fusion energy - always tomorrow.<p>Watchful waiting it is.
+  score: 0
+  posted_at: '2026-12-15T04:29:11Z'
+- id: '50901038'
+  parent_id: '50900809'
+  author: adastra22
+  text: Semi-professional cryptographic engineer here. There is a lot of uncertainty
+    out there, but my default prior is still to trust EC over RSA. If you can, use
+    the p-521 curve, but p-384 should be okay.<p>The math behind RSA looks easier
+    at first glance, but there is immensely more potential for foot-guns and security
+    holes in the implementation of RSA. EC, on the other hand, is relatively straightforward
+    to get right.<p>In addition, EC offers much higher security thresholds than typically
+    available RSA parameters. RSA-3072 is only the same as p-256, for example. The
+    presumed EC break changes that a little bit, but the best guess still places p-384
+    at the same security as RSA-3072, and p-521 would be much better still.<p>To minimize
+    risk you want your curve to have as little structure as possible. The dead-simple
+    NIST prime curves provide this. I would avoid fancy, optimized djb curves.<p>Regardless,
+    you should be using a hybrid scheme for PQC protection as well.
+  score: 0
+  posted_at: '2026-12-15T04:42:45Z'
+- id: '50901045'
+  parent_id: '50900863'
+  author: mzajc
+  text: What&#x27;s the source for the N&#x2F;3 claim? I don&#x27;t know who the linked
+    blog post&#x27;s author is, and the only &quot;source&quot; they give is someone&#x27;s
+    (rather pretentious) tweet that makes no such claim, and does not cite any sources
+    itself.
+  score: 0
+  posted_at: '2026-12-15T04:44:31Z'
+- id: '50901079'
+  parent_id: '50900942'
+  author: sbseitz
+  text: Hahahahahahahahahaha
+  score: 0
+  posted_at: '2026-12-15T04:50:36Z'
+- id: '50901110'
+  parent_id: '50900888'
+  author: adastra22
+  text: Not just suspected, it is explicitly called out as one of the weak curves
+    alongside p256 (well, EdDSA, but in practice that always means ed25519).
+  score: 0
+  posted_at: '2026-12-15T04:54:59Z'
+- id: '50901117'
+  parent_id: '50901045'
+  author: unsnap_biceps
+  text: 'Bruce Schneier may be the best public source, but even then it&#x27;s hearsay,
+    but from a fairly widely trusted security professional.<p><a href="https:&#x2F;&#x2F;www.schneier.com&#x2F;blog&#x2F;archives&#x2F;2026&#x2F;12&#x2F;nsa-urging-transition-to-post-quantum-cryptography.html"
+    rel="nofollow">https:&#x2F;&#x2F;www.schneier.com&#x2F;blog&#x2F;archives&#x2F;2026&#x2F;12&#x2F;nsa-urging-tr...</a><p>&gt;
+    EDITED TO ADD: I just heard from a reliable source that ECC P-256 was broken.
+    (Remember that cryptographers have a different definition of “broken” than normal
+    people do.) I don’t know the details (and they matter), but other things are safe
+    (for now). So that matches the collective hunches of the cryptographers'
+  score: 0
+  posted_at: '2026-12-15T04:55:49Z'
+- id: '50901123'
+  parent_id: '50901045'
+  author: tptacek
+  text: The most popular source for the cube root curve attack bounds is Alfred Menezes.
+  score: 0
+  posted_at: '2026-12-15T04:57:12Z'
+- id: '50901127'
+  parent_id: '50901117'
+  author: tptacek
+  text: Bruce Schneier is not a curve cryptographer.
+  score: 0
+  posted_at: '2026-12-15T04:57:26Z'
+- id: '50901145'
+  parent_id: '50900855'
+  author: adastra22
+  text: There&#x27;s no information in that alphabet soup about the curve. SHA-384
+    is the hash. The key size for the hash is indicative, but not conclusive.
+  score: 0
+  posted_at: '2026-12-15T04:59:42Z'
+- id: '50901154'
+  parent_id: '50901117'
+  author: mzajc
+  text: Besides being more hearsay, it doesn&#x27;t claim N&#x2F;3.
+  score: 0
+  posted_at: '2026-12-15T05:01:12Z'
+- id: '50901179'
+  parent_id: '50900855'
+  author: stock_toaster
+  text: |-
+    You can look at the cert chain via the command line.<p><pre><code>  echo &quot;&quot; | openssl s_client -showcerts -connect news.ycombinator.com:443 2&gt;&amp;1 | openssl x509 -multi -noout -text
+    </code></pre>
+    Look at the &quot;Subject Public Key Info&quot; for each cert.<p><pre><code>        Subject: CN=news.ycombinator.com
+            Subject Public Key Info:
+                Public Key Algorithm: id-ecPublicKey
+                    Public-Key: (256 bit field, 128 bit security level)
+                    pub:
+                        04:68:0c:1a:67:26:49:b2:53:10:61:1f:fb:ff:37:c1:
+                        cd:fb:53:71:2a:78:66:64:c1:c3:ec:0b:89:0d:f1:4f:
+                        4e:7b:cd:e5:09:2b:30:dd:48:5c:d3:3e:18:83:25:c8:
+                        a4:f3:b5:14:51:eb:b4:70:e8:0d:8b:c9:0e:4d:d9:e2:
+                        6e
+                    ASN1 OID: prime256v1
+                    NIST CURVE: P-256</code></pre>
+  score: 0
+  posted_at: '2026-12-15T05:05:24Z'
+- id: '50901189'
+  parent_id: '50901123'
+  author: mzajc
+  text: 'I assume you&#x27;re referring to [0], which, like many other posts on the
+    topic, guesses that a N&#x2F;3 attack exists solely based on the curves NSA recommends&#x2F;discourages.
+    Is there a less speculative source, or at least one that speculates based on more
+    information?<p>[0]: <a href="https:&#x2F;&#x2F;www.linkedin.com&#x2F;feed&#x2F;update&#x2F;urn:li:activity:7534562438206275584&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;www.linkedin.com&#x2F;feed&#x2F;update&#x2F;urn:li:activity:7534562...</a>'
+  score: 0
+  posted_at: '2026-12-15T05:07:08Z'
+- id: '50901207'
+  parent_id: '50900888'
+  author: Grimburger
+  text: I was only creating new gpg keys a few days ago and it made me laugh forcing
+    it to use RSA instead of default ed25519 now.<p>How the turntables.
+  score: 0
+  posted_at: '2026-12-15T05:11:19Z'
+- id: '50901223'
+  parent_id: '50854178'
+  author: pianom4n
+  text: Unreadable AI slop.<p>You can tell nobody even tries to read the nonsense
+    text on these submissions.
+  score: 0
+  posted_at: '2026-12-15T05:15:13Z'
+- id: '50901241'
+  parent_id: '50901038'
+  author: adgjlsfhk1
+  text: in terms of implementation isn&#x27;t ED448 strictly superior to 384? It&#x27;s
+    faster and far less likely to have bugs (which matter way more than strength).
+    Even if ecc is extremely badly broken, any of the curves will require &gt;&gt;2^lot
+    of work to break, but a timing leak which is incredibly easy with 384&#x2F;521
+    can instantly reduce your security to 0
+  score: 0
+  posted_at: '2026-12-15T05:18:40Z'
+- id: '50901315'
+  parent_id: '50854178'
+  author: move-on-by
+  text: The site scanner dinged me twice for the same “issue”:<p>* Certificate expiring
+    within 7<p>* Certificate expiring within 30 days<p>I guess they are not a fan
+    of Let’s Encrypt’s new short lived 6-days certificates.
+  score: 0
+  posted_at: '2026-12-15T05:31:10Z'
+- id: '50901323'
+  parent_id: '50901241'
+  author: creatonez
+  text: It&#x27;s available absolutely nowhere
+  score: 0
+  posted_at: '2026-12-15T05:32:29Z'
+- id: '50901355'
+  parent_id: '50901145'
+  author: wiml
+  text: 'Yes there is, it says &quot;ASN1 OID: prime256v1&quot; and &quot;NIST CURVE:
+    P-256&quot;.'
+  score: 0
+  posted_at: '2026-12-15T05:39:30Z'
+- id: '50901382'
+  parent_id: '50854178'
+  author: webprofusion
+  text: 'For Windows (and linux if using the hub&#x2F;agent) you can use Certify The
+    Web: <a href="https:&#x2F;&#x2F;certifytheweb.com" rel="nofollow">https:&#x2F;&#x2F;certifytheweb.com</a>
+    - you can set a P-386 key for your CSRs or you can even use ML-DSA is your Ca
+    supports it (LE probably in February). Next minor update also does acme account
+    keys so you can be end-to-end.<p>Note that for Windows you can have an ML-DSA
+    key type but only Server 2025 really starts to support PQC stuff and even then
+    there&#x27;s work to do.<p>It&#x27;s particularly handy if you are a business
+    that might need support etc but it works for anyone.'
+  score: 0
+  posted_at: '2026-12-15T05:45:26Z'
+- id: '50901522'
+  parent_id: '50901241'
+  author: gucci-on-fleek
+  text: '&gt; in terms of implementation isn&#x27;t ED448 strictly superior to 384?
+    It&#x27;s faster and far less likely to have bugs<p>If you&#x27;re starting from
+    scratch, then I agree that Ed448 is probably better. The problem is that essentially
+    <i>nobody</i> uses it [0], and there&#x27;s a way higher risk of bugs in an implementation
+    that nobody uses (Ed448) compared to one that&#x27;s widely used (P-384).<p>[0]:
+    <a href="https:&#x2F;&#x2F;cryptographycaffe.sandboxaq.com&#x2F;posts&#x2F;survey-public-keys-internet&#x2F;#what-we-found"
+    rel="nofollow">https:&#x2F;&#x2F;cryptographycaffe.sandboxaq.com&#x2F;posts&#x2F;survey-public-...</a>'
+  score: 0
+  posted_at: '2026-12-15T06:11:47Z'
+- id: '50901548'
+  parent_id: '50901189'
+  author: richardwhiuk
+  text: No, as far as I know that information hasn’t publicly been released
+  score: 0
+  posted_at: '2026-12-15T06:17:17Z'
+- id: '50901619'
+  parent_id: '50900809'
+  author: z3ratul163071
+  text: last time i tried RSA3072, the certificate issue was 3072, but the issuer
+    was RSA 2048. that defeats the purpose. installed P-384 instead.
+  score: 0
+  posted_at: '2026-12-15T06:29:31Z'
+- id: '50901635'
+  parent_id: '50901241'
+  author: adastra22
+  text: "&quot;It&#x27;s faster&quot; &lt;-- this is the problem. Why is it faster?<p>Ed448
+    is faster precisely because of designed-in structure. The P-384 and P-521 curves
+    are short Weierstrauss curves with prime group order. Ed448 is a &quot;Goldilocks&quot;
+    curve that includes everything and the kitchen sink with respect to algebraic
+    symmetries, isogenies, and field arithmetic optimizations. It is a laundry list
+    of all the different features a curve can happen to have which make it &quot;special&quot;,
+    and these special features are used to either (1) accelerate implementations,
+    or (2) structurally prevent foot-guns.<p>We no longer live in the world in which
+    Ed448 was designed. Every single one of those special features of Ed448 is now
+    also a potential cryptanalytic attack vector. If there is a way to break elliptic
+    curve cryptography beyond the best-known attacks, it is necessarily (this can
+    be proven!) by exploiting previously unknown structure, or existing structure
+    in novel ways.<p>If we had a math oracle that could answer any problem posed to
+    it, which curve would I bet most likely to break? Ed448. Every time. The goldilocks
+    curves are nearly strict supersets of the NIST prime-order curves in terms of
+    their inherent structure. There are dozens of more ways you could potentially
+    break Ed448 compared to P-384 or P-521.<p>The &quot;bugs&quot; argument is a bit
+    overdone, and not entirely true. The Edwards curves have no points at infinity,
+    which is otherwise a foot-gun in implementations and a mark in favor of them.
+    But it is a simple check, easy to verify, and the tradeoff is introducing new
+    structure into the curve to get that special addition and doubling properties.
+    Furthermore, exploiting these optimizations to make the curve math faster is actually
+    considerably more complicated than a straight prime-order Weierstrauss curve.
+    An implementation of P-384 or P-521 can be relatively straightforward and simple
+    to verify by comparison. So it&#x27;s not at all obvious to me there is less potential
+    for bugs in one or the other.<p>&gt; Even if ecc is extremely badly broken, any
+    of the curves will require &gt;&gt;2^lot of work to break<p>Not necessarily. There
+    are known attacks against similar systems where that work is pre-computation,
+    after which finding a DL is polynomial time.<p>&gt; but a timing leak which is
+    incredibly easy with 384&#x2F;521 can instantly reduce your security to 0<p>So
+    use a constant-time signer. This is a relatively trivial piece of code for a NIST
+    P- curve."
+  score: 0
+  posted_at: '2026-12-15T06:32:38Z'
+- id: '50901711'
+  parent_id: '50900855'
+  author: bostik
+  text: |-
+    Depending on your esttings and certbot version, likely no. Older versions will request P-256 certificates by default.<p>To change the defaults to use P-384, you can &quot;just&quot; add these two lines to &#x2F;etc&#x2F;letsencrypt&#x2F;cli.ini<p><pre><code>    key-type = ecdsa
+        elliptic-curve = secp384r1
+    </code></pre>
+    Source: <a href="https:&#x2F;&#x2F;eff-certbot.readthedocs.io&#x2F;en&#x2F;stable&#x2F;using.html#config-file" rel="nofollow">https:&#x2F;&#x2F;eff-certbot.readthedocs.io&#x2F;en&#x2F;stable&#x2F;using.html#conf...</a> ; the first one <i>should</i> be the default already but better safe then sorry.<p>And before anyone asks: yes, I did try it. With --dry-run I got the staging cert with these properties:<p><pre><code>    Public-Key: (384 bit)
+        ASN1 OID: secp384r1
+        NIST CURVE: P-384</code></pre>
+  score: 0
+  posted_at: '2026-12-15T06:48:11Z'
+- id: '50901945'
+  parent_id: '50854178'
+  author: mrb
+  text: 'Weird that they claim to list <i>&quot;Every client at a glance&quot;</i>
+    but they don&#x27;t list one popular client for Debian servers: uacme <a href="https:&#x2F;&#x2F;github.com&#x2F;ndilieto&#x2F;uacme&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;ndilieto&#x2F;uacme&#x2F;</a>
+    For that one you need the option &quot;-b 384&quot;. I tend to be paranoid so
+    back when I enabled HTTP on my web servers in 2019 I went with 384-bit already.
+    No need to change anything today. My paranoia paid up :-)'
+  score: 0
+  posted_at: '2026-12-15T07:25:26Z'
+- id: '50902150'
+  parent_id: '50901635'
+  author: runiq
+  text: Could you expound a little on what constitutes &#x27;structure&#x27; in this
+    context, for someone who hasn&#x27;t done more than undergrad math?
+  score: 0
+  posted_at: '2026-12-15T08:00:07Z'
+- id: '50902303'
+  parent_id: '50901315'
+  author: weddpros
+  text: |-
+    Creator of sslboard here. Thanks for the heads up!
+    Indeed I haven&#x27;t considered handling the 6 days certificates differently... yet. Now it&#x27;s high in my priorities !
+  score: 0
+  posted_at: '2026-12-15T08:27:05Z'
+- id: '50902316'
+  parent_id: '50900827'
+  author: weddpros
+  text: |-
+    Creator of SSLBoard here.
+    Indeed they are safe. I really wanted to document how to move to P-384 for those interested. RSA is still the alternative to ECC
+  score: 0
+  posted_at: '2026-12-15T08:29:09Z'
+- id: '50902409'
+  parent_id: '50900809'
+  author: sspiff
+  text: Similar to your instinct, I decided to jump to something stronger than P-384,
+    in case further developments weaken EC even worse. But I did stick with EC, opting
+    to go with P-521, the strongest &quot;widely supported&quot; (ie, Github accepts
+    it) curve.<p>Large RSA keys are simply a bit unwieldy and impractical, and I still
+    put more trust in EC than RSA (though that might not be warranted).
+  score: 0
+  posted_at: '2026-12-15T08:42:03Z'
+- id: '50902466'
+  parent_id: '50901355'
+  author: jadamson
+  text: That isn&#x27;t in the comment he replied to.
+  score: 0
+  posted_at: '2026-12-15T08:49:42Z'
+- id: '50902504'
+  parent_id: '50901223'
+  author: weddpros
+  text: I&#x27;m the author. I used AI to help write it, and I checked the settings
+    against each client&#x27;s docs. If you found something wrong, point me to it
+    and I&#x27;ll correct it.
+  score: 0
+  posted_at: '2026-12-15T08:54:11Z'
+- id: '50902545'
+  parent_id: '50901355'
+  author: zygentoma
+  text: This was a reply to another post.
+  score: 0
+  posted_at: '2026-12-15T08:59:51Z'
+- id: '50902561'
+  parent_id: '50900942'
+  author: yread
+  text: Right? No one has broken RSA-1024 yet and we are hastily migrating to some
+    unproven new crypto, implementation added last week.
+  score: 0
+  posted_at: '2026-12-15T09:03:10Z'
+- id: '50902569'
+  parent_id: '50901038'
+  author: xinayder
+  text: On the other hand Ed curves are extremely well documented to the point you
+    know why all of its parameters were chosen and how they work in tandem to make
+    the curve simpler, as you said.<p>NIST curves are like, &quot;here are my parameters,
+    don&#x27;t ask why or how we chose them, just trust us&quot;<p>Which can also
+    lead to bugs since we know nothing about the parameters. I agree, the NIST curves
+    are more battle-tested, but the exact same issues you mentioned for Ed curves
+    can happen with P curves.
+  score: 0
+  posted_at: '2026-12-15T09:04:07Z'
+- id: '50902582'
+  parent_id: '50901945'
+  author: weddpros
+  text: 'Good catch, thanks. I (author) have added uacme to the table. By the way:
+    uacme defaults to RSA, so the full setting is -t EC -b 384. It also keeps the
+    existing key file across renewals, so you&#x27;ll need to delete private&#x2F;&lt;name&gt;&#x2F;key.pem
+    or renew once with -k (uacme 1.8.0+). GG on going with 384 back in 2019.'
+  score: 0
+  posted_at: '2026-12-15T09:05:27Z'
+- id: '50902608'
+  parent_id: '50900867'
+  author: xinayder
+  text: Why not Ed448? Lack of support?
+  score: 0
+  posted_at: '2026-12-15T09:09:06Z'
+- id: '50902639'
+  parent_id: '50854178'
+  author: traceroute66
+  text: "&gt; How to get P-384 certificates from Let&#x27;s Encrypt<p>LE has supported
+    P-384 forever. Just use a client that generates P-384 CSRs.<p>There. Saved you
+    reading a long waffly blog post. ;)"
+  score: 0
+  posted_at: '2026-12-15T09:12:45Z'
+- id: '50902645'
+  parent_id: '50900809'
+  author: cm2187
+  text: Well the question is also what are you trying to protect against. If you are
+    trying to protect current access to a system, or a credit card number that will
+    be expired in 5 years or the configuration or credentials of a virtual machine
+    that will have been deleted within 5 years, you only really care about imminent
+    threats to cryptography, and as far as I read, there doesn&#x27;t seem to be any
+    (but I am no cryptographer).<p>What seems to be getting people nervous is the
+    perspective of those algos being broken in the long term, eg 20 years out. If
+    your device is going to be around in 20 years you need to worry about that (hence
+    the NSA advice, eg military hardware often have very long shelf life). Or if the
+    information you are trying to protect will still be sensitive by then, AND you
+    are facing adversaries that will store the encrypted traffic for that long.<p>But
+    for an API to manage an infrastructure or a service that will have been deprecated
+    within 5 years I would go for max compatibility.
+  score: 0
+  posted_at: '2026-12-15T09:13:42Z'
+- id: '50902654'
+  parent_id: '50902409'
+  author: weddpros
+  text: 'I (author) wonder if&#x2F;which CAs will adopt P-521 for their signing certificates.<p>CAs
+    are the weak link, that&#x27;s why Chrome is deprecating P-256 in CA certs and
+    not in leaf certificates: they&#x27;re the most precious target.'
+  score: 0
+  posted_at: '2026-12-15T09:14:27Z'
+- id: '50902718'
+  parent_id: '50901110'
+  author: Zafira
+  text: We will only really know when they release the actual paper. Anything else
+    at this point is just speculative. I’m sure some tinfoil hat folks have argued
+    this is just to make sure that the P-256 curve is not singled out.
+  score: 0
+  posted_at: '2026-12-15T09:22:27Z'
+- id: '50902722'
+  parent_id: '50902608'
+  author: segfaultbuserr
+  text: Almost no application supports it. To my best knowledge, the Signal protocol
+    and newer OpenSSL are the only two major applications that use it, but Web browsers
+    either don&#x27;t use OpenSSL or don&#x27;t enable X448. You can enable X448 on
+    a Web server, but almost no traffic will benefit from that (some command-line
+    apps may use it, but that&#x27;s all).<p>Curve25519&#x27;s selling point was being
+    a drop-in replacement of P-256 with easier math and independent development, so
+    everyone did exactly that. Nobody cared about Curve448.
+  score: 0
+  posted_at: '2026-12-15T09:23:03Z'
+- id: '50902815'
+  parent_id: '50900809'
+  author: segfaultbuserr
+  text: "&gt; <i>I was thinking of going to RSA-3072 or even RSA-4096 instead, where
+    supported, because we don&#x27;t deal with much traffic on our web services</i><p>A
+    TLS certificate key is rarely used to directly encrypt any data today, the only
+    purpose is to authenticate a Diffie-Hellman handshake to prevent an active Man-in-the-Middle
+    attacker. Same for SSH. For passive wiretapping, there&#x27;s no difference between
+    a weak and a strong key. To negotiate the real session key, the DH handshake itself
+    almost always uses elliptic curve cryptography, including (plain, non-hybrid)
+    X25519 and P-256, regardless of your certificate type.<p>Moving your certificate
+    from ECC to RSA does nothing to stop harvest-now-decrypt-later if you suspect
+    ECC as a whole will be broken. It does save you from changing the ACME configuration
+    file next time if all ECDSA root certificates are suddenly deprecated, though
+    (but I don&#x27;t think it would a serious threat, P-384 will probably buy us
+    enough time to migrate).<p>There are two options to move off ECC, if you really
+    believe ECC will be broken before RSA.<p>The first option is to drop all ECC algorithms
+    from the handshake&#x27;s &quot;supported named groups&quot;. But it&#x27;s not
+    a good idea, plain DH is expensive, creating an easy DoS attack vector (see <i>DHEat
+    attack</i>), and it won&#x27;t even work. Most Web browsers have already dropped
+    support of FF-DHE. The second option is enabling hybrid PQC such as X25519MLKEM768
+    on your Web server, this is the only realistic option that would protect you.
+    This is already the default on the latest systems if you haven&#x27;t explicitly
+    change it. For a Web server you can use ssllabs.com to verify the negotiated crypto.<p>There
+    is also the third option of boosting the priority of P-384 and P-521 ahead of
+    X25519 and P-256 to protect legacy non-PQC clients, best used in combination with
+    hybrid PQC (set to the highest priority). But if you suspect ECC will be completely
+    broken soon, it&#x27;s not an useful option."
+  score: 0
+  posted_at: '2026-12-15T09:36:08Z'
+- id: '50902828'
+  parent_id: '50902582'
+  author: NooneAtAll5
+  text: "&gt; By the way: uacme defaults to RSA, so the full setting is -t EC -b 384<p>does
+    this mean that simply &quot;-b 384&quot; gives 384-bit RSA, lol?"
+  score: 0
+  posted_at: '2026-12-15T09:38:18Z'
+- id: '50902895'
+  parent_id: '50902828'
+  author: weddpros
+  text: "&quot;BITS must be between 2048 and 8192 for RSA keys&quot;<p>exit code 2"
+  score: 0
+  posted_at: '2026-12-15T09:49:34Z'
+- id: '50902947'
+  parent_id: '50902569'
+  author: adastra22
+  text: I think this is a little unfair. The NIST p-521 curve is the short Weierstrass
+    equation:<p>y^2 = x^3 - 3x + b (mod p)<p>with p = 2^521 - 1 (a Mersenne prime)<p>For
+    p-384 a Solinas prime is used, which is kinda similar.<p>This is the simplest
+    possible prime order elliptic curve equation that can do efficient calculations
+    in Jacobian coordinates.<p>The only free parameter is b, which we now know was
+    set by seeding a random number generator with a timestamp, and grinding through
+    a few candidates. There are some bits of freedom here that they could conceivably
+    have hidden a backdoor, but it seems very, very unlikely. The choice of G is arbitrary
+    and doesn&#x27;t affect security.<p>There are issues that happen with Ed curves
+    that do <i>not</i> happen with the NIST curves, such as those related to the non-unity
+    cofactor. This has cause inflation bugs in cryptocurrencies based in 25519, for
+    example (e.g. Monero).
+  score: 0
+  posted_at: '2026-12-15T09:56:32Z'
+- id: '50902948'
+  parent_id: '50902504'
+  author: bspammer
+  text: I will say the AI writing is jarring, and causes me to label the site in my
+    head as “low quality not to be trusted” and click away.<p>That may not be fair,
+    but I’m sure I’m not the only one. You might want to consider limiting the AI
+    use to code-only if you want to avoid that kind of response. There’s a reason
+    HN banned AI generated comments.
+  score: 0
+  posted_at: '2026-12-15T09:56:46Z'
+- id: '50903023'
+  parent_id: '50901223'
+  author: pllbnk
+  text: I have vibe-slopped a user-script which adds a floating semi-transparent Summarize
+    button to the bottom-right corner of the websites and uses Qwen 4 (previously
+    3.8) local model to summarize them. I use it as soon as I sense slop. LLMs are
+    good at reading and comprehending LLM-written text.
+  score: 0
+  posted_at: '2026-12-15T10:06:17Z'
+- id: '50903206'
+  parent_id: '50901038'
+  author: xorcist
+  text: 'Having made toy implementations of both, there are plenty of footguns in
+    EC too. I believe most practically oriented software people would agree.<p>This
+    is what is missing from the countless discussions during the past weeks: The djb
+    curves are darlings not because of some cryptographic qualities, but because you
+    can look at them and directly have a much higher trust in their implementations.
+    Security systems fail in their implementation, almost never by cryptographic breakthroughs.<p>The
+    people who post many takedowns of how cofactors are a potential problem or can&#x27;t
+    help themselves making snide remarks about the author&#x27;s qualities in general
+    miss the point entirely.<p>As a complete coincidence I am looking over a system
+    involving crypographic identities, and I am absolutely in the same boat as the
+    previous commenter. I like RSA-4096. It is still too early for PQ systems. I am
+    willing to take a bet that academic advances will have made contemporary PQ obsolete
+    long before Shor&#x27;s has any practical relevance. (Maybe with the exception
+    of stateless hash function signatures where there the theoretical foundation is
+    simpler.) Keep in mind that all of this has already happened once.'
+  score: 0
+  posted_at: '2026-12-15T10:34:25Z'
+- id: '50903240'
+  parent_id: '50902150'
+  author: adastra22
+  text: 'With no knowledge about the curve and its properties, under the &quot;random
+    oracle&quot; model in cryptographic speak, an attacker can do no better than N^1&#x2F;2.
+    This is why we assume p-256 has&#x2F;had 128-bits of security. Any faster attack
+    must exploit some specific fact about this group, which I am using in the number
+    theory sense: a set of points on the curve that is closed under some &quot;add&quot;
+    operation.<p>Put differently, to get better than quadratic speedup, the attack
+    must make use of some sort of mathematical relationship between the points in
+    that group. It has to use some fact about the particular group beyond &quot;you
+    can add points.&quot; I am using the term &quot;structure&quot; to mean these
+    facts, whatever they might be.<p>Examples:<p>If p was composite, then you could
+    split it into its factors and use the Chinese remainder theorem to break the problem
+    into easy pieces. This is why the curve must be prime-order.<p>Pairing curves:
+    on some curves, there is a bijective mapping that allows you to take points on
+    the prime curve and map them onto a multiplicative group on a finite filed, where
+    index-calculus methods can be used more efficiently. The solution is then mapped
+    back to the prime curve.<p>If the curve has exactly p points, then you can map
+    it onto the integers mod p under addition, and then the discrete log is just division.<p>Some
+    curves have known extra symmetries, selected on purpose. The Ed448 and 25519 curves
+    are like this. They have small cofactors that cost a couple of bits of security
+    but deliver faster math, or a different foot-gun tradeoff in implementation.<p>Generally
+    that&#x27;s what a symmetry gets you: fast math. Every curve has a negation symmetry,
+    for example, which means you can trivially find a negated point on the curve by
+    flipping a sign. P-384 and P-521 both have a = -3, which is a specially small
+    coefficient that makes doubling fast.<p>So the question is: given the mathematical
+    facts that describe the specific curve, do any of those facts lead to better attacks?
+    We don&#x27;t know. We didn&#x27;t use to think so, but this isn&#x27;t something
+    one can prove (or at least, doing so would be equivalent to P = NP). The rumor
+    that has caused such an uproar is that both Anthropic and OpenAI <i>have</i> found
+    such a speed-up. Which means, as was already proven under the generic group model,
+    there must therefore be either (1) new symmetries [new math facts] about elliptic
+    curves generally that were previously unknown; (2) new symmetries about specific
+    curves in question; or (3) new attacks exploiting already-known symmetries. Or
+    some combination of these.<p>If curve X has a symmetry, but curve Y does not,
+    then attacks against that symmetry will apply to X but not to Y. There is no situation
+    where an added symmetry <i>gains</i> protection. You can only lose protection
+    by adding new mathematical facts to the attacker&#x27;s toolbox.<p>The NIST p-
+    curves have fewer symmetries than Ed448. Their form is maximally simple, most
+    of the parameters are nothing-up-my-sleeve, and they aren&#x27;t designed to have
+    any special mappings for efficient math, other than the simplest and easiest (e.g.
+    a = -3 for fast doubling), which the Ed448 curves largely share. Technically they&#x27;re
+    not a strict subset of symmetries as NIST are prime-order while Ed448 and Ed25519
+    are not, but c&#x27;mon: having composite order is expected to be the weaker symmetry.<p>We
+    don&#x27;t know what OAI&#x2F;Ant found. We don&#x27;t know what got the NSA spooked
+    back in 2015. Guesswork is all we have. What we can say is that NIST p-384 and
+    p-521 take maximally conservative approaches to define curves with the fewest
+    symmetries. Ed448, on the other hand, explicitly opts for including everything
+    and the kitchen sink in its list of symmetries, for maximum performance and reducing
+    foot-gun constraints on implementation.<p>In 2026, this is looking like a very
+    poor trade-off. Results are coming fast in the mathpocolypse, and we don&#x27;t
+    know which known symmetries might fall to better attacks. We should minimize our
+    exposure by minimizing the number of symmetries, and when choice is forced picking
+    those that are easier to analyze and reason about. And implementation foot-guns?
+    Agentic security review has basically solved that problem.<p>I have no specific
+    reason to think that Ed448 is unsafe. But if I were forced to choose, I would
+    much rather place my money on P-521 staying secure longer than Ed448.'
+  score: 0
+  posted_at: '2026-12-15T10:41:03Z'
+- id: '50903357'
+  parent_id: '50854178'
+  author: Tepix
+  text: |-
+    Slop that doesn&#x27;t even mention &#x2F;etc&#x2F;letsencrypt&#x2F;cli.ini<p>Add these two lines to it:<p><pre><code>    key-type = ecdsa
+        elliptic-curve = secp384r1</code></pre>
+  score: 0
+  posted_at: '2026-12-15T11:00:54Z'
+- id: '50903380'
+  parent_id: '50901945'
+  author: idoubtit
+  text: '&gt; one popular client for Debian servers: uacme<p>Debian&#x27;s &quot;Popularity
+    Contest&quot; is imperfect, but it&#x27;s the only way I know to check if a client
+    is popular in Debian, and by that standard, uacme isn&#x27;t.<p>Installs: python-certbot
+    (22608) &gt; dehydrated (997) &gt; acme-tiny (346) &gt; lego (176) &gt; acme.sh
+    (150) &gt; uacme (51)<p>certbot is unsurprisingly the most popular, see <a href="https:&#x2F;&#x2F;qa.debian.org&#x2F;popcon.php?package=python-certbot"
+    rel="nofollow">https:&#x2F;&#x2F;qa.debian.org&#x2F;popcon.php?package=python-certbot</a>  (the
+    source package is python-certbot).'
+  score: 0
+  posted_at: '2026-12-15T11:04:16Z'
+- id: '50903400'
+  parent_id: '50903357'
+  author: weddpros
+  text: Good point, thanks. That&#x27;s the simplest way to move every certificate
+    with certbot, it&#x27;s in the guide now. Note that a cert issued with --reuse-key
+    still keeps its old key until you renew it with --new-key
+  score: 0
+  posted_at: '2026-12-15T11:08:05Z'
+- id: '50903488'
+  parent_id: '50900942'
+  author: upofadown
+  text: Yeah, the assumptions used to suggest that RSA2048 was going to be insecure
+    turned out to be invalid. Improvements in algorithms and&#x2F;or processing power
+    are no longer increasing at an exponential rate. I looked into this a few years
+    back:<p>* <a href="https:&#x2F;&#x2F;articles.59.ca&#x2F;doku.php?id=em:20482030"
+    rel="nofollow">https:&#x2F;&#x2F;articles.59.ca&#x2F;doku.php?id=em:20482030</a>
+  score: 0
+  posted_at: '2026-12-15T11:22:16Z'
+- id: '50903510'
+  parent_id: '50901038'
+  author: benmmurphy
+  text: I strongly suspect EC has had more implementation problems than RSA. The ECDSA
+    and Schnorr signature algorithms rely on generating random numbers without bias
+    (or an extremely small bias) and this has been a source of many problems. Modern
+    protocols generate the random number as a function of the message (and other things)
+    so this mitigates this problem when implemented correctly. But even some implementations
+    have managed to make mistakes here with the Cardano wallet software generating
+    the nonce only as a hash of the message which completely breaks the security because
+    now the secret nonce is public.<p>RSA might also be safer against new attacks
+    because we already have &#x27;good&#x27; attacks against RSA hence the large key
+    sizes. While we don&#x27;t have &#x27;good&#x27; attacks against the EC curves
+    we are using for TLS signatures so there is potentially a big space that could
+    be filled by an attack.
+  score: 0
+  posted_at: '2026-12-15T11:25:15Z'
+- id: '50903522'
+  parent_id: '50854178'
+  author: upofadown
+  text: OpenBSD&#x27;s acme-client defaults to RSA4096. It always has, the choice
+    had nothing to do with the recent rumours. OpenBSD probably just got lucky.<p>I
+    would be OK with, say, RSA2048 but have been too lazy to try generatiing my own
+    keypairs. I am not sure, but I think that would work.
+  score: 0
+  posted_at: '2026-12-15T11:27:27Z'
+- id: '50903560'
+  parent_id: '50903522'
+  author: indigo945
+  text: The NSA recommends RSA3072 as a minimum now. According to the advisory, RSA2048
+    can still be used in legacy systems, but should not be used if a better encryption
+    is available.
+  score: 0
+  posted_at: '2026-12-15T11:33:24Z'
+article:
+  url: https://sslboard.com/blog/p384-certificates-lets-encrypt.md/
+  title: P-384 certificates from Let's Encrypt, client by client
+  fetch_status: success
+  content: |-
+    TL;DR: Let’s Encrypt already issues ECDSA P-384 certificates. Your ACME client just has to ask for one, and in most clients that is a single setting. Certbot, acme.sh, lego and instant-acme switched their default to P-384 in the first ten days of December 2026, so an upgrade may be enough. Caddy, Traefik, nginx’s own ACME module, uacme, Node’s acme-client and cert-manager still need the setting. Go’s autocert, rustls-acme and the Let’s Encrypt commands in Quarkus and WildFly can’t do it at all.
+
+    Two announcements on the same day set this off. On December 3, 2026, Google said Chrome will stop trusting certificate authority keys on ECDSA P-256 from March 15, 2027, and added that it “strongly encourage[s] website operators to migrate their own server’s keys away from ECDSA P-256”. The same day, Let’s Encrypt asked every ACME client that requests ECDSA certificates to “default to requesting 384 bit certificates”.
+
+    The first part is a hard deadline for CA keys. The second is about your key, and it has no date attached. You can still do it this week, because it costs one line of configuration and a renewal.
+
+    ## What changes and what doesn’t
+
+    Let’s Encrypt’s ECDSA intermediates and roots are already P-384. Since its new hierarchy went live, an ECDSA certificate comes from YE1 or YE2, which chain to Root YE, then ISRG Root X2, then the RSA root ISRG Root X1. No CA key on that path is P-256, so a Let’s Encrypt certificate is not affected by Chrome’s March 15 rule, whatever key you asked for.
+
+    The key that is still P-256 on most servers is the one at the bottom: the certificate key your ACME client generated. Let’s Encrypt signs whatever the client sends in its certificate request, and it accepts RSA 2048, 3072 and 4096 and ECDSA P-256 and P-384. It refuses everything else, including P-521 and Ed25519, even though some clients offer them.
+
+    So “getting a P-384 certificate” really means telling your client to generate a P-384 key. P-384 is the curve in the NSA’s CNSA 1.0 suite, which is what Google points to for CAs. Every mainstream TLS library has supported it for years.
+
+    If you use another ACME CA, check its chain as well. At some CAs the key type you request decides which intermediate signs the certificate, and not every CA has moved its ECDSA intermediates off P-256.
+
+    ## Every client at a glance
+
+    Each link goes to a short post with the exact configuration and the traps for that client. If your stack is not listed, look for a setting called key type, key algorithm, curve or key length. It is nearly always there.
+
+    ## A new setting is not a new key
+
+    Most clients only read the key setting when they order a certificate. Change it today and your server keeps the old P-256 key until the next renewal, which for a 90-day certificate can be two months away. Three settings also keep the old key across renewals on purpose: Certbot’s reuse_key, Caddy’s reuse_private_keys and cert-manager’s rotationPolicy: Never. uacme does the same by default: it keeps private/<name>/key.pem until you delete it or renew once with -k, which needs uacme 1.8.0 or later.
+
+    So the job has three steps. Change the setting, force one renewal so you don’t wait for the next one, and make sure every server that answers for the name loaded the new certificate. One forced renewal per name is well inside Let’s Encrypt’s limit of five certificates per identical set of names every seven days.
+
+    ## Things that catch people
+
+    - Two certificates per name. Plenty of servers run an RSA certificate next to an ECDSA one. Moving the ECDSA one to P-384 leaves the RSA one alone, which is fine. Just don’t count the job as done after looking at one of them.
+
+    - More than one server per name. Behind a load balancer, a CDN or a dual-stack DNS record, each address can serve a different certificate. A config change on one box does not reach the others.
+
+    - Small embedded clients. Some TLS libraries for small devices can be built without P-384. If you serve devices like that, keep an RSA certificate alongside the ECDSA one.
+
+    - Keys your CA refuses. acme.sh, nginx’s module, acme-client and cert-manager accept P-521, and Caddy and cert-manager offer Ed25519. Let’s Encrypt refuses both, so the order fails.
+
+    ## Check what every endpoint serves
+
+    The setting lives in a config file. Visitors get whatever certificate each server actually sends, and that is where a rollout goes wrong: a forgotten staging host, the IPv6 address on a second load balancer, the RSA certificate nobody touched.
+
+    Run a free SSLBoard scan once the renewals are through. It finds every hostname under your domain in Certificate Transparency logs, connects to each one on every IPv4 and IPv6 address with both ECDSA and RSA, and reports the key each endpoint served and every CA key in its chain. Anything still on P-256 shows up by name, and the Chrome P-256 check covers the CA side of the March 15 deadline.
+
+    ## Sources
+
+    - Chrome Security Team, Keeping HTTPS Connections Safe in Chrome, December 3, 2026
+
+    - Let’s Encrypt, Cryptographic Algorithm Plans and Recommendations, December 3, 2026
+
+    - Let’s Encrypt, Chains of Trust, updated November 11, 2026
+
+    - Let’s Encrypt, Integration Guide, accepted key types
+
+    - Let’s Encrypt, Rate Limits
+  error:
+  fetched_at: '2026-12-15T11:53:03Z'
+archived_at: '2026-12-15T11:53:04Z'

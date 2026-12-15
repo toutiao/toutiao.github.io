@@ -1,0 +1,196 @@
+---
+post:
+  id: lo-cj2gt3
+  source: lobsters
+  title: 'apfmt: A Pretty Expressive Rust formatter'
+  url: https://spirali.github.io/blog/apfmt/
+  hn_url: https://lobste.rs/s/cj2gt3
+  score: 11
+  author: epidemian
+  posted_at: '2026-12-15T02:49:59Z'
+  fetched_at: '2026-12-15T11:53:05Z'
+  article_url: https://spirali.github.io/blog/apfmt/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-15T11:53:08Z'
+  raw_comment_count: 2
+  tags:
+  - rust
+comments:
+- id: lo-7irjd7
+  parent_id: '0'
+  author: ssokolow
+  text: |-
+    I'll have to read the stuff after the "How it works: splitting formatting from choosing the layout" heading in the morning but, so far, I love the philosophy I'm seeing.
+    Examples like the one in "Comparing whole layouts" feel like exactly what rustfmt is missing when I ask it for use_small_heuristics = "Max", and the part about not dropping comments is huge. (I'll never understand why so many developers are so laissez faire about some kinds of data loss bugs and not others.)
+    I'm also shocked at how many comment-code association footguns rustfmt has that I haven't run into yet.
+    Now I'm wondering how much weaker my desire for use_small_heuristics = "Max" would have been if apfmt's defaults had been around years ago.
+    Heck, I feel like some of the cases listed in apfmt and rustfmt differences already were grounds for a(n unavoidably overbroad because "use in expressions is not API stable") #[rustfmt::skip] in some of my codebases under rustfmt. (Also, I'm not sure what you used to generate that page, but thank you. It's not just a delight to read, but remains so if JavaScript isn't whitelisted.)
+    Starting out potentially controversial, maybe it's the Pythonista in me, but apfmt's version of A one-element tuple as the only argument looks like it's not really gaining any significant readability but eats up more of the limited space on my landscape-oriented monitor. Still, easily something I can make peace with.
+    ...but then we get to A struct variant with an attribute and and A struct variant with a doc comment.
+    I was so excited to try this and then I slam into those which, if use_small_heuristics = "Max" doesn't turn them off, would double the height of pretty much every struct and enum in my codebases even without many of them having Serde, Clap, and/or thiserror attributes.
+    Once I saw that, it went from "I'm excited to try this" to "Hmm. How many rustfmt papercuts do I run into? More than the number of lines covered by applying a #[rustfmt::skip] to every struct and enum in the codebase?"
+    (I care a lot about my docs, I turn on things like clippy::missing_docs_in_private_items, and I periodically do a read-through of my cargo doc --document-private-items output to try to find ways to improve it... in a sense, when I write Rust, I'm treating the struct/enum schema and the cargo doc output as the primary deliverables and those changes would introduce tension between the readability of one and the readability of the other. If I need "paragraph breaks", I do it with a manually added blank line after the A { x: u32 } and, if necessary, a #[rustfmt::skip], not by breaking it across three lines.)
+    Fields that fit only without , .. also feels confusing. I don't like the literal text of the direction apfmt takes the example, but the "only fit" in the description makes it seem like the example isn't literally true, but meant to represent lines longer than max_width and I also don't know if it's a situation where it's just saying that rustfmt doesn't commit to use_small_heuristics = "Default" properly and use_small_heuristics = "Max" will still do what I want.
+    On the other hand, while A short chain is broken before . to keep its arguments on one line does what I'd expect use_small_heuristics = "Max" to do, I'm left a little surprised that it's what the Style Guide calls use_small_heuristics = "Default" to do.
+    ...and A comment after the keyword of a control-flow head looks like an infuriating bug in my format-on-save worthy of an unavoidably over-broad #[rustfmt::skip] if use_small_heuristics = "Max" doesn't fix it. (Similar for A short impl)
+    ...although, given my perfectionist tendencies, that'd probably be grounds to restructure the code to move as much as possible out of the block to something like a lexical-sibling helper closure to reduce the scope of the #[rustfmt::skip].
+    As for A block comment followed by code, that feels like a mistake to me. Putting code to the right of a comment when the comment isn't glaringly within an argument list feels like it's "hiding" it... I wonder if there's any tooling to draw attention to new uses of /* */ instead of // outside of argument lists as a code smell during PR reviews.
+    The various "blank line is kept" differences would definitely save me the hassle of including a blank line in the comment body to keep rustfmt from collapsing the break it away, like this variation on one of the examples:
+    fn f() {
+        let opts = WriteOptions::new()
+            .set_disable_wal(opt.disable_wal())
+            //
+            // A comment
+            .set_sync(true);
+    }
+
+    ...and I disagree that An own-line comment below the trailing comment of the last item is necessarily "aligned too far".
+    While I don't like it when rustfmt turns something like this...
+    fn main() {
+        match x {
+            ScreenInstruction::TogglePaneFrames(
+                _completion_tx, // blah blah blah
+
+                // Disconnected comment
+            ) => {}
+        }
+    }
+
+    ...into this:
+    fn main() {
+        match x {
+            ScreenInstruction::TogglePaneFrames(
+                _completion_tx, // blah blah blah
+                                // Disconnected comment
+            ) => {}
+        }
+    }
+
+    ...I'd argue that this is under-indented for the semantic connection between the two comment lines, and also inconsistent with Aligned trailing comments within a width limit:
+    fn main() {
+        match x {
+            ScreenInstruction::TogglePaneFrames(
+                _completion_tx, // the action ends here, dropping this will release anything
+                // waiting for it
+            ) => {}
+        }
+    }
+
+    I'm not sure about &|a| in front of a closure. I'll have to see if I use that pattern anywhere in my code and what looks better to me in those specific cases.
+    A loop as a match arm body is in a block and Only unsafe blocks are on one line as statements are ones where, while I don't think I've yet had use for those syntaxes, if I did and use_small_heuristics = "Max" didn't effectively communicate my intent, I'd use #[rustfmt::skip] to prevent apfmt from adding what I see as "whitespace bloat". (Possibly a level higher than strictly necessary to avoid "spamming #[rustfmt::skip]".)
+    For todo! and unimplemented! are format-string macros, thank you. I was one of the people who argued in favour of that behaviour in the RFC and, before rustfmt implemented it for assert*!, I'd stick #[rustfmt::skip] on basically my entire mod test to keep my banks of checks from exploding like a can-of-snakes prank... though, to be honest, these days, I often wind up using macro_rules and/or a .tsv file in situations like that.
+    ...yes, I'm that guy who agrees with "code is read more than it's written" strongly enough that, before use_small_heuristics = "Max" existed, I would run cargo fmt once a month and use git gui to cherry-pick approved changes and then revert the rest to enforce a style that I consider maximally readable... my use of format-on-save now was a decision that it's close enough that I'm willing to accept slightly less readable code so I don't need to do the formatting equivalent of staying on guard for memory violations in C, and I still force the issue with #[rustfmt::skip] more often than most people probably do.
+    Beyond that, there are also a bunch of things where my first reaction was "no" but, after thinking it through and looking at your rationale, I came to agree with your decision. (Mostly relating to putting { on its own line in certain situations.)
+    TL;DR: apfmt makes a ton of changes that I feel result in improved readability, but what it says it'll do to structs and enums with attributes and comments is going to require a lot of #[rustfmt::skip] if use_small_heuristics = "Max" doesn't fix it. (To me, that's like taking an HTML table and saying "the contents of cells are capable of word-wrap, which means they're paragraphs. Our style calls for blank lines between paragraphs, so we'll add blank rows to the table".)
+    NOTE: I requested a Wayback Machine capture of the list of differences to preserve the state of things that I'm commenting on without making this even longer with in-line blockquotes, but the Wayback Machine somehow swaps the contents of the columns unless you disable JavaScript (big-wide table of contents on the right, page contents crammed into a little sidebar on the left), so I haven't used it for my primary links.
+  score: 3
+  posted_at: '2026-12-15T09:05:41Z'
+- id: lo-lkjg46
+  parent_id: '0'
+  author: alerque
+  text: |-
+    I opened this article with the assumption that I'd be objecting to fragmentation in the tooling space for deterministic formatting of Rust. Having looked at a few of the examples where it improves on rustfmt I'm sold. I'd like to see some of these changes become the norm.
+    I suspect the best way for that to happen is to get this upstreamed into rustfmt so it can be enabled across the entire Rust ecosystem (whether via optin or optout options). Having it as an experimental stand-alone alternative project is great, but with the concept proven and producing superior results it would be fantastic to see this refactored as an overhaul to upstream rustfmt!
+  score: 1
+  posted_at: '2026-12-15T11:42:44Z'
+article:
+  url: https://spirali.github.io/blog/apfmt/
+  title: 'apfmt: A Pretty Expressive Rust formatter · Ada''s Blog'
+  fetch_status: success
+  content: "# apfmt: A Pretty Expressive Rust formatter \n\nDecember 11, 2026\n\n_Edit
+    (2026-12-14): Small updates_\n\nA few months ago, I realized that I did not really
+    know how code formatters work. So I started reading papers. I expected to find
+    one classic paper from the 80s, with a standard approach that everybody uses with
+    small tweaks. To my surprise, the best ideas turned out to be much younger.\n\nOne
+    of them was _A Pretty But Not Greedy Printer_ (2017) [[paper]](https://doi.org/10.1145/3110250).
+    Classic pretty printers, like Wadler's _prettier printer_ and its many descendants,
+    decide greedily from left to right: a group stays on one line if it fits there,
+    and the choice is never revisited, even when it makes the rest of the code worse.
+    This paper instead looks at all possible layouts at once and keeps only the useful
+    ones (a Pareto frontier). I loved the idea and fell straight into the rabbit hole.
+    Just for fun, I wrote a prototype of a Rust formatter based on it. Along the way,
+    I noticed that translating the Rust syntax tree into its operators was a bit clumsy.
+    Then I discovered _A Pretty Expressive Printer_ (2023) [[paper]](https://arxiv.org/abs/2310.01530),
+    which fit the job much better.\n\nThe result is [**apfmt**](https://github.com/spirali/apfmt),
+    a Rust formatter written from scratch and built on these ideas. I wrote it for
+    fun and to learn, but it works much better than I expected:\n\n- It compares whole
+    layouts instead of deciding by local rules, so it can find better layouts.\n-
+    It keeps comments that `rustfmt` silently drops.\n- It gives up less often than
+    `rustfmt`, and when it does, it tells you.\n- On my laptop (16 cores) `cargo apfmt`
+    is 2-4× faster than `cargo fmt`, because it uses all threads. On one thread, the
+    formatting itself is 1.3-3× slower.\n\n`apfmt` is still experimental. If you want
+    to try it:\n\n    cargo install apfmt # installs `apfmt` and `cargo-apfmt`\n    cargo
+    apfmt # format the package in place\n\nThe first part of this post shows how `apfmt`
+    compares to `rustfmt`. The rest explains how it works.\n\n## Comparison with `rustfmt`\n\n`apfmt`
+    is built on these principles:\n\n- `apfmt` follows the [Rust Style Guide](https://doc.rust-lang.org/style-guide/),
+    with a few exceptions.\n- `apfmt` is quite compatible with `rustfmt`, but 100%
+    compatibility is not a goal. When the two differ:\n  - If the `apfmt` output is
+    better, the difference is intended.\n  - If both are equally good and matching
+    `rustfmt` is cheap, it is a bug.\n  - If both are equally good and matching `rustfmt`
+    is expensive, it stays as it is.\n  - If the `apfmt` output is worse, it is a
+    bug.\n\nThe differences between `apfmt` and `rustfmt` are listed on [a separate
+    page](https://spirali.github.io/apfmt/), which also covers the unstable 2027 style
+    edition of `rustfmt`. For all the examples in this post, `rustfmt` gives the same
+    output in the 2024 and 2027 style editions.\n\n`apfmt` also reads `rustfmt.toml`
+    and follows its options where it can.\n\n### Notable output differences\n\n####
+    Comparing whole layouts\n\n`rustfmt` decides many things by local rules, without
+    seeing how the rest of the statement turns out. A good example is the right side
+    of `=`: `rustfmt` moves it to the next line when, on the line of `=`, its first
+    line would end with `(`, `{` or `[`, and on the next line it would not. Here,
+    that decision means that the chain no longer fits on one line, so it is broken
+    before every element (the statement is inside a method, indented by 8 columns;
+    at other indentations, `rustfmt` may choose a different layout):\n\n_apfmt_\n\n
+    \   req.data = self.handle_data.request_callbacks.borrow_mut().insert(\n        RequestCallbackState::Write(WriteRequestCallbackState
+    {\n            isolate: unsafe { scope.as_raw_isolate_ptr() },\n            req_wrap_obj:
+    v8::Global::new(scope, req_wrap_obj),\n            stream_handle,\n        }),\n
+    \   );\n\n_rustfmt_\n\n    req.data =\n        self.handle_data\n            .request_callbacks\n
+    \           .borrow_mut()\n            .insert(RequestCallbackState::Write(WriteRequestCallbackState
+    {\n                isolate: unsafe { scope.as_raw_isolate_ptr() },\n                req_wrap_obj:
+    v8::Global::new(scope, req_wrap_obj),\n                stream_handle,\n            }));\n\n`apfmt`
+    has no such rule. Both layouts are among the candidates, and `apfmt` compares
+    them by what they really cost, not by a local guess. It simply picks the one with
+    fewer lines (7 instead of 9). How it gets there is shown in [From Rust to Doc](https://spirali.github.io/blog/apfmt/#from-rust-to-doc).\n\n####
+    Comments\n\nComments are a much bigger pain than I ever imagined (more about that
+    in [Comments in the Doc](https://spirali.github.io/blog/apfmt/#comments-in-the-doc)).
+    Two comments can follow each other, and the right formatting often depends on
+    the text inside: what the comment is about and how it connects to the code around
+    it.\n\nSo I would understand if comments were sometimes formatted in a weird way.
+    But in many places, `rustfmt` silently drops them, e.g. around `->`, inside parenthesized
+    types, or inside `use` declarations. In the case of `use a::{/* empty */};`, it
+    drops the whole declaration. As far as I know, `apfmt` keeps every comment, even
+    though it costs a lot of complexity in the code that turns the syntax tree into
+    a Doc.\n\n_Input_\n\n    fn around_arrow() /* a */ -> /* b */ u32 {}\n    type
+    T = &(\n        // c\n        dyn A\n    );\n    use a::d as /* r */ e;\n    use
+    a::{/* empty */};\n\n_apfmt_\n\n    fn around_arrow() /* a */ -> /* b */ u32 {}\n
+    \   type T = &(\n        // c\n        dyn A\n    );\n    use a::d as /* r */
+    e;\n    use a::{/* empty */};\n\n_rustfmt_\n\n    fn around_arrow() -> u32 {}\n
+    \   type T = &(dyn A);\n    use a::d as e;\n\nWhen a multi-line block comment
+    moves, `apfmt` keeps the columns of its lines relative to its start, so aligned
+    text keeps its shape. `rustfmt` reindents every line to the indentation of the
+    code:\n\n_Input_\n\n    fn f() {\n        let x = 10; /* a\n                          a\n
+    \                          a */\n    }\n\n_apfmt_\n\n    fn f() {\n        let
+    x = 10; /* a\n                        a\n                         a */\n    }\n\n_rustfmt_\n\n
+    \   fn f() {\n        let x = 10; /* a\n        a\n        a */\n    }\n\nOne
+    more improvement: both formatters align trailing comments, but `rustfmt` aligns
+    them to the widest item, however far right that pushes the comments. `apfmt` leaves
+    out a few items that are much wider than the rest (more than 40 columns by default,
+    configurable with `trailing_comment_align_threshold`):\n\n_apfmt_\n\n    enum
+    E {\n        A = 1, // a\n        Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    = 2, // b\n        Cc = 3, // c\n        D = 4, // d\n    }\n\n_rustfmt_\n\n    enum
+    E {\n        A = 1, // a\n        Bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    = 2, // b\n        Cc = 3, // c\n        D = 4, // d\n    }\n\n#### Do not give
+    up\n\nWhen `rustfmt` cannot find a layout that it likes, it often gives up and
+    copies the code as written, including its indentation and spacing, without saying
+    a word. A typical trigger is a comment in an unusual place (look at the line with
+    `compute`):\n\n_apfmt_\n\n    fn f() {\n        let x =\n            // c\n            compute(a,
+    b);\n    }\n\n_rustfmt_\n\n    fn f() {\n        let x =\n          // c\n          compute(
+    a,b );\n    }\n\nA line that cannot fit (e.g. a long string literal) is just one
+    overflowing line for `apfmt`, and the code around it is formatted as usual. In
+    `rustfmt`, one such line often leaves the whole expression unformatted:\n\n_apfmt_\n\n
+    \   let w = xs\n        .iter()\n        .map(|c| {\n            let s =\n                \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\";\n
+    \           s\n        })\n        .collect::<Vec<_>>();\n\n_rustfmt_\n\n    let
+    w = xs.iter().map(|c| {\n        let s = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\";\n
+    \       s\n    }).collect::<Vec<_>>();\n\n`apf"
+  error:
+  fetched_at: '2026-12-15T11:53:08Z'
+archived_at: '2026-12-15T11:53:08Z'

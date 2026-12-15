@@ -1,0 +1,132 @@
+---
+post:
+  id: lo-eyhqyo
+  source: lobsters
+  title: RFD 801 Technical Review at Oxide
+  url: https://rfd.shared.oxide.computer/rfd/0801
+  hn_url: https://lobste.rs/s/eyhqyo
+  score: 32
+  author: typesanitizer
+  posted_at: '2026-12-14T20:18:12Z'
+  fetched_at: '2026-12-15T11:53:05Z'
+  article_url: https://rfd.shared.oxide.computer/rfd/0801
+  article_fetch_status: success
+  article_fetched_at: '2026-12-15T11:53:06Z'
+  raw_comment_count: 1
+  tags:
+  - practices
+comments:
+- id: lo-ue6ryx
+  parent_id: '0'
+  author: nickmonad
+  text: |-
+    human comprehensibility is an important constraint on our work to assure that we do not become dependent on LLMs to merely comprehend our own systems.
+
+    It’s sad to me that this must be stated. I will never understand those who are willing to push so much LLM output hoping the models will just be so good in the future that we can sacrifice this comprehension today. Even if they are that good, what a pathetic outcome. Of course there are always (many) aspects of the layers I build upon that I will not understand, but I have to understand my contribution on top of those layers. (And hope somebody understands their contribution to a layer below me, and cares to continue understanding.)
+    In other news, I actively witness every listed anti-pattern daily.
+  score: 23
+  posted_at: '2026-12-14T20:58:00Z'
+article:
+  url: https://rfd.shared.oxide.computer/rfd/0801
+  title: RFD 801 Technical Review at Oxide | Oxide
+  fetch_status: success
+  content: "[discussion](https://github.com/oxidecomputer/rfd/pull/1178)\n\nRFD 801\n\n#
+    RFD 801 Technical Review at Oxide\n\nThis RFD can be accessed by the following
+    groups:[public]\n\nState\n\ndiscussion\n\nRFD\n\n801\n\nAuthors\n\n[Bryan Cantrill](/?author=bryan%40oxide.computer)
+    \n\nUpdated\n\n> If you want to go fast, go alone; if you want to go far, go together.\n\n—
+    Proverb of unknown origin\n\nAt Oxide, we want to go far — which means doing so
+    together: checking our ideas with one another, across a spectrum of formality
+    ranging from informal review of an idea at its earliest stages, to commenting
+    on an RFD, to reviewing a block comment or architecture diagram, to poring over
+    a schematic, to careful line-by-line code review.\n\nOne important belief that
+    we have at Oxide is the **primacy of our artifacts**. Lest this seem self-evident:
+    in an LLM age, it has become fashionable to decry the artifact as being beneath
+    (or beyond) human review. We do not believe this; we believe that the code matters — as
+    do the schematic and the layout and the supply chain and the logistics and everything
+    else that’s involved in delivering a world-beating product to our customers.\n\nThat
+    said, we also have a wide range of artifacts that we create; for example, a proto
+    board, an internal service, a debugging tool, and a software prototype all vary
+    widely from one another — and these all together don’t begin to include the artifacts
+    that constitute the shipping product.\n\nSo there is not (and will not be) a single
+    mechanism of review that captures all of our endeavor. Rather, this RFD will elucidate
+    what we are trying to achieve with review, and guidance for how best to effect
+    it. This RFD will resist being overly mechanical or pat: nuance and ambiguity
+    abound, and we ultimately remain guided by our values in why (and how) we do review.\n\n##
+    [Values in review](#_values_in_review)\n\nWhy do we seek and provide review of
+    our work? As with so many things, it’s worth taking this apart in terms of our
+    values — provided here in rough priority order with respect to review.\n\n###
+    [Responsibility](#_responsibility)\n\nAt Oxide, we have a responsibility to the
+    customers that depend on us. This means a responsibility for the artifacts that
+    we create for them: we owe it to our customers and to ourselves to make sure that
+    we have put forth our best effort for their creation and correctness. We also
+    have a responsibility to our future selves to create our artifacts in such a way
+    that options are neither unnecessarily foreclosed upon nor artificially preserved.\n\nReview
+    is an essential expression of this responsibility, and it starts with **self-review**
+    : for any artifact, the responsible engineer owes it to themselves and their reviewers
+    to review it thoroughly on their own before soliciting review from others.\n\n###
+    [Teamwork](#_teamwork)\n\nReview is also an expression of our teamwork — that
+    none of us truly endeavors alone. Review allows us to share the cognitive load
+    of the immediate work and to clearly express that all of us together own the result.
+    While the greatest expertise for a body of work can still be expected to lie with
+    the responsible engineer, review allows us to transcend single individuals when
+    the work needs to be supported or expanded upon. Review helps this twofold: not
+    just by getting reviewers exposure to work they might not have otherwise had,
+    but also by assuring that an artifact has the approachability necessary to allow
+    a team to stand behind it. (That is, many review comments distill down to a request
+    for a better comment explaining the inner workings of a particular mechanism!)\n\nThere
+    are further, subtler ways that review bolsters teamwork. For example, by way of
+    reviewing the work of a peer, one’s _own_ engineering work is often enhanced.
+    This can happen in direct ways (where the reviewer’s work directly interfaces
+    with the reviewed work), but indirect ones too: the reviewer may well draw inspiration
+    from the code that they review, choosing to incorporate particularly successful
+    techniques or approaches into their own work. More generally, review is an important
+    mechanism to spread and reinforce our engineering norms: it allows us to mentor
+    and be mentored.\n\n### [Rigor](#_rigor)\n\nIt may seem that the most obvious
+    aspect of review is to catch mistakes, so it might be surprising to find rigor
+    ordered after responsibility and teamwork. But the ordering is deliberate: if
+    rigor trumped all, artifacts that are provably correct would need no review. Rigor
+    might be ordered after responsibility and teamwork, but it is no less important
+    than that: it’s a very important motivator for review, taking several forms.\n\nIn
+    its most straightforward sense, rigor in review may reveal that the artifact as
+    constructed is incorrect. That is, the review has found a defect — and has done
+    so when it was without customer consequence.\n\nBut rigor may reveal subtler issues,
+    whereby the artifact might be correct as constructed, but marginal in some important
+    way. Perhaps it has cliffy performance attributes, becoming[accidentally quadratic](https://accidentallyquadratic.tumblr.com/)
+    under some conditions or inputs. Perhaps the change under review fixes an important
+    defect, but neglects a doppelganger elsewhere. Perhaps there is a pre-existing
+    defect that has been spotted in the review. Finally — and especially important
+    in an age of LLM assistance — perhaps the change as proposed is unnecessarily
+    complicated, making future change impossible or error prone.\n\nAll of these are
+    important expressions of our rigor, assuring that we deliver the best possible
+    artifact.\n\n### [Empathy](#_empathy)\n\nReview is — by construction — a social
+    act, and as such review is also an expression of our empathy for one another.
+    Those doing work must do so with empathy for reviewers, creating an artifact that
+    is not only designed to be executed, but also to be human-comprehensible: to be
+    read and to be understood. Further, it is our empathy for the reviewer that drives
+    us to extensive self-review, assuring that our reviewers are not tasked with cognitive
+    burden that we have not taken up ourselves.\n\nReviewers, in kind, are guided
+    in part by empathy for the engineer doing the work: is the review comment helpful,
+    or is the work merely not done the way that we would do it? Is it reasonable to
+    ask the responsible engineer to make the requested changes or would those changes
+    be out of scope for their work?\n\nUltimately (and as outlined by [RFD 113](/rfd/0113)),
+    the determination of what changes to make (or not) is left to the responsible
+    engineer — but it’s important that both reviewer and responsible engineer each
+    have empathy for the other’s perspective.\n\n### [Versatility and Curiosity](#_versatility_and_curiosity)\n\nWe
+    often review — or are called upon to review work — that is not exactly in our
+    domain of expertise. These reviews can be time consuming, but they are healthy
+    for our versatility — and they stoke our curiosity. A review in a new domain is
+    an opportunity to expand ourselves as technologists, and learn how something works!\n\n##
+    [Factors for review](#_factors_for_review)\n\n### [Complexity](#_complexity)\n\nThe
+    mortal enemy of software engineering is complexity — and many of the domain’s
+    prominent practitioners have famously warned of its perils.[[brooks]](#brooks)[[dijkstra]](#dijkstra)[[hickey]](#hickey)[[hoare]](#hoare)[[ousterhout]](#ousterhout)[[wirth]](#wirth)When
+    doing any review, an important factor — perhaps the prevailing factor — should
+    be understanding the complexity, endeavoring to separate (in[Brooks'](#brooks)
+    famous parlance) the accidental from the essential. Where the complexity is essential
+    (and much of it is!), it should be comprehensible; where it is accidental, it
+    should be reduced or removed.\n\nNote that complexity becomes an especially important
+    factor in the presence of LLMs, which are often not incentivized to reduce it
+    to its essence.[[cantrill]](https://speakerdeck.com/bcantrill/code-matters)When
+    and where LLMs are involved, se"
+  error:
+  fetched_at: '2026-12-15T11:53:06Z'
+archived_at: '2026-12-15T11:53:07Z'
