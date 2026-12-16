@@ -4,14 +4,11 @@ post:
   title: Amazon S3 now supports reading parts of multipart uploads in progress
   url: https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-s3-supports-reading-parts-multipart-uploads/
   hn_url: https://news.ycombinator.com/item?id=50695740
-  score: 224
-  author: ''
+  score: 270
+  author: dabinat
   posted_at: '2026-11-30T04:25:25Z'
-  fetched_at: '2026-12-02T12:57:23Z'
-  article_url: https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-s3-supports-reading-parts-multipart-uploads/
-  article_fetch_status: success
-  article_fetched_at: '2026-12-02T12:57:23Z'
-  raw_comment_count: 56
+  fetched_at: '2026-12-16T23:50:46Z'
+  raw_comment_count: 71
 comments:
 - id: '50695932'
   parent_id: '50695740'
@@ -472,6 +469,143 @@ comments:
   text: "“It’s an older code sir, but it checks out.”"
   score: 0
   posted_at: '2026-12-02T12:28:02Z'
+- id: '50728627'
+  parent_id: '50727935'
+  author: stingraycharles
+  text: Hehe I knew someone would mention this, and yes you’re right maybe not the
+    best example. Having said that, streaming transcoding absolutely exists, I implemented
+    this whole pipeline on top of ffmpeg maybe a decade ago, and it worked when it
+    was the right format.<p>(I worked for a video CDN in the past and was tasked with
+    replacing Elastic Transcoder)
+  score: 0
+  posted_at: '2026-12-02T13:13:00Z'
+- id: '50728853'
+  parent_id: '50695740'
+  author: Thaxll
+  text: Will it be possible to do have S3 pre signed URL with multi part upload?
+  score: 0
+  posted_at: '2026-12-02T13:35:45Z'
+- id: '50729043'
+  parent_id: '50728627'
+  author: everfrustrated
+  text: You can upload the video trailer part first - multipart allows for uploading
+    parts out of order. Then any earlier pieces have the metadata they need for decoding.
+  score: 0
+  posted_at: '2026-12-02T13:53:44Z'
+- id: '50729068'
+  parent_id: '50727935'
+  author: DJBunnies
+  text: Adding fast start takes trivial time&#x2F;effort though, it can be done ahead
+    of time.
+  score: 0
+  posted_at: '2026-12-02T13:56:07Z'
+- id: '50729340'
+  parent_id: '50727493'
+  author: zbjornson
+  text: Interesting points, but this new S3 feature seems like it&#x27;d still be
+    affected by many of the same issues you listed. E.g., if the user has a slow connection
+    that takes hours to upload over, you&#x27;re still going to have to wait for that
+    total latency and deal with restarting post-processing if you kill your server
+    during the upload.
+  score: 0
+  posted_at: '2026-12-02T14:20:01Z'
+- id: '50729480'
+  parent_id: '50724402'
+  author: trollbridge
+  text: This is such a trivial feature it should obviously be implemented in the core
+    system, not hacked into it
+  score: 0
+  posted_at: '2026-12-02T14:31:30Z'
+- id: '50730169'
+  parent_id: '50722071'
+  author: MisterMunchkin
+  text: That explains why someone would need this feature, that makes a lot of sense.
+  score: 0
+  posted_at: '2026-12-02T15:18:12Z'
+- id: '50730433'
+  parent_id: '50727493'
+  author: taeric
+  text: For those that haven&#x27;t done this, it is hard to state how much better
+    this is than having the file go through your compute layer on the way to storage.<p>This
+    was obviously more complicated for any multipart uploads.  But still far easier
+    than trying to manage it through other methods.
+  score: 0
+  posted_at: '2026-12-02T15:34:59Z'
+- id: '50730468'
+  parent_id: '50695740'
+  author: mococa
+  text: Can I use elastic transcoder and, while uploading is on progress it get transcodified?
+  score: 0
+  posted_at: '2026-12-02T15:36:52Z'
+- id: '50730492'
+  parent_id: '50729340'
+  author: taeric
+  text: The kinds of wins you can get on latency on looking at partial uploads are
+    typically the kind you can persist and just pick up on the rest of the file later.  For
+    videos, you could have already gotten the initial frames to start selecting thumbnails.  For
+    anything else, you are probably calculating stats that are windowed anyway.<p>So,
+    yeah, there is no magic win to make uploads fast for people on a slow connection.  There
+    are still wins you can get.<p>Amusingly, this also somewhat encourages you to
+    work on partials for post processing.  Which is something you have to do to protect
+    yourself from choking on surprisingly large files, anyway.
+  score: 0
+  posted_at: '2026-12-02T15:38:15Z'
+- id: '50730574'
+  parent_id: '50727873'
+  author: taeric
+  text: Agreed that it is doable.  It still increases your failure scenarios quite
+    heavily.  Consider the case where it succeeds going to S3, but failed going to
+    the processing pipeline.  Now the reverse.  You can start threading it so that
+    it only goes to your processing pipeline from the client, but then you have to
+    worry about the failure to S3 from that pipeline.<p>And to be clear, the failure
+    from S3 to your pipeline still exists.  But you have offloaded a lot of worrying
+    about that to S3&#x27;s concern.
+  score: 0
+  posted_at: '2026-12-02T15:42:47Z'
+- id: '50733474'
+  parent_id: '50724402'
+  author: nater5000
+  text: "&gt;Was something preventing your team from building this yourself?<p>Complexity.
+    We were able to implement various versions of this, but, as always, the devil
+    was in the details and we just couldn&#x27;t warrant that level of complexity
+    in the app we were building.<p>&gt;I&#x27;d think it would be trivial to send
+    files as 1GB chunks and simply save those chunks in S3.<p>You can do this, but
+    you end up with a lot of downstream issues if you don&#x27;t do this well. By
+    the time you implement this in a way &quot;done well,&quot; you&#x27;re basically
+    recreating S3&#x27;s multipart upload system with a ton of additional overhead
+    that is hard to scale.<p>I&#x27;m sure larger teams have done this, but it was
+    just not feasible for us. This new feature directly out of S3, though, would be
+    mostly &quot;plug and play&quot; and it&#x27;d get us a ton of value with minimal
+    effort."
+  score: 0
+  posted_at: '2026-12-02T18:35:09Z'
+- id: '50733525'
+  parent_id: '50727873'
+  author: nater5000
+  text: No, it&#x27;s not. We were able to put together PoCs of this relatively quickly.
+    But, as is often the case with these things, issues start to emerge at scale,
+    both technologically and from a management perspective. At the end of the day,
+    we just couldn&#x27;t warrant the additional complexity given the list of other
+    features we had to build and manage. If we had nothing else on our plate, we certainly
+    could have built it. But our plate was full and the ROI just wasn&#x27;t there.
+    With S3&#x27;s new feature here, we&#x27;d basically get a decent amount of value
+    &quot;for free&quot;.
+  score: 0
+  posted_at: '2026-12-02T18:37:26Z'
+- id: '50744157'
+  parent_id: '50721286'
+  author: dabinat
+  text: The parts are at least 5 MB, probably a lot more. Unless the bitrate is huge
+    it should be easy to find an I-frame in that amount of data.
+  score: 0
+  posted_at: '2026-12-03T11:31:55Z'
+- id: '50784969'
+  parent_id: '50722127'
+  author: seized
+  text: Avoid snowflake S3 calls&#x2F;features and lock in by... Using a one off snowflake
+    software that requires fuse and could do a minio rug pull?
+  score: 0
+  posted_at: '2026-12-06T16:16:02Z'
 article:
   url: https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-s3-supports-reading-parts-multipart-uploads/
   title: Amazon S3 now supports reading parts of multipart uploads in progress - AWS
@@ -486,4 +620,4 @@ article:
     The GetPart API is available for general purpose buckets in all AWS Regions. To get started, upgrade to the latest version of the AWS CLI and AWS SDKs. To learn more, visit the Amazon S3 User Guide.
   error:
   fetched_at: '2026-12-02T12:57:23Z'
-archived_at: '2026-12-02T12:57:45Z'
+archived_at: '2026-12-16T23:50:57Z'

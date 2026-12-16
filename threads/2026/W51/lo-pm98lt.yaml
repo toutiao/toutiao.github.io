@@ -1,0 +1,120 @@
+---
+post:
+  id: lo-pm98lt
+  source: lobsters
+  title: When OCaml can be "faster" than C in another virtual memory space
+  url: https://blog.robur.coop/articles/2026-12-14-mnet-offload.html
+  hn_url: https://lobste.rs/s/pm98lt
+  score: 14
+  author: dinosaure
+  posted_at: '2026-12-16T11:27:40Z'
+  fetched_at: '2026-12-16T23:50:29Z'
+  article_url: https://blog.robur.coop/articles/2026-12-14-mnet-offload.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-16T23:50:44Z'
+  raw_comment_count: 0
+  tags:
+  - virtualization
+comments: []
+article:
+  url: https://blog.robur.coop/articles/2026-12-14-mnet-offload.html
+  title: Robur's blog - OCaml can be faster than C in another virtual memory space
+  fetch_status: success
+  content: "[Back to index](/index.html)\n\n# OCaml can be faster than C in another
+    virtual memory space\n2026-12-19\n- [OCaml](/tags.html#tag-OCaml)\n- [unikernel](/tags.html#tag-unikernel)\n-
+    [TCP](/tags.html#tag-TCP)\n- [Virtualization](/tags.html#tag-Virtualization)\n-
+    [Solo5](/tags.html#tag-Solo5)\n\n[Solo5](https://github.com/solo5/solo5) is a
+    project dating back to 2015 (even before I graduated with my engineering degree)
+    which has, in its own way, helped to advance the field of unikernels within the
+    IT industry. Other solutions, such as[Unikraft](https://unikraft.com/), have emerged,
+    but they do not deny their connection to this project. Since 2021, our cooperative
+    has been continuing to maintain this excellent project and keeping track of the
+    various developments in the field of virtualisation, whilst striving to uphold
+    the project's philosophy: a library that is fairly simple, small and portable.\n\nIt
+    is therefore a project that has involved quite a few authors, maintainers and
+    contributors, and we would like to take this opportunity to thank them all today.
+    It is also the project that provides the framework for everything else (with regard
+    to [MirageOS](https://mirage.io/) and the development of [our new unikernels](https://uniker.nl/)).\n\n##
+    Solo5/hvt\n\nWithin our cooperative, our preferred backend for Solo5 is the `hvt`
+    backend. There are three main reasons why we prefer to use this backend (rather
+    than[VirtIO](https://www.oasis-open.org/tc-virtio/) or [Xen](https://xenproject.org/)):\n\n1.
+    portability. Currently, `hvt` runs on Linux, FreeBSD, OpenBSD and DragonFly (using
+    the following hypervisors respectively: KVM, BHyve, vmm and nvmm)\n2. size, `solo5-hvt`
+    is only 220K (by comparison, [Firecracker](https://firecracker-microvm.github.io/)
+    is 4.5M on my machine)\n3. boot time: Solo5 is based on a rather unique design
+    in which the devices are known in advance (and are identified via a static _manifest_
+    within the unikernel), making Solo5 the fastest-booting unikernel \n\nIt therefore
+    becomes _fairly straightforward_ to audit the unikernel (thanks to our [infrastructure](https;//builds.robur.coop)
+    which verifies its reproducibility), its tender `solo5-hvt`, and the system's
+    hypervisor. Solo5 has no dependencies (apart from what the host system provides)
+    and its code is fairly simple. It's also _fairly transparent_ to reboot a unikernel
+    using [Albatross](https://github.com/robur-coop/albatross) or[Aussi](https://github.com/robur-coop/aussi).\n\nHowever,
+    this simplicity (both in design and in the code) has a drawback, particularly
+    when it comes to the throughput of our unikernels. Indeed, Solo5 offers two devices,
+    one of which allows the unikernel to be connected to a`tap` interface.\n\n* *
+    *\n\n: To give you a good idea, a unikernel running Solo5 can respond to a ping
+    in just 9 ms, whereas with Unikraft/SeaBIOS you have to wait around 85 ms (when
+    the hypervisor exposes the TSC frequency, meaning that the Unikraft unikernel
+    does not need to calibrate its TS clock).\n\n### VirtIO\n\nVirtIO has, however,
+    opened up a new avenue by introducing _virtqueues_. The idea is simple: it involves
+    creating a separate thread that handles the actual I/O on a queue shared with
+    the unikernel. In this way, the unikernel does not incur the cost of the syscall,
+    having already incurred the cost of the hypercall. Indeed, in the initial design
+    of Solo5, the idea is that a hypercall necessarily involves the associated syscall.
+    It is often said that the bottleneck of an executable is its use of syscalls (if,
+    for example, the most costly operation for your HTTP server is not `write(3P)`,
+    then there is still room for optimisation).\n\nThe same applies to unikernels,
+    except that you pay not only for the syscall but also for the hypercall. This
+    involves an indirect step in execution, which means exiting the unikernel to enter
+    into the tender's code and thus execute the associated system call. After that,
+    you know the rest: we pay the price for the indirection between the tender (a
+    simple executable) and the host kernel, and we have to retrace our steps in the
+    opposite direction.\n\nAs [this Cloudflare article](https://blog.cloudflare.com/virtual-networking-101-understanding-tap/)
+    points out, the `tap` interface has the disadvantage of significantly slowing
+    down the throughput of a virtualised system (whether it is a full system such
+    as Linux or a unikernel). There are therefore several techniques for attempting
+    to resolve this issue (without, however, achieving the same performance level
+    as a simple executable; but one must bear in mind the cost of virtualisation and
+    the _containment_ of the unikernel).\n\n### net-ring\n\nSo we adopted this _virtqueues_
+    design (you just need to ensure that the shared queue can be accessed by two processes
+    running in parallel). This enabled us to improve throughput:\n\n| | rx (host -\\>
+    unikernel) | tx (unikernel -\\> host) |\n| --- | --- | --- |\n| solo5-hvt | 2.06
+    ~ 2.08 Gbits/sec | 3.09 ~ 3.13 Gbits/sec |\n| solo5-hvt --no-net-ring | 0.66 ~
+    0.67 Gbits/sec | 0.72 ~ 0.73 Gbits/sec |\n\nThe work on the _net-ring_ is available
+    here:\n\n- [#637](https://github.com/Solo5/solo5/pull/637): optimize net interface\n-
+    [#660](https://github.com/Solo5/solo5/pull/660): roundup the memory area for our
+    ringbuffer\n- [#670](https://github.com/Solo5/solo5/pull/670): allocate our ring
+    buffer inside the memory asked by the user and introduce the new `--no-net-ring`option\n\n###
+    offloads\n\nThe other approach is no more difficult, but involves several levels.
+    According to the Cloudflare article, it is possible to _offload_ certain calculations
+    to the host (and probably to the physical network interface). The best-known example
+    is the calculation of the TCP checksum, which is, admittedly, necessary but fairly
+    simple.\n\nAnother aspect is segmentation. For those who are not aware, TCP packets
+    need to be _split_ according to the maximum segment size (MSS, usually 1460 bytes).
+    Here too, this splitting can be delegated, and the unikernel can send as well
+    as receive _super segments_ (in which case reception is aggregated into one).\n\nHere
+    is the result:\n\n| | rx (host -\\> unikernel) | tx (unikernel -\\> host) |\n|
+    --- | --- | --- |\n| solo5-hvt | 2.06 ~ 2.08 Gbits/sec | 3.09 ~ 3.13 Gbits/sec
+    |\n| solo5-hvt (offloads) | 23.5 Gbits/sec | 9.7 Gbits/sec |\n\nThis time, the
+    work (and this is perhaps its main complexity) is spread across several levels
+    (and libraries) as it specifically concerns the TCP protocol (we therefore have
+    to handle Ethernet frames as well as the IP protocol):\n\n- [Solo5#692](https://github.com/Solo5/solo5/pull/692):
+    Initial offload support\n- [Solo5#693](https://github.com/Solo5/solo5/pull/693):
+    retrieve and set correctly the MTU for a pre-opened net device\n- [Solo5#701](https://github.com/Solo5/solo5/pull/701):
+    Initialise the tap interface at the `setup` time\n- [Solo5#702](https://github.com/Solo5/solo5/pull/702):
+    Be able to specify extra flags (such as `IFF\\_VNET\\_HDR) when we attach a tap
+    interface\n- [Solo5#707](https://github.com/Solo5/solo5/pull/707): Introduce a
+    new`tap_frame.{c,h}` and be able to introspect frames\n- [Solo5#713](https://github.com/Solo5/solo5/pull/713):
+    Introduce the new option`--net-offload:<name>=options`\n- [Solo5#715](https://github.com/Solo5/solo5/pull/715):
+    reset offload options on net devices when a subsequent call of `solo5-hvt` does
+    not ask offloads\n- [Solo5#716](https://github.com/Solo5/solo5/pull/716): extend
+    net device with offload informations\n- [Solo5#717](https://github.com/Solo5/solo5/pull/717):
+    Add `tap_offload.{c,h}`to attach tap interfaces with offload options\n- [Solo5#720](https://github.com/Solo5/solo5/pull/720):
+    Link everything together!\n- [Solo5#721](https://github.com/Solo5/solo5/pull/721):
+    Fix the help message\n- [mkernel#53](https://git.robur.coop/robur/mkernel/pulls/53):
+    Introduce offload options on `mkernel`\n- [utcp#19](https://git.robur.coop/robur/utcp/pulls/19):
+    Implement the GRO/GSO/TSO on `utcp`\n- [utcp#22](https://git.robur.coop/robur/utcp/pulls/22):
+    Add `Checksu"
+  error:
+  fetched_at: '2026-12-16T23:50:44Z'
+archived_at: '2026-12-16T23:50:45Z'

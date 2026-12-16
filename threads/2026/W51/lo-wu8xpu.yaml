@@ -1,0 +1,153 @@
+---
+post:
+  id: lo-wu8xpu
+  source: lobsters
+  title: Post-quantum JWT and HTTP headers
+  url: https://00f.net/2026/12/09/post-quantum-jwt/
+  hn_url: https://lobste.rs/s/wu8xpu
+  score: 15
+  author: freddyb
+  posted_at: '2026-12-16T15:54:06Z'
+  fetched_at: '2026-12-16T23:50:29Z'
+  article_url: https://00f.net/2026/12/09/post-quantum-jwt/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-16T23:50:33Z'
+  raw_comment_count: 3
+  tags:
+  - cryptography
+comments:
+- id: lo-dujmzf
+  parent_id: '0'
+  author: JulianSildenLanglo
+  text: 'I am not a cryptographer, but I am willing to go on a limb and assume that
+    even if elliptic curves do end up being easy to crack: I still think it will take
+    a while to crack keys. So if you use short-lived tokens and rotate keys automatically
+    that should suffice.'
+  score: 3
+  posted_at: '2026-12-16T16:02:13Z'
+- id: lo-d6us9m
+  parent_id: '0'
+  author: evilpie
+  text: |-
+    The floating-point arithmetic has another downside, though: it’s slow in WebAssembly, where floating point has to be emulated.
+
+    I am confused by this because WASM has both f32 and f64. Maybe there is some hope that integer-emulated floating point is more constant time?
+  score: 3
+  posted_at: '2026-12-16T18:12:34Z'
+- id: lo-riex6u
+  parent_id: '0'
+  author: tonyarkles
+  text: That seems to be the case yeah, I was caught off-guard by that statement too
+    and looked a bit more into https://github.com/pornin/rust-fn-dsa#optimizations-platforms-and-features
+    to make sense of it.
+  score: 2
+  posted_at: '2026-12-16T22:43:27Z'
+article:
+  url: https://00f.net/2026/12/09/post-quantum-jwt/
+  title: Post-quantum JWT and HTTP headers - Frank DENIS random thoughts.
+  fetch_status: success
+  content: |-
+    After the rush to deploy post-quantum cryptography that followed the NSA announcements, people quickly realized that TLS key exchange was only a small part of the story.
+
+    JWT tokens are a horrible and inefficient design. Yet they are used everywhere and commonly sent in HTTP requests as HTTP headers.
+
+    And this is where going post-quantum gets tricky.
+
+    At the lowest security level, an ML-DSA signature takes up 2420 bytes, or 3227 base64 characters. With HTTP cookies typically limited to 4096 bytes, that doesn’t leave much room for actual data, especially with the overhead of JWT’s JSON and base64 encoding.
+
+    For many existing applications using classical 64 byte ECDSA signatures, switching to ML-DSA is technically impossible. And as an auth token goes out with every authenticated request, you want to keep it as small as possible anyway.
+
+    So what can we do?
+
+    Worried about someone recovering your secret signing key? Whatever algorithm you use, start by making sure you aren’t using the same key pair for everyone.
+
+    If you serve a global `.well-known/jwks.json` file, remove that immediately and create a key pair for every customer (or derive it on demand based on each customer’s unique identifier).
+
+    Then, even if an adversary manages to recover a secret key, they can only create tokens for their own account unless they can record and decrypt arbitrary TLS sessions. Reacting to rumors and theoretical threats doesn’t replace good security engineering practices.
+
+    So, the signatures are too big. Now what?
+
+    Turns out that ML-DSA is not the only post-quantum signature algorithm out there.
+
+    SLH-DSA has also been standardized by NIST, but its signatures are even bigger than those of ML-DSA, and its performance is not ideal for interactive protocols.
+
+    But there are many more options. Some are very compelling, but still academic.
+
+    Others are stable and well trusted: NIST either plans to standardize them or has advanced them to the 3rd round of its competition for additional signature schemes. Implementation issues aside, they’re still believed to have a large security margin against both quantum and classical attacks, even after scrutiny by the best secret frontier AI models.
+
+    ## Falcon (FN-DSA)
+
+    NIST has announced that it will standardize [Falcon](https://falcon-sign.info/) (FN-DSA) as FIPS-206.
+
+    At NIST level 1, Falcon public keys are 897 bytes, and signatures are only 666 bytes (888 base64 characters). And performance isn’t bad.
+
+    That leaves way more room for token data in HTTP cookies than ML-DSA does.
+
+    The Falcon specification is stable. It’s unlikely that NIST will make any changes to the algorithm before publishing FIPS-206. However, the encoding of keys and signatures is still not well defined: for example, some implementations use big-endian encoding, while others use little-endian encoding.
+
+    There’s an [IETF draft](https://datatracker.ietf.org/doc/draft-ietf-cose-falcon/) about the use of Falcon in COSE, but if you try implementing it, the test vectors may not match because they use a different encoding than the one shown in NIST presentations.
+
+    It’s also notoriously hard to write a portable Falcon implementation without side channels because Falcon depends on how the hardware handles floating-point arithmetic.
+
+    Still, safe implementations exist, especially [the ones written by Falcon’s co-author Thomas Pornin himself](https://github.com/pornin/rust-fn-dsa).
+
+    The floating-point arithmetic has another downside, though: it’s slow in WebAssembly, where floating point has to be emulated.
+
+    Still, Falcon is a solid option if you want post-quantum signatures that take up less room in your tokens.
+
+    ## UOV
+
+    Multivariate digital signature schemes are built on the difficulty of solving systems of multivariate quadratic equations over a finite field.
+
+    And they have very compelling properties. They are fast, and signatures are really small.
+
+    The classic variant of [UOV](https://www.uovsig.org/), in particular, has been extensively studied for the past 27 years and is highly trusted.
+
+    UOV is very fast. Much faster than Falcon. In its UOV-Is variant, signatures are only 96 bytes.
+
+    You read that right: post-quantum UOV signatures are only 96 bytes, just 32 more than ECDSA signatures.
+
+    That would make it an excellent drop-in replacement for ECDSA, leaving plenty of headroom in HTTP headers for the signed data.
+
+    UOV-Is has a clean recent record and its parameters remained unchanged for the 3rd round of the NIST competition. So, it is a mature and boring primitive, in a good way.
+
+    As a bonus, UOV implementations can be simple and compact.
+
+    So, where’s the catch?
+
+    Public keys are large. We’re talking about 412 KiB for UOV-Is.
+
+    But you don’t need to download the public keys on every request. In practice, API providers rotate keys every few months (sometimes years), and clients can cache them in between.
+
+    And in “enterprise” environments, it’s not even uncommon to have them hard-coded in applications.
+
+    UOV hasn’t been standardized yet, but it’s one of the strongest, most conservative candidates in the [3rd round of the NIST competition for additional signature schemes](https://csrc.nist.gov/projects/pqc-dig-sig/round-3-additional-signatures). That round ends in a couple of months and the UOV team hasn’t planned any changes to the existing algorithm or parameters.
+
+    ![Sign and verify times at NIST level 1 on one Zen 4 core. UOV-Is signs in 17.0 microseconds and verifies in 12.5, FN-DSA-512 takes 173.7 and 12.8, FAEST-EM-128f takes 175.9 and 118.0, and ML-DSA-44 takes 253.6 and 29.9.](/img/posts/pq-signatures.svg)
+
+    ## The case for JWT tokens
+
+    If you have to work with an existing API or offer one without much control over what clients use, your options are limited.
+
+    Most people will probably use ECDSA over p384, hope for the best, and put off switching to post-quantum signatures for as long as they can. Or they’ll invent their own way to use ML-DSA signatures, like splitting signed tokens across multiple headers.
+
+    But what if you control both token issuance and verification? That’s a very common setup, and you can do much better right now.
+
+    Use Falcon (FN-DSA) or UOV. Today. Be like Cloudflare: don’t wait forever to deploy modern cryptography.
+
+    UOV will not require any changes to the way your application sends data in HTTP headers.
+
+    And not only is UOV post-quantum secure, but it is also faster than p384.
+
+    Tokens are typically short-lived. So, switching to a different scheme later, if necessary, shouldn’t be an operational issue.
+
+    ## Post-quantum JWT tokens for Rust
+
+    [`jwt-simple`](https://crates.io/crates/jwt-simple) is a popular JWT implementation for Rust.
+
+    And version 0.15.3 already supports Falcon and UOV. Using them in your application is pretty much the same as using RSA or ECDSA. Just use `FN-DSA` or `UOV` as the algorithm name, and you’re done.
+
+    Ready for a post-quantum world, in spite of the limitations of HTTP headers.
+  error:
+  fetched_at: '2026-12-16T23:50:33Z'
+archived_at: '2026-12-16T23:50:34Z'

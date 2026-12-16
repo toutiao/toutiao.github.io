@@ -1,0 +1,176 @@
+---
+post:
+  id: lo-vctghw
+  source: lobsters
+  title: Rewriting Paperback in Rust, mostly by hand
+  url: https://quin.fyi/posts/paperback-rust.html
+  hn_url: https://lobste.rs/s/vctghw
+  score: 15
+  author: Quin
+  posted_at: '2026-12-16T11:11:30Z'
+  fetched_at: '2026-12-16T23:50:29Z'
+  article_url: https://quin.fyi/posts/paperback-rust.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-16T23:50:33Z'
+  raw_comment_count: 5
+  tags:
+  - rust
+comments:
+- id: lo-es6tgx
+  parent_id: '0'
+  author: ThinkChaos
+  text: |-
+    Meta: I think you're overusing tags. Just use a couple, focusing on the main subject.
+    People filter out tags, so with every tag you're limiting who's going to see it.
+  score: 6
+  posted_at: '2026-12-16T15:55:16Z'
+- id: lo-89vyyh
+  parent_id: '0'
+  author: Quin
+  text: Thanks, good to know! :) I operate entirely without tag filters so far, but
+    that makes complete sense and I'll fix it.
+  score: 3
+  posted_at: '2026-12-16T17:16:18Z'
+- id: lo-rqpa3f
+  parent_id: '0'
+  author: evmar
+  text: 'For the problem of BorrowMutError: for me the larger pattern (rather than
+    fixing individual instances) is to try to split the data into some interior object
+    that has &mut self methods, and then an exterior object that contains the RefCell.  In
+    other words, coming in from the outside you borrow the RefCell once then internally
+    work without any borrows.  (Where possible, of course!)  The BorrowMutErrors come
+    up when you have multiple methods which each are borrowing and calling each other,
+    and the separation of layers helps keep it straight.'
+  score: 3
+  posted_at: '2026-12-16T20:21:57Z'
+- id: lo-v2savu
+  parent_id: '0'
+  author: jonatan
+  text: Still far too many. programming and rust ought to be enough.
+  score: 1
+  posted_at: '2026-12-16T20:29:50Z'
+- id: lo-x1etfw
+  parent_id: '0'
+  author: jmc
+  text: "The convert_to_utf8() one is funny... You fixed it as described in the blog
+    post:\n-\treturn content.ToUTF8().data();\n+\treturn std::string(content.ToUTF8());\n\nHowever,
+    it seems like you used wxString::ToUTF8() which is but an alias for wxString::utf8_str(),
+    which is (badly) documented as returning either a temporary or a pointer to internal
+    data buffers.\n...Well, did you know, wxString::utf8_string() also exists? And
+    it's implemented like so:\n    std::string utf8_string() const { return ToStdString(wxMBConvUTF8());
+    }\n\nIn short, your fix basically reimplemented the method that you should've
+    called from the start \U0001F643\nYes, I agree that the C++ compiler should have
+    ideally caught a footgun like this in the same way the Rust compiler does, but
+    I think my main takeaway here is that wxWidgets is just a poor GUI library with
+    a terrible API and even worse documentation. I remember trying to use it many
+    years ago and immediately giving up, for similar reasons.\nBy comparison, Qt is
+    (or at least was, at the time) a delight to use."
+  score: 1
+  posted_at: '2026-12-16T21:32:23Z'
+article:
+  url: https://quin.fyi/posts/paperback-rust.html
+  title: Rewriting Paperback in Rust, mostly by hand – quin.fyi
+  fetch_status: success
+  content: "[Paperback](https://paperback.dev) is my ebook and document reader. It
+    started on May 19, 2025, as a C++ app, with wxWidgets for the interface and vcpkg
+    for its dependencies. Six months later, I rewrote its core in Rust, and eleven
+    weeks after that, there was no C++ left in it at all.\n\nI rewrote it because
+    I kept shipping memory bugs, and because I like Rust and its tooling a lot more
+    than what C++ has to offer.\n\n## The use-after-free\n\nHere's `main_window::open_document`,
+    from early June 2025:\n\n    std::unique_ptr<document> doc = par->load(path);\n
+    \   // ...\n    auto* data = new user_data;\n    data->textbox = content;\n    data->par
+    = par;\n    data->doc = doc.get();\n    page->SetClientObject(data);\n    // ...\n
+    \   content->SetValue(doc->text_content);\n\nThat's three kinds of ownership in
+    ten lines. `doc` is a `unique_ptr`. `data` is a raw `new` that `SetClientObject`
+    hands to wxWidgets, which deletes it when the tab's panel dies. And `data->doc`
+    is a raw pointer borrowed from `doc`, valid only for as long as `doc` is.\n\n`doc`
+    is a local, so the document is freed the moment `open_document` returns, and the
+    tab is left pointing at whatever the allocator puts there next.\n\nThe fix was
+    to make the tab own the document, with a `std::unique_ptr<document>` in `user_data`
+    and `data->doc = std::move(doc)`. But a moved-from `unique_ptr` is null, so the
+    `doc->text_content` at the bottom went from a use-after-free to a null dereference,
+    and had to read through `active_document()` instead. All of it compiled fine.\n\nHere's
+    the same mistake in Rust:\n\n    let doc = parser.load(path)?;\n    page.set_data(TabData
+    { doc: &doc });\n    // error[E0597]: `doc` does not live long enough\n    \n
+    \   let doc = parser.load(path)?;\n    page.set_data(TabData { doc });\n    content.set_value(&doc.text_content);\n
+    \   // error[E0382]: borrow of moved value: `doc`\n\n## And the rest\n\nThat September,
+    I fixed three more crashes in two days:\n\n- A double free, from the main window's
+    close handler deleting the position save timer by hand.\n- A crash on exit, from
+    flushing the config through a null pointer.\n- Another crash on exit, this one
+    COM-related.\n\nThen, in October, I fixed a dangling pointer in `convert_to_utf8`.
+    Here it is, before and after:\n\n    return content.ToUTF8().data(); // before\n
+    \   return std::string(content.ToUTF8()); // after\n\n`ToUTF8()` returns a temporary
+    buffer, and `.data()` points into it, so it looks like it dangles, but it doesn't.
+    A temporary lives until the end of the full expression, and the returned `std::string`
+    copies the bytes out before then. The \"fix\" goes through the buffer's implicit
+    `const char*` conversion and builds the same `std::string` from the same pointer.
+    I fixed a dangling pointer that wasn't dangling by typing it differently. Welcome
+    to C++, where you can't tell whether or not a line is a bug by reading it.\n\n##
+    The tooling\n\nPaperback's C++ dependencies came from vcpkg: chmlib, lexbor, maddy,
+    Mbed TLS, nlohmann-json, PDFium, pugixml, and wxWidgets. That meant a `vcpkg.json`
+    with a pinned baseline. One of my first commits, about two weeks in, is \"Hardcode
+    a builtin-baseline in vcpkg.json, because apparently we have to do that now.\"
+    vcpkg itself was a git submodule, which I moved twice in its first two months,
+    from `external/vcpkg` to `vcpkg` to `vcpkg/bin`.\n\nThree of the dependencies
+    didn't have usable ports, so I maintained my own: chmlib needed two patches, and
+    lexbor and PDFium each needed a hand-written `-config.cmake.in` before `find_package`
+    could find them. On Windows, everything was built with the `x64-windows-static`
+    triplet. That means the static CRT, so every target had to agree on the runtime
+    library, which meant this:\n\n    set(CMAKE_MSVC_RUNTIME_LIBRARY \"MultiThreaded$<$<CONFIG:Debug>:Debug>\")\n\nOn
+    top of that, clang-tidy ran on every compile if you had it installed, and until
+    October 2025, so did building the release zip and the installer. 59 of my 608
+    C++-era commits mention CMake, vcpkg, clang, or the compiler. That's about one
+    in ten.\n\nThen there was Poco. EPUBs are zip files, and Paperback read them with
+    Poco's zip library, on top of a `std::ifstream`. Bookshare's EPUBs wouldn't open
+    at all, because somewhere in opening the archive, Poco left the file stream's
+    error bit set, and reading `container.xml` failed. The fix was one line, `fp.clear()`,
+    in a commit titled \"Fix reading bookshare epubs by calling fp.clear() (why does
+    this work exactly?)\", under a comment that ends:\n\n> This seems like a bug in
+    Poco to me, but I just work here.\n\nThe book that finally did it opened fine
+    in 7-Zip and failed in Paperback with \"Failed to seek on input stream\". I didn't
+    go looking for another magic line. I replaced Poco's zip support with the one
+    built into wxWidgets the next day, in a commit that calls it crappy, and a month
+    later, Poco was gone completely.\n\nIn Rust, all of that is Cargo. Dependencies
+    are a line in `Cargo.toml`, and formatting, linting, and tests are `cargo fmt`,
+    `cargo clippy`, and `cargo test`. On the day of the rewrite, I made the binary
+    about 400 KB smaller by turning off features I didn't need and swapping `reqwest`
+    for `ureq`.\n\nMy CI ran Clippy for months, printed around 800 warnings every
+    single time, and passed anyway, because I'd never told it to fail. I finally made
+    it fail in August 2026, which meant first fixing the 108 warnings it would now
+    refuse to let through.\n\n## The rewrite\n\nMost of this was done by hand. I didn't
+    have Claude Code yet when I started: my first commit with Claude as a co-author
+    is from December 30, 2025, five weeks after the rewrite began, and even after
+    that, it shows up on a handful of commits. There was still some AI in it. I talked
+    things through with ChatGPT, and that's how I found out about [cxx](https://cxx.rs),
+    the crate that let the C++ half and the Rust half of Paperback call each other
+    while both of them existed.\n\nBefore the rewrite, Paperback was about 11,500
+    lines of C++, in 56 files. The first step was the commit \"Rewrote the core of
+    Paperback in Rust as a static library!\", on November 23, 2025. It changed 108
+    files, adding 10,198 lines and removing 6,774. Every parser moved to Rust in that
+    one commit: EPUB, PDF, CHM, DOCX, PPTX, ODT, ODP, FB2, HTML, Markdown, and plain
+    text, along with the update checker and part of the config handling.\n\nThe C++
+    side called into all of it through an 835-line `cxx` bridge, which mostly looks
+    like this:\n\n    #[cxx::bridge]\n    pub mod ffi {\n    \textern \"Rust\" {\n
+    \   \t\ttype ConfigManager;\n    \t\tfn config_manager_new() -> Box<ConfigManager>;\n
+    \   \t\tfn config_manager_get_string(manager: &ConfigManager, key: &str, default_value:
+    &str) -> String;\n    \t\tfn config_manager_set_string(manager: &mut ConfigManager,
+    key: &str, value: &str);\n    \t\t// ...\n    \t}\n    }\n\n`cxx` generates the
+    C++ header from that, so a Rust `&str` shows up in C++ as `rust::Str`, `String`
+    as `rust::String`, and `Box<ConfigManager>` as `rust::Box<ConfigManager>`, which
+    C++ can hold onto but can't look inside. None of them are `wxString`, so the C++
+    side grew helpers like `to_wx_string(const rust::String&)` and `to_wx_array(const
+    rust::Vec<rust::String>&)`, and a lot of `wxString::FromUTF8(...c_str())`.\n\nThe
+    parsers were the easy part. A parser takes a file and gives back text, headings,
+    and links, and it doesn't care what's drawing them, so each one could be ported
+    and checked on its own. Rust also has a `zip` crate, which has never once needed
+    me to clear its stream by hand.\n\nThe logic in between took about two months,
+    one piece at a time, and the commit log from then is mostly lines like \"Move
+    bookmark and link navigation into Rust\", \"Move note navigation logic into rust\",
+    and \"Moved search logic for the find dialog into Rust\".\n\n## The interface\n\nThe
+    part I dreaded was the interface, because there was no clever way to do it. By
+    January 16, 2026, everything left in C++ was interface: 5,231 lines in 25 files.
+    The main window was 1,111 lines, and the dialogs were 1,170 more. Every window,
+    menu, dia"
+  error:
+  fetched_at: '2026-12-16T23:50:33Z'
+archived_at: '2026-12-16T23:50:33Z'
