@@ -1,0 +1,357 @@
+---
+post:
+  id: '50906026'
+  title: 'Show HN: AMDA – Run CUDA Binaries on AMD GPUs Without ROCm (10 MB, Pure
+    Rust)'
+  url: https://github.com/cleett/amda
+  hn_url: https://news.ycombinator.com/item?id=50906026
+  score: 138
+  author: ''
+  posted_at: '2026-12-15T15:21:50Z'
+  fetched_at: '2026-12-16T05:40:23Z'
+  article_url: https://github.com/cleett/amda
+  article_fetch_status: success
+  article_fetched_at: '2026-12-16T05:40:23Z'
+  raw_comment_count: 32
+comments:
+- id: '50906070'
+  parent_id: '50906026'
+  author: cleett
+  text: |-
+    Hi HN,<p>I built AMDA, a clean-room CUDA-compatible GPU stack for AMD GPUs written from scratch in std-only Rust (zero external crates, zero &#x2F;opt&#x2F;rocm userspace libraries, zero nvcc).<p>The goal was to see what happens if you skip the 10-25 GB HIP -&gt; CLR -&gt; ROCr -&gt; Thunk stack entirely and talk directly to Linux &#x2F;dev&#x2F;kfd and 64-byte HSA AQL user-mode queues, while owning the compiler, graph planner, and drop-in CUDA&#x2F;cuBLAS&#x2F;cuBLASLt&#x2F;NCCL&#x2F;NVML shims in one 10 MB runtime.<p>How it beats Stock ROCm on unmodified CUDA binaries:<p>1. Direct &#x2F;dev&#x2F;kfd + AQL dispatch: pre-baked single-doorbell CUDA Graphs run at ~2.69 us&#x2F;node instead of traversing four userspace layers per kernel. Each queue&#x27;s amd_queue_t metadata is isolated in its own 2 MiB GPUVM PDE with shared per-device KFD scratch and queue pooling (5&#x2F;5 stress runs, 0 dmesg faults).<p>2. Cross-boundary graph fusion: because AMDA owns both the PTX&#x2F;IR loader and ExecutionGraph, it intercepts sequences across PTX + cuBLAS&#x2F;GGML boundaries (RMSNorm, Q+K+V projections, RoPE + KV set_rows, FFN Gate&#x2F;Up + SwiGLU, GEMM + epilogue) and fuses whole transformer decode layers into single dispatches. HIP -&gt; ROCr cannot do this on opaque precompiled HSACO blobs.<p>3. Tiered JIT + AOT + CDNA3 .s microkernels:
+    • Tier 0: pure-Rust divergence analysis, register allocator, and native GFX9&#x2F;10&#x2F;11&#x2F;12 ISA encoder (54-134 us cold compile, zero LLVM).
+    • Embedded AOT: 42 LZ4-compressed multi-SKU HSACOs (4.2 MB) across gfx942, gfx1100&#x2F;1103&#x2F;1151, and gfx1200&#x2F;1201, including zero-spill INT8-MFMA&#x2F;WMMA MMQ, GQA FlashAttention-2, and 6-shape 8-wave .s CDNA3 GEMM&#x2F;FP8&#x2F;Split-K kernels.
+    • Zero-nvcc .cu frontend (amda cc &#x2F; amda-nvcc): compiles C++17&#x2F;20 .cu sources via upstream Clang 18-22 straight to AMDGPU ELF64.<p>Same-GPU numbers vs. Stock ROCm (HIP 7.17 &#x2F; hipBLASLt &#x2F; ggml-hip), running an unmodified llama.cpp CUDA binary via LD_LIBRARY_PATH (0 &#x2F;opt&#x2F;rocm deps, 100% greedy token parity):<p>• MI300X Qwen2.5-0.5B Q4_0: 1,007.3 tok&#x2F;s tg128 (1.28x vs 788.3), 20,214.5 tok&#x2F;s pp128 (1.25x vs 16,111.4)
+    • MI300X Qwen2.5-7B Q4_0: 14,970.5 tok&#x2F;s pp512 (1.19x vs 12,586.0), 337.3 tok&#x2F;s tg64 (1.12x vs 302.3)
+    • MI300X GEMM: 248.2 TF&#x2F;s 1024^3 FP16 (1.02x vs 243.6), 747.5 TF&#x2F;s 4096^3 FP16 &amp; 1,365.6 TF&#x2F;s FP8 (0.98x)
+    • MI325X GEMM &amp; FA2: 834.1 TF&#x2F;s 4096^3 BF16 (1.01x vs 828.8), 1,488.5 TF&#x2F;s 4096^3 FP8 E4M3xE5M2 (0.99x vs 1,499.1), 264.9 TF&#x2F;s GQA FlashAttention-2 (0 accuracy failures)<p>Full logs and hardware reports are in docs&#x2F;hardware_reports&#x2F; (gfx942-20261215-m88.md and gfx942-20261215-m87.md) and docs&#x2F;BENCHMARKS.md.<p>What it does not do yet (honest caveats):<p>• No cuDNN, cuFFT, cuSPARSE, or raw NVIDIA SASS (cubin) binary translation. It targets PTX&#x2F;fatbins, BLAS&#x2F;NCCL&#x2F;NVML ABI interception, and .cu source builds via amda-nvcc.
+    • Physical silicon numbers so far are all gfx942 (MI300X&#x2F;MI325X). RDNA3&#x2F;3.5&#x2F;4 (gfx1100, gfx1151 128 GB Strix Halo, gfx1200&#x2F;1201) Wave32 WMMA kernels and ELF&#x2F;ISA encodings are verified through LLVM + our in-process Virtual AMD GPU (MockBackend), but we need real consumer&#x2F;APU hardware reports.
+    • 8-GPU direct xGMI4 One-Shot&#x2F;Two-Shot collectives (libnccl.so.2) and fused TP decode graphs are implemented and AOT-bundled, awaiting 8x MI300X cloud availability for live head-to-head runs against RCCL.<p>It is Apache-2.0 licensed, and you can build and run the full test suite on macOS or Linux without an AMD GPU using MockBackend (cargo test --workspace). If you have a Linux box with an RX 7900, RX 9070, Radeon 780M, or 128 GB Strix Halo and &#x2F;dev&#x2F;kfd, running .&#x2F;scripts&#x2F;hardware_report.sh and opening a PR with the output would be huge.<p>Happy to dig into &#x2F;dev&#x2F;kfd queue quirks, CDNA3 .s scheduling, PTX-to-Wave64 lowering, or clean-room CUDA ABI details!
+  score: 0
+  posted_at: '2026-12-15T15:25:56Z'
+- id: '50909113'
+  parent_id: '50906026'
+  author: aappleby
+  text: No AI disclosure.
+  score: 0
+  posted_at: '2026-12-15T18:55:55Z'
+- id: '50910282'
+  parent_id: '50906026'
+  author: flying-kestrel
+  text: Okay, this is seriously cool. I&#x27;ve long since wondered why AMD didn&#x27;t
+    provide something like this (namely, a relatively thin direct translation layer)
+    instead of just the relatively heavyweight ROCm, and assumed I was just misunderstanding
+    the problem space. I&#x27;ll go submit a hardware report for my AMD GPUs and will
+    be keeping an eye on this!
+  score: 0
+  posted_at: '2026-12-15T20:27:31Z'
+- id: '50910874'
+  parent_id: '50906070'
+  author: latchkey
+  text: first off, really love seeing people come up with these sorts of things.<p>&gt;
+    awaiting 8x MI300X cloud availability for live head-to-head runs against RCCL<p>hot
+    aisle has 8x mi300x available on-demand. disclosure, ceo.
+  score: 0
+  posted_at: '2026-12-15T21:19:29Z'
+- id: '50910926'
+  parent_id: '50909113'
+  author: nicce
+  text: Because people try to farm credit while they still can. Credibilty of work
+    is dying to slop and one prompt effort.
+  score: 0
+  posted_at: '2026-12-15T21:22:59Z'
+- id: '50911187'
+  parent_id: '50906026'
+  author: bigwheels
+  text: Super cool and clever.  How does this deal with the inherent differences of
+    how CUDA breaks down Thread&#x2F;Block&#x2F;Grid&#x2F;Warp work compared to AMD
+    Wavefront?
+  score: 0
+  posted_at: '2026-12-15T21:43:05Z'
+- id: '50911218'
+  parent_id: '50909113'
+  author: roarcher
+  text: Is it not assumed that pretty much everyone is using AI to write code at this
+    point? What about 5 years from now? Do we all have to keep writing disclaimers
+    on our PRs for eternity, lest someone accuse us of trying to take undeserved credit
+    for something?
+  score: 0
+  posted_at: '2026-12-15T21:45:25Z'
+- id: '50911431'
+  parent_id: '50909113'
+  author: tombardier
+  text: What makes you feel entitled to one?
+  score: 0
+  posted_at: '2026-12-15T22:03:25Z'
+- id: '50911472'
+  parent_id: '50909113'
+  author: anonreplier
+  text: a simple scroll through the github contributions graph through the years is
+    quite revealing, if there&#x27;s not much before a couple of years ago they&#x27;re
+    either very young or more likely have only ever vibe coded
+  score: 0
+  posted_at: '2026-12-15T22:06:03Z'
+- id: '50911622'
+  parent_id: '50906070'
+  author: sheepscreek
+  text: sounds impressive, congrats! could you share a sense of the effort it took
+    to get to this point?
+  score: 0
+  posted_at: '2026-12-15T22:17:36Z'
+- id: '50911915'
+  parent_id: '50910282'
+  author: pyreko
+  text: 'I remember there was a project they were originally backing that did this,
+    but they backed out... I think people were speculating that there may have been
+    legal fears?<p>EDIT: it was <a href="https:&#x2F;&#x2F;github.com&#x2F;vosen&#x2F;ZLUDA"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;vosen&#x2F;ZLUDA</a> I believe.'
+  score: 0
+  posted_at: '2026-12-15T22:48:07Z'
+- id: '50912345'
+  parent_id: '50911915'
+  author: bryanlarsen
+  text: ZLUDA was a ROCm wrapper.
+  score: 0
+  posted_at: '2026-12-15T23:22:55Z'
+- id: '50912774'
+  parent_id: '50910282'
+  author: wmf
+  text: It&#x27;s possible that Nvidia would sue over this, although such a suit would
+    invite antitrust scrutiny. It&#x27;s similar to the Oracle v. Google lawsuit about
+    reimplementing Java.<p>CUDA kernels optimized for Nvidia&#x27;s 32-wide architecture
+    don&#x27;t run well on AMD&#x27;s 64-wide CDNA architecture. This kind of translation
+    layer looks great in initial testing but probably isn&#x27;t good for production
+    use.
+  score: 0
+  posted_at: '2026-12-16T00:07:34Z'
+- id: '50912802'
+  parent_id: '50906026'
+  author: ycui7
+  text: if this is reliable and stable. then AMD should hire a new team to write their
+    drivers. How come a third-party cuda compatibility level runs faster than AMD
+    native tool chain?
+  score: 0
+  posted_at: '2026-12-16T00:10:25Z'
+- id: '50912825'
+  parent_id: '50911218'
+  author: g-b-r
+  text: Everyone is using AI, but having your AI writing an AI disclosure is too much
+    work?<p>And no, it&#x27;s not assumed, for God&#x27;s sake
+  score: 0
+  posted_at: '2026-12-16T00:12:42Z'
+- id: '50912959'
+  parent_id: '50909113'
+  author: cpburns2009
+  text: It&#x27;s generally assumed all of these new reverse engineering projects
+    are AI powered.
+  score: 0
+  posted_at: '2026-12-16T00:28:06Z'
+- id: '50913279'
+  parent_id: '50910874'
+  author: cleett
+  text: Just created an account on Hot Aisle under the team name AMDA. We&#x27;d love
+    to get sponsored—if you&#x27;re open to it, I&#x27;ll make sure Hot Aisle is right
+    at the top of our sponsor list.
+  score: 0
+  posted_at: '2026-12-16T01:00:56Z'
+- id: '50913316'
+  parent_id: '50913279'
+  author: latchkey
+  text: we don&#x27;t usually give out credit these days, but it is holidays and i
+    just threw $250 into your account which will get you started with an 8x for ~8
+    hours. hope that helps. cheers. =)
+  score: 0
+  posted_at: '2026-12-16T01:06:01Z'
+- id: '50913375'
+  parent_id: '50911622'
+  author: cleett
+  text: |-
+    It took ~3.5 weeks of my free time. I built an in-process Virtual AMD GPU and LLVM ISA tests up front so ~90% of the compiler, PTX lowering, and graph-fusion work ran locally on an Intel iMac, using short-lived ~$2&#x2F;hr MI300X&#x2F;MI325X instances on AMD Developer Cloud just for scripted bringup and benchmarks.
+    Hardest parts: initial `&#x2F;dev&#x2F;kfd` bringup, CDNA3 GPUVM&#x2F;queue-lifetime faults, whole-layer CUDA Graph fusion for `llama.cpp`, and hand-scheduled 8-wave GEMM microkernels to close the gap with hipBLASLt.
+  score: 0
+  posted_at: '2026-12-16T01:11:30Z'
+- id: '50913503'
+  parent_id: '50913316'
+  author: cleett
+  text: Credit well received—thank you so much! Spinning up instances now. Really
+    appreciate it. Happy holidays, and Hot Aisle is already up at the top of our sponsor
+    list ;)
+  score: 0
+  posted_at: '2026-12-16T01:24:59Z'
+- id: '50913792'
+  parent_id: '50911187'
+  author: cleett
+  text: sub-warp emulation + 2x32-&gt;64 warp-packing buys full PTX correctness and
+    eliminates the 50% lane-waste cliff on general kernels, while native Wave64 library&#x2F;graph
+    interception is what actually lets AMDA match hipBLASLt and beat Stock ROCm on
+    llama.cpp.
+  score: 0
+  posted_at: '2026-12-16T01:59:33Z'
+- id: '50913801'
+  parent_id: '50912802'
+  author: cleett
+  text: I&#x27;m seriously available, also I&#x27;m working on amdriver too, stay
+    tuned
+  score: 0
+  posted_at: '2026-12-16T02:00:20Z'
+- id: '50913945'
+  parent_id: '50906026'
+  author: jimbobbam
+  text: This is a big deal.
+  score: 0
+  posted_at: '2026-12-16T02:18:56Z'
+- id: '50913946'
+  parent_id: '50906070'
+  author: '15155'
+  text: Claude&#x27;s prose makes me sick, it infuriates me every time I see it. This
+    weird personification&#x2F;pronoun&#x2F;storytelling thing is a dead giveaway.<p>I
+    couldn&#x27;t care less about vibecoded software, but LLM-authored English writing
+    is just atrocious.<p>&quot;What it X&quot;<p>&quot;It is Y&quot;<p>&quot;How it
+    Z&quot;
+  score: 0
+  posted_at: '2026-12-16T02:18:58Z'
+- id: '50914164'
+  parent_id: '50912825'
+  author: randomblock1
+  text: According to the latest Stack Overflow survey, more than 70% of experienced
+    developers use AI coding agents. And of AI coding users, 70% use it daily. It
+    absolutely should be assumed. Those numbers are only going to grow as AI gets
+    better, faster, and cheaper.
+  score: 0
+  posted_at: '2026-12-16T02:48:18Z'
+- id: '50914184'
+  parent_id: '50913946'
+  author: modzu
+  text: 'amen. very first bullet point goes totally non sequitur: it works in 2 microseconds
+    instead of.. traversing?? wtf it&#x27;s like, it runs at 40 degrees instead of
+    10 miles an hour??? stopped reading there'
+  score: 0
+  posted_at: '2026-12-16T02:50:40Z'
+- id: '50914268'
+  parent_id: '50912774'
+  author: jacquesm
+  text: True, but it <i>does</i> provide a stepping stone and gives you a way to test
+    code for equivalence in terms of output.
+  score: 0
+  posted_at: '2026-12-16T03:02:34Z'
+- id: '50914383'
+  parent_id: '50913946'
+  author: MindSpunk
+  text: Nothing gets me to stop reading something faster than obvious AI prose. If
+    you won&#x27;t put the time to write your own speech, I&#x27;m not going to spend
+    my time to read it.
+  score: 0
+  posted_at: '2026-12-16T03:19:40Z'
+- id: '50914749'
+  parent_id: '50906026'
+  author: shmerl
+  text: How does it compare to ZLUDA?
+  score: 0
+  posted_at: '2026-12-16T04:09:06Z'
+- id: '50914751'
+  parent_id: '50912774'
+  author: Pannoniae
+  text: luckily RDNA and future CDNA (5+) is wave32;)
+  score: 0
+  posted_at: '2026-12-16T04:09:14Z'
+- id: '50915006'
+  parent_id: '50914164'
+  author: g-b-r
+  text: That&#x27;s 70% of experienced developers taking part on the survey, and thanks
+    for the prophecy<p>I like to know how it&#x27;s used most of all, anyhow, and
+    where; and this is a rare repository where there aren&#x27;t even traces of its
+    usage, although it&#x27;s very likely to have been used.<p>I think it&#x27;s likely
+    that the author just happened to not leave signs, though, and it didn&#x27;t occur
+    him that explaining how he worked would be useful.
+  score: 0
+  posted_at: '2026-12-16T04:45:32Z'
+- id: '50915335'
+  parent_id: '50912825'
+  author: roarcher
+  text: "&gt; writing an AI disclosure is too much work?<p>No, it&#x27;s just noise
+    added to satisfy people who only want it there so they can jeer at it anyway.<p>&quot;Written
+    with AI&quot; doesn&#x27;t tell you if I wrote &quot;Make me X, no mistakes&quot;
+    and hit Enter 4000 times, or if I meticulously designed, specified, and tested
+    every interface, using AI only to automate the tedious parts that I&#x27;ve done
+    manually thousands of times in my career already.<p>You&#x27;re going to dismiss
+    the work as slop and me as a plagiarist either way, so why bother?"
+  score: 0
+  posted_at: '2026-12-16T05:32:29Z'
+article:
+  url: https://github.com/cleett/amda
+  title: 'GitHub - cleett/amda: CUDA-compatible AMD GPU computing stack in pure Rust.
+    Zero-ROCm, zero external dependencies · GitHub'
+  fetch_status: success
+  content: |-
+    ## Latest commit
+
+    ## History
+
+    ## Folders and files
+
+    ## Repository files navigation
+
+    # AMDA
+
+    Run unmodified CUDA binaries on AMD GPUs — with zero ROCm, zero nvcc, and zero external crates.
+
+    AMDA is a 10.04 MiB, std-only Rust GPU runtime that talks directly to Linux /dev/kfd (2 MiB PDE-isolated 64-byte HSA AQL queues) and xGMI/PCIe P2P—replacing the 10–25 GB HIP → CLR → ROCr stack with drop-in CUDA 12/13.5, cuBLAS, cuBLASLt, NCCL (libnccl.so.2), and NVML shims across CDNA (gfx908/90a/942 MI300X & MI325X/950) and RDNA2/3/3.5/4 (gfx1030, gfx1100–1103, gfx1150/1151 128 GB Strix Halo, gfx1200/1201) with no GPU allowlists.
+
+    - Beats Stock ROCm on llama.cpp (same GPU, unmodified CUDA binary): Up to 1,007.3 tok/s (1.28×) on Qwen2.5-0.5B decode (20,214 tok/s pp128, 1.25×) and 1.12×–1.28× on Qwen2.5-7B pp512 & decode (100% greedy parity, 0 dmesg faults across 5/5 stress runs).
+
+    - Matrix-core parity with hipBLASLt: 834.1 TFLOP/s 4096³ BF16 (1.01× ROCm) & 1,488.5 TFLOP/s FP8 (0.99×) on MI325X, 248.2 TFLOP/s 1024³ (1.02×) & 798.6 TFLOP/s 4096×14336×4096 on MI300X, and 264.9 TFLOP/s GQA FlashAttention-2 + PagedAttention (0 accuracy failures).
+
+    - Zero-ROCm / Zero-LLVM Core + Zero-nvcc .cu Frontend: 10.04 MiB Core Runtime (amda-core-linux-x86_64.tar.gz, embedding 42 multi-SKU LZ4 AOT HSACOs = 4,286.7 KiB across gfx942,gfx1100,gfx1103,gfx1151,gfx1200,gfx1201 including M9 xGMI4 kernels), pure-Rust Tier 0 native ISA JIT (~54–220 µs cold, 100×–468× faster than LLVM), INT8-MFMA MMQ, whole-layer CUDA Graph fusion, MockBackend, and amda cc / scripts/amda-nvcc (Clang 18–22 .cu → PTX-free AMDGPU ELF64 or hybrid fatbins).
+
+    ### Same-GPU Snapshot: AMDA vs. Stock ROCm (HIP 7.17 / hipBLASLt)
+
+    ## Documentation
+
+    - docs/ROADMAP.md — Focused TCO, zero-ROCm execution, & full-spectrum ROCm 10.2 / CUDA 13.5 performance supremacy roadmap (Milestones M0–M9, non-goals, and quantitative exit gates).
+
+    - docs/ARCHITECTURE.md — 5-layer stack architecture, Tiered JIT, Cross-Kernel Fusion, and crate graph.
+
+    - docs/BENCHMARKS.md — Reproducible Tier 0 vs Tier 1 JIT, AQL Graph, Fusion, cuBLAS, and GGML Q4_0 benchmark methodology and numbers.
+
+    - docs/COMPARISON.md — Competitive analysis vs. ROCm/HIP, ZLUDA, SCALE, and BarraCUDA/Booth.
+
+    - docs/OPEN_CORE.md — Apache-2.0 Open-Core vs. Commercial Enterprise product boundary, clean-room EULA posture, and OEM packaging architecture.
+
+    - docs/HARDWARE_TESTING.md — AMD GPU buying/rental guide and local LLM capability matrix.
+
+    ## Workspace Layout
+
+    - crates/amda-elf — AMDGPU HSACO ELF64 parser/builder, 64-byte AmdhsaKernelDescriptor (.rodata), and MessagePack PT_NOTE (amdhsa.kernels) codec.
+
+    - crates/amda-compiler — Fatbin unpacker (uncompressed & pure-Rust LZ4, RFC 1951/1950/1952 DEFLATE/Zlib/Gzip, and RFC 8878 Zstd), PTX lexer/parser (sm_61–sm_90, PTX 8.5–9.x, bf16, f16x2, .v2/.v4, .func inlining, .local/.const/.shared, aggregate byref params, warp shfl.sync/vote.sync, subgroup-repacked mma.sync, dp4a, prmt, 32/64-bit bfe/bfi, atom), native INT8-MFMA / WMMA MMQ (mmq.rs), 6-shape 8-wave .s CDNA3 GEMM/FP8/Split-K microkernels (cdna3_asm_gemm.rs), tile256 / Stream-K (tile_m8.rs), structural GGML IR fingerprinter (ggml_fingerprint.rs), direct xGMI4 One-Shot/Two-Shot/TP-fused collectives with 8-rank parallel burst loads & tree reduction (nccl_xgmi.rs), AMDA IR lowering & cross-kernel IR fusion pass (fusion.rs), Tier 0 native AMDGPU ISA backend + binary verifier, Tier 1 LLVM IR emitter, and fast-hydrating SHA-256 HSACO artifact cache.
+
+    - crates/amda-hal — DeviceBackend trait (with hardware/backend signal_timestamps_ns and non-blocking submit_dma_copy), 64-byte HSA AQL packet codecs & lock-free ring buffer, hardware KFD_IOC_QUEUE_TYPE_SDMA packet encoder & staging DMA rings, full Linux /dev/kfd + DRM render node backend (2 MiB PDE-isolated queue ptrs_alloc, shared per-device hardware scratch backing AMDKFD_IOC_SET_SCRATCH_BACKING_VA, coherent multi-GPU peer VRAM mapping, and interrupt-driven AMDKFD_IOC_WAIT_EVENTS), and the Virtual AMD GPU (MockBackend) supporting Wave32 & Wave64 targets.
+
+    - crates/amda-runtime — Slab VRAM allocator, VMM reservation & mapping registry, async memory pools & static graph activation lifetime aliasing, Context queue recycling pool (free_queues), Hazard-Verified Wavefront List Scheduler + AQL barrier elision, 8 MiB copy_htod_on_stream compute-blit HtoD staging, on-demand single-kernel JIT for multi-template PTX fatbins, streams, stream capture & graph exec updates, module symbol globals, live Tier 0 -> Tier 1 code-object hot-swap, AMDA_TRACE=1 structured tracer, automatic graph-level fusion including in-graph fused TP collectives (GEMV + AllReduce + ResidualAdd + RMSNorm), and Dual-Backend Differential Oracle (diff.rs).
+
+    - crates/amda-cuda — Drop-in CUDA 12/13.5 Driver (cu*, cuGetProcAddress_v2, VMM cuMemAddressReserve/cuMemMap) and Runtime (cuda*, GNU .symver @@libcudart.so.12/@@libcudart.so.13, 1032-byte LP64 cudaDeviceProp, __cudaRegisterFatBinary / __cudaRegisterVar, stream capture, cudaGraphInstantiate / cudaGraphGetNodes / cudaGraphExecUpdate, cudaMallocAsync/cudaFreeAsync, cudaMemcpy2D, symbol globals, pinned host memory, events, occupancy) cdylib + rlib with amda_cuda.h.
+
+    - crates/amda-cublas — Drop-in cuBLAS & cuBLASLt C ABI (@@libcublas.so.12/@@libcublas.so.13 / @@libcublasLt.so.12/@@libcublasLt.so.13, cublasCreate_v2, cublasSgemm_v2, cublasHgemm, cublasGemmEx, strided & pointer-array batched GEMMs, cublasStrsmBatched, cublasLtMatmul, amdaFlashAttentionF16, and amdaGemvQ4_0F32) backed by CDNA MFMA / RDNA WMMA / Wave64 GEMV / native Wave64 Q4_0 GEMV / FlashAttention-2 & portable GPU PTX kernels + amda_cublas.h.
+
+    - crates/amda-nccl — Drop-in NCCL 2.x C ABI (@@libnccl.so.2, ncclCommInitRank, ncclCommInitAll, ncclGroupStart/End, ncclAllReduce, ncclBroadcast, ncclReduce, ncclAllGather, ncclReduceScatter, ncclSend/Recv) backed by direct xGMI4 One-Shot (<= 2 MiB) / Two-Shot (> 2 MiB) kernels with 8-rank parallel burst loads & 3-level tree reduction alongside multi-GPU xGMI/PCIe P2P fallback (cudaMemcpyPeer) + amda_nccl.h.
+
+    - crates/amda-nvml — Drop-in NVML telemetry C ABI (nvmlInit_v2, nvmlDeviceGetName, nvmlDeviceGetMemoryInfo, nvmlDeviceGetUUID, nvmlDeviceGetTemperature, nvmlDeviceGetUtilizationRates, nvmlDeviceGetPciInfo_v2 / nvmlDeviceGetPciInfo_v3) matching KFD drm_render_minor topology and real sysfs PCI_SLOT_NAME BDFs + amda_nvml.h.
+
+    - crates/amda-cli — CLI utility (info, doctor, cc, profile, compile, bundle, demo, diff, bench).
+
+    - scripts/package_release.sh, scripts/install_dropin_shims.sh, & scripts/amda-nvcc — Builds the two-layer release distribution (dist/amda-core-<os>-<arch>.tar.gz <20 MiB Core Runtime + optional dist/amda-llvm-sidecar-<os>-<arch>.tar.gz LLVM/Clang Sidecar), drop-in libcuda.so.1, libcudart.so.12/.13, libcublas.so.12/.13, libcublasLt.so.12/.13, libnccl.so.2, libnvidia-ml.so.1 shims, and CMAKE_CUDA_COMPILER=amda-nvcc wrapper.
+
+    - examples/c_vector_add.c, examples/c_nvcc_abi.c, examples/c_llama_mvp.c, examples/c_m3a_bench.c, examples/c_m3b_bench.c, examples/c_m4_unified_bench.c, examples/c_m5_clang_kernel.cu, examples/c_m5_nccl_bench.c, examples/c_m8_bench.c, examples/c_m9_nccl_bench.c — Standalone C & CUDA C++17 .cu examples verifying zero-nvcc Clang <<<grid, block>>> kernels, multi-GPU libnccl.so.2 xGMI4 collectives & fused TP decode graphs, tile256 FP16/BF16/FP8 GEMM, Stream-K, 251+ TF GQA FA2 + PagedAttention, and quantized Q4_0 GEMV.
+
+    ## Quickstart
+
+    Run the full workspace test suite, Clippy lints, and Linux cross-compile check (zero external crates, zero warnings):
+
+    RUSTFLAGS="-D warnings" cargo test --workspace RUSTFLAGS="-D warnings" cargo check --workspace --target x86_64-unknown-linux-gnu cargo clippy --workspace --all-targets -- -D warnings
+
+    Explore CLI commands (with optional AMDA_TRACE=1 or AMDA_MOCK_ARCH=gfx942):
+
+    cargo run -p amda-cli -- doctor cargo run -p amda-cli -- cc examples/c_m5_clang_kernel.cu -o /tmp/c_m5_clang_kernel && /tmp/c_m5_clang_kernel AMDA_MOCK_DEVICES=8 AMDA_MOCK_ARCH=gfx942
+  error:
+  fetched_at: '2026-12-16T05:40:23Z'
+archived_at: '2026-12-16T05:40:27Z'

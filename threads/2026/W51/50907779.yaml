@@ -1,0 +1,598 @@
+---
+post:
+  id: '50907779'
+  title: Fibmalloc, the new fastest general-purpose memory allocator
+  url: https://github.com/rfgplk/fibmalloc
+  hn_url: https://news.ycombinator.com/item?id=50907779
+  score: 159
+  author: ''
+  posted_at: '2026-12-15T17:26:23Z'
+  fetched_at: '2026-12-16T05:40:22Z'
+  article_url: https://github.com/rfgplk/fibmalloc
+  article_fetch_status: success
+  article_fetched_at: '2026-12-16T05:40:22Z'
+  raw_comment_count: 49
+comments:
+- id: '50907780'
+  parent_id: '50907779'
+  author: rfgplk
+  text: TLDR; prebaked Fibonacci forest based; reduces alloc&#x2F;free times by 50-90%
+    compared to all other allocators tested. Consistent under heavy multithreaded
+    loads, no large p99.9 tails. Minimal fragmentation. Minimal code LLM use, other
+    than scripting, readme, bench harnesses et al. Pure C++(23)
+  score: 0
+  posted_at: '2026-12-15T17:26:23Z'
+- id: '50908085'
+  parent_id: '50907779'
+  author: gopalv
+  text: '&quot;fast&quot; always comes at the cost of fragmentation, when you split
+    a block you found quickly instead of looking for a better sized block elsewhere.<p>But
+    on the other hand, fragmentation is not an issue for short-lived alloc&#x2F;free
+    cycles, which is where you need a fast alloc.<p>For the author, what would be
+    great would be to publish a wastage % at a block size and run it past a distribution
+    of alloc sizes you&#x27;re optimized to.<p>There&#x27;s a particular shape each
+    allocator does really well in, jemalloc for lots of threads or Hoard for efficiency
+    or talloc for zero-copy copies.<p>In my youth, I spent several weeks adding padding[1]
+    to an allocator to make it faster but worse at utilizing all the memory.<p>[1]
+    - <a href="https:&#x2F;&#x2F;notmysock.org&#x2F;blog&#x2F;php&#x2F;apc-and-40bytes"
+    rel="nofollow">https:&#x2F;&#x2F;notmysock.org&#x2F;blog&#x2F;php&#x2F;apc-and-40bytes</a>'
+  score: 0
+  posted_at: '2026-12-15T17:46:30Z'
+- id: '50908169'
+  parent_id: '50907780'
+  author: erichocean
+  text: You should also test against libumem, I get really good performance from that.
+  score: 0
+  posted_at: '2026-12-15T17:52:05Z'
+- id: '50908177'
+  parent_id: '50907779'
+  author: herf
+  text: TCMalloc benchmark is faster 13&#x2F;18 times - explain what you mean by 50-90%
+    faster?
+  score: 0
+  posted_at: '2026-12-15T17:52:30Z'
+- id: '50908200'
+  parent_id: '50908085'
+  author: rfgplk
+  text: The allocator does fragment memory, or at least doesn&#x27;t fill it as optimally
+    as certain other allocators do, but the cost isn&#x27;t significant. Only a ~10-15%
+    relative difference.<p>&gt; For the author, what would be great would be to publish
+    a wastage % at a block size and run it past a distribution of alloc sizes you&#x27;re
+    optimized to.<p>Will do. There&#x27;s already (roughly) similar data in the README
+    (might push it up) but not exactly.
+  score: 0
+  posted_at: '2026-12-15T17:53:45Z'
+- id: '50908208'
+  parent_id: '50908169'
+  author: rfgplk
+  text: Haven&#x27;t heard of that one (there&#x27;s tons of mallocs out there), but
+    I will. I mainly tested against the well known ensemble.
+  score: 0
+  posted_at: '2026-12-15T17:54:20Z'
+- id: '50908232'
+  parent_id: '50907779'
+  author: aftbit
+  text: Oh I assumed `fib` was short for &quot;lies to you about allocations&quot;
+  score: 0
+  posted_at: '2026-12-15T17:55:57Z'
+- id: '50908535'
+  parent_id: '50908085'
+  author: BetterThanSober
+  text: tangent, do you still have the pdfs from <a href="https:&#x2F;&#x2F;notmysock.org&#x2F;blog&#x2F;php&#x2F;apc-at-facebook.html"
+    rel="nofollow">https:&#x2F;&#x2F;notmysock.org&#x2F;blog&#x2F;php&#x2F;apc-at-facebook.html</a><p>just
+    idle curiosity, the 2009 archive snapshot already returns 404 :(
+  score: 0
+  posted_at: '2026-12-15T18:17:35Z'
+- id: '50908552'
+  parent_id: '50907779'
+  author: adzm
+  text: Was just benchmarking some things with various allocators, and mimalloc kept
+    coming on top, especially for long-running service that needs minimal extra memory
+    overhead. Will be interesting to give this a shot.
+  score: 0
+  posted_at: '2026-12-15T18:18:25Z'
+- id: '50908592'
+  parent_id: '50907779'
+  author: oxxoxoxooo
+  text: |-
+    Very nice!
+    PS: Perhaps you could also try to compare it against rpmalloc [1].<p>[1] <a href="https:&#x2F;&#x2F;github.com&#x2F;mjansson&#x2F;rpmalloc" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;mjansson&#x2F;rpmalloc</a>
+  score: 0
+  posted_at: '2026-12-15T18:21:13Z'
+- id: '50908705'
+  parent_id: '50908085'
+  author: switchbak
+  text: I wonder why we can&#x27;t provide hints as to what the use case of the allocation
+    is, like we do with memory mapping? Maybe it&#x27;s pointless, but the lack of
+    context seems like a limitation.
+  score: 0
+  posted_at: '2026-12-15T18:29:09Z'
+- id: '50908784'
+  parent_id: '50908705'
+  author: tyromaniac
+  text: You do, by virtue of choosing the allocator.
+  score: 0
+  posted_at: '2026-12-15T18:34:01Z'
+- id: '50908799'
+  parent_id: '50908705'
+  author: Mikhail_Edoshin
+  text: This changes the API contract. Possible, but it won&#x27;t be a general-purpose
+    allocator then.
+  score: 0
+  posted_at: '2026-12-15T18:34:40Z'
+- id: '50908860'
+  parent_id: '50908208'
+  author: Sesse__
+  text: Also see <a href="https:&#x2F;&#x2F;google.github.io&#x2F;tcmalloc&#x2F;gperftools.html"
+    rel="nofollow">https:&#x2F;&#x2F;google.github.io&#x2F;tcmalloc&#x2F;gperftools.html</a>
+    :-)
+  score: 0
+  posted_at: '2026-12-15T18:39:02Z'
+- id: '50908895'
+  parent_id: '50908177'
+  author: jeffbee
+  text: And this is Ye Olde TCMalloc from gperftools, not even the good one.
+  score: 0
+  posted_at: '2026-12-15T18:41:23Z'
+- id: '50909010'
+  parent_id: '50908705'
+  author: bluGill
+  text: Most people would get it wrong if they could. Fortunately most of the time
+    it doesn&#x27;t matter which is another argument to you shouldn&#x27;t be able
+    to specify it.<p>When you care about specific cases you can directly get memory
+    from the OS and call your custom allocate. When you care about the majority case
+    then you benchmarks different allocators and choose which is best for your application
+    and good enough even though a subset of allocations is nearly assured to be wrong.
+  score: 0
+  posted_at: '2026-12-15T18:48:07Z'
+- id: '50909064'
+  parent_id: '50907779'
+  author: Humans
+  text: Why have we made it acceptable to dump all documentation into a README.md
+    that is just a blob of text.<p>It take 2hrs out of your day to do this one thing
+    without an llm, it shows you actually understand the code too. If you dont do
+    this I just assume you had an llm create something so you could post about it
+    on social media and you couldn&#x27;t even be bothered to write a README<p>When
+    I see walls of text README it instantly disqualifies the project for me, unless
+    I know the person.
+  score: 0
+  posted_at: '2026-12-15T18:52:23Z'
+- id: '50909300'
+  parent_id: '50909010'
+  author: lallysingh
+  text: The best way to do this is via profile-guided-optimization.  Use instrumentation
+    to gather a profile, and then either change your parameters in the same run or
+    pass them in the system allocator at startup for future runs.
+  score: 0
+  posted_at: '2026-12-15T19:10:39Z'
+- id: '50909508'
+  parent_id: '50907779'
+  author: mahboi
+  text: "&quot;for game engines, servers and compute workers with predictable memory
+    demand&quot;<p>This reminds me of the time we had some research project&#x27;s
+    C code with such bad malloc patterns that I wrote a custom malloc specifically
+    optimized for that use case. But this one is way more general."
+  score: 0
+  posted_at: '2026-12-15T19:28:06Z'
+- id: '50909544'
+  parent_id: '50909064'
+  author: lallysingh
+  text: There isn&#x27;t some pre-LLM time when we were specifically good at writing
+    documentation.  That&#x27;s a whole separate effort from the original programming
+    work.
+  score: 0
+  posted_at: '2026-12-15T19:31:43Z'
+- id: '50909775'
+  parent_id: '50909064'
+  author: vacuity
+  text: I kind of like the big README format. Are you saying that it&#x27;s a sign
+    that an LLM was used to write it or do you just not like it?
+  score: 0
+  posted_at: '2026-12-15T19:49:57Z'
+- id: '50909779'
+  parent_id: '50909300'
+  author: spockz
+  text: Are there already pgo optimisers that actually change allocators and allocation
+    parameters based on profiles?<p>Otherwise this would come down to plain old benchmarking
+    not pgo.
+  score: 0
+  posted_at: '2026-12-15T19:50:19Z'
+- id: '50909967'
+  parent_id: '50908085'
+  author: einpoklum
+  text: "&gt; But on the other hand, fragmentation is not an issue for short-lived
+    alloc&#x2F;free cycles, which is where you need a fast alloc.<p>For those scenarios
+    When fragmentation etc. is not an issue, you can just use &quot;bump allocation&quot;:
+    Allocate after the end of your last allocation, by the amount requested. Very
+    fast, but rather wasteful."
+  score: 0
+  posted_at: '2026-12-15T20:04:50Z'
+- id: '50910283'
+  parent_id: '50909779'
+  author: bluGill
+  text: You are asking the wrong question. The correct question could a profiler guided
+    optimizer that does this be built? I don&#x27;t see any reason somebody couldn&#x27;t
+    design such a tool.<p>If such a tool could exist, then the GP comment that says
+    that is the correct way to use select your allocator is correct. That somebody
+    needs to write the tool first does not make the comment itself wrong.<p>Of course
+    the tool not existing today is - if true - a valid thing to mention.  I doubt
+    it exists but I don&#x27;t even know how to check.  However I still agree, PGO
+    is the correct way to choose your allocator (even if they cannot today).
+  score: 0
+  posted_at: '2026-12-15T20:27:32Z'
+- id: '50910338'
+  parent_id: '50909300'
+  author: PaulHoule
+  text: Really?<p>I&#x27;d say Arena allocators, especially bump allocators,  are
+    popular today because they are an easy to way to encode expectations about lifetimes
+    and of course they have a connection to things like borrowing in Rust.<p>So many
+    programs,  such as a web server or a video game, have a loop that allocates temporary
+    memory and it can be allocated simply and released in one big batch.  Some memory
+    might get held longer than it is strictly needed,  but most of the time this is
+    acceptable but who knows,  with current trends in the electronics industry memory
+    might start looking more dear.
+  score: 0
+  posted_at: '2026-12-15T20:33:36Z'
+- id: '50911156'
+  parent_id: '50909064'
+  author: tester756
+  text: grep-ability?
+  score: 0
+  posted_at: '2026-12-15T21:40:52Z'
+- id: '50911207'
+  parent_id: '50909775'
+  author: Humans
+  text: Yes 9&#x2F;10. The first thing I do nowadays (if it interests me at all) is
+    see how long it takes me to scroll the readme. Then I&#x27;ll attempt to decipher
+    it, and if its clearly an llm word wall I&#x27;ll just give up, which is most
+    of the time.<p>Im not even saying dont use the LLM, do it idc, but proofread it
+    and you can get rid of it fluff which is like 40-60%. Also provide some decent
+    formatting. The word walls are so annoying. Paragraphs, lists, tables, whatever
+    but stop with the long paragraphs of sentences that don&#x27;t say anything.<p>In
+    the age of llms I&#x27;d prefer people write a minimal README and then have tests&#x2F;examples
+    as documentation written by llms. They&#x27;re much better at writing code than
+    communicating in english.
+  score: 0
+  posted_at: '2026-12-15T21:44:36Z'
+- id: '50911210'
+  parent_id: '50909064'
+  author: vinyl7
+  text: There&#x27;s very little that I hate more than having things spread across
+    thousands of little files. Splitting things up made sense back in the DOS days
+    when we were limited to a few kb but its mostly pointless now.
+  score: 0
+  posted_at: '2026-12-15T21:44:48Z'
+- id: '50911945'
+  parent_id: '50908085'
+  author: EGreg
+  text: 'Slab allocation, arena garbage collection and stable maps are how you get
+    speed.<p>Have they seen this: <a href="https:&#x2F;&#x2F;ulanguage.org&#x2F;learn#cycles"
+    rel="nofollow">https:&#x2F;&#x2F;ulanguage.org&#x2F;learn#cycles</a>'
+  score: 0
+  posted_at: '2026-12-15T22:50:31Z'
+- id: '50912077'
+  parent_id: '50909064'
+  author: lpghatguy
+  text: For me, a big sign of brainless LLM slop is when there are random, very specific
+    stats cited in the middle of paragraphs.<p>Wow! Your PR passed all 412 of the
+    tests! Your struct occupies 65,408 bytes of memory. The tables report report p1,
+    p10, p50, p90, p95, p99, p99.5, p99.9, and p99.99 stats. How informative!<p>It&#x27;s
+    pure noise and makes me skip a project or PR completely. This README is full of
+    it.
+  score: 0
+  posted_at: '2026-12-15T23:00:33Z'
+- id: '50912093'
+  parent_id: '50911945'
+  author: VorpalWay
+  text: "&gt; Slab allocation, arena garbage collection and stable maps are how you
+    get speed.<p>The term &quot;speed&quot; here is unclear. Do you mean throughput,
+    average latency, tail latency or something else?<p>I would argue (as someone who
+    works in hard realtime where we care about predictable worst case latency above
+    all else) that you should allocate all you need up front, and failing that you
+    should have something predictable, like an object pool.<p>If you must, use reference
+    counting (and manually ensure there are no cycles by design &#x2F; use weak pointers
+    for back references). Tracing GC is just too unpredictable latency wise to be
+    usable at all.<p>Now, clearly you don&#x27;t have the same definition as I do,
+    so please specify what exactly you mean."
+  score: 0
+  posted_at: '2026-12-15T23:02:08Z'
+- id: '50912640'
+  parent_id: '50912093'
+  author: EGreg
+  text: Exactly what you said:<p><i>If you must, use reference counting (and manually
+    ensure there are no cycles by design &#x2F; use weak pointers for back references).
+    Tracing GC is just too unpredictable latency wise to be usable at all.</i>
+  score: 0
+  posted_at: '2026-12-15T23:53:50Z'
+- id: '50912755'
+  parent_id: '50911945'
+  author: oxxoxoxooo
+  text: U (you!) claims to &quot;eliminate[s] cycles at compile time&quot;.<p>Could
+    you, please, show how does it prevent something like `d = Element(); d.children[0]
+    = d;`?
+  score: 0
+  posted_at: '2026-12-16T00:05:15Z'
+- id: '50912841'
+  parent_id: '50908705'
+  author: hinkley
+  text: Some real time systems have arena allocators where you’re meant to put one
+    flavor of object under control of one allocator that has defined budgets and predictable
+    behavior.<p>Some JITs do escape analysis which derives information of which allocations
+    are statically short lived which can allow for free by decrementing a single pointer.
+    But those tend to be per thread which also causes a little extra memory for more
+    speed.
+  score: 0
+  posted_at: '2026-12-16T00:15:13Z'
+- id: '50912880'
+  parent_id: '50912640'
+  author: hinkley
+  text: Tracing GC is antagonistic to hand rolling your own slab allocator or object
+    pools because it ends up mixing lifespans of objects.  Generational GC is usually
+    tuned to favor young objects referring to old ones but not old ones referring
+    to young. Since the pooled memory survives manyGC cycles you get old objects referring
+    to young. And the whole use after free problem.
+  score: 0
+  posted_at: '2026-12-16T00:18:43Z'
+- id: '50912933'
+  parent_id: '50908232'
+  author: AnimalMuppet
+  text: I mean, if it does that it could be <i>really</i> fast...
+  score: 0
+  posted_at: '2026-12-16T00:25:46Z'
+- id: '50912955'
+  parent_id: '50908799'
+  author: bch
+  text: |-
+    Doesn’t preclude:<p><pre><code>  alloc_hint(SIZE_TINY);
+      foo=malloc(sizeof *foo);
+      alloc_hint(SIZE_DEFAULT);
+    </code></pre>
+    But whether the utility and ergonomics are worth it is another question.
+  score: 0
+  posted_at: '2026-12-16T00:27:55Z'
+- id: '50912982'
+  parent_id: '50909544'
+  author: rtpg
+  text: I think some communities have been good about e.g. writing out docstrings
+    even in the past.<p>Some (... anything on npm....) seem to just believe that having
+    API docs are evil and instead just write a bunch of examples.<p>I remember having
+    this convo with my former boss a couple times. There are three &quot;blocks&quot;
+    to documentation:<p>- conceptual documentation<p>- examples&#x2F;tutorials<p>-
+    API references<p>lots of communities will be good at ... 2 out of 3.
+  score: 0
+  posted_at: '2026-12-16T00:30:21Z'
+- id: '50913129'
+  parent_id: '50912755'
+  author: EGreg
+  text: |-
+    Did you read the explanation?
+    It catches this at compile time.
+  score: 0
+  posted_at: '2026-12-16T00:45:13Z'
+- id: '50913138'
+  parent_id: '50908085'
+  author: jart
+  text: If you&#x27;re using threads on linux, restartable sequences provide real
+    gains to a global allocator like malloc. We&#x27;re talking a 40x difference in
+    malloc performance if you have a lot of cores. <a href="https:&#x2F;&#x2F;jart.dev&#x2F;rseq&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;jart.dev&#x2F;rseq&#x2F;</a>
+  score: 0
+  posted_at: '2026-12-16T00:46:38Z'
+- id: '50913416'
+  parent_id: '50912955'
+  author: CBLT
+  text: There&#x27;s so many things wrong with the api you&#x27;re proposing, I can
+    barely talk about it without sounding like wm4[0].<p>[0] <a href="https:&#x2F;&#x2F;github.com&#x2F;mpv-player&#x2F;mpv&#x2F;commit&#x2F;1e70e82baa91"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;mpv-player&#x2F;mpv&#x2F;commit&#x2F;1e70e82baa91</a>
+  score: 0
+  posted_at: '2026-12-16T01:15:11Z'
+- id: '50913496'
+  parent_id: '50909775'
+  author: throw-the-towel
+  text: Not the GP, but I share the sentiment. I&#x27;ve come to despise slop readmes
+    with a passion of a myriad suns, because they&#x27;re worse than useless. In fact,
+    I started to carefully read this one, and it is so bad I actually whipped out
+    the laptop to write this.<p>Even the frontierest of the frontier LLMs still don&#x27;t
+    understand what is important and what is not, it seems. Just as an example, consider
+    the &quot;Installation&quot; section in this one. It starts out fine, tells you
+    how to clone the repo, introduces the build script, then bam --<p><i>&gt; The
+    installer uses `micron` 1.10.2 from a sibling `..&#x2F;micron` repository when
+    it contains that commit. Otherwise it fetches the commit over HTTPS.</i><p>Why
+    should I care about `micron` 1.10.2, much less in an Installation section? Maybe
+    I should! But there&#x27;s no way to tell that from what the LLM writes, because
+    it gives all kinds of details the same airtime, no matter how inconsequential.<p>Then,
+    the next sentence:<p><i>&gt; The headers check for `MICRON_ABI == 9` at compile
+    time.</i><p>It&#x27;s an implementation detail, that actually obscures something
+    that might be relevant. Or might not be, you can&#x27;t tell anyway. (The thing
+    I think it wanted to say is not that the headers check for a constant, it&#x27;s
+    that this project requires `micron` with ABI version 9.)<p>And then, the Design
+    section, for an allocator that says Fibonacci Forest in its literal tagline, has
+    absolutely zero to say on why is it made that way? What benefits does using a
+    Fibonacci forest bring? When would you prefer this kind of allocator, and when
+    you should choose another one? Nope, no time for the big picture.<p>Now, I realise
+    the author does not owe me anything, and I hope this didn&#x27;t come across as
+    personally vitriolic towards them! It&#x27;s just that I was seeing exactly the
+    same at work, where I thought we actually <i>have to</i> not be harmful to each
+    other. But LLMed documentation is exactly that -- harmful -- because I have to
+    double- and triple-check every sentence for relevance, or I get overwhelmed with
+    minutia ten minutes in.<p>Maybe I&#x27;m just an old geezer, and in three months
+    only agents will be reading docs -- and docs for humans won&#x27;t matter at all.
+    But right now it hasn&#x27;t yet happened, so they still do.
+  score: 0
+  posted_at: '2026-12-16T01:24:10Z'
+- id: '50913719'
+  parent_id: '50913138'
+  author: BeeOnRope
+  text: Only from the wrong baseline. Fast allocators just used TLS caches before
+    rseq and many still do. So rseq is great but the main impact for allocators is
+    making the TLS cache sizing decision a but less painful.
+  score: 0
+  posted_at: '2026-12-16T01:50:00Z'
+- id: '50914168'
+  parent_id: '50913416'
+  author: bch
+  text: 'You’re 100% correct. errno(3) alone is enough to make your case, though it
+    maybe too subtle. I’ve started reading your link, enjoying so far (making exceptions
+    for the fantastic profanity which detracts from otherwise proper takedown).<p>(Have
+    an upvote - this screed is worthwhile)<p>ps: I’ve had occasional issues w libarchive
+    and UTF-8. Curious if they’re related…<p>pps: did not expect Elton John and Justin
+    Bieber to be referenced'
+  score: 0
+  posted_at: '2026-12-16T02:48:36Z'
+- id: '50914461'
+  parent_id: '50908535'
+  author: gopalv
+  text: 'I have a DVD backup my public_html folder from Yahoo &amp; that should have
+    this on it.<p>And with that I just realized I have not a single device which can
+    read that DVD-RW anymore.<p>However, I found a good enough copy up on Scribd for
+    you - <a href="https:&#x2F;&#x2F;www.scribd.com&#x2F;document&#x2F;88689&#x2F;Apc-Facebook"
+    rel="nofollow">https:&#x2F;&#x2F;www.scribd.com&#x2F;document&#x2F;88689&#x2F;Apc-Facebook</a><p>PS:
+    looking at it, it does feel like &quot;60+ engineers&quot; note on Facebook feels
+    so quaint now'
+  score: 0
+  posted_at: '2026-12-16T03:29:49Z'
+- id: '50914559'
+  parent_id: '50909064'
+  author: budro
+  text: I have been asking the same thing from my teams. &quot;README&quot; is such
+    an <i>attention demanding</i> name for a file. If you&#x27;re going to demand
+    my attention then it damn well better be high quality information! The only way
+    to guarantee that is to sit down and write the words yourself. Editing down something
+    that AI hands you tends to give something unfocused and inferior in my experience.<p>All
+    that the AI knows is &quot;what&quot; the code does, not why. On the other hand,
+    you as the author know why the project exists and why it&#x27;s worth attention,
+    so write the README yourself!
+  score: 0
+  posted_at: '2026-12-16T03:43:00Z'
+- id: '50914897'
+  parent_id: '50913138'
+  author: LoganDark
+  text: "&gt; I&#x27;m afraid LLMs are not yet smart enough to help you build restartable
+    sequences.<p>If you explain the APIs in context, any decent model should absolutely
+    be able to figure it out.<p>You might not even <i>have</i> to explain it -- LLMs
+    can even look it up and&#x2F;or read kernel source code or documentation themselves
+    if the harness allows."
+  score: 0
+  posted_at: '2026-12-16T04:30:56Z'
+- id: '50915067'
+  parent_id: '50913416'
+  author: thayne
+  text: It could be workable if the hint is thread local. Still not a very nice API
+    though.
+  score: 0
+  posted_at: '2026-12-16T04:53:38Z'
+- id: '50915191'
+  parent_id: '50913496'
+  author: criickt
+  text: I stumble across this all the time and I do believe this is at least 2&#x2F;3
+    of the reason why llm generated code degrades 10 times faster under changing requirements.
+    The lack of cognitive empathy (and lack of benchmarks for this) pollutes context
+    which is then fed back again
+  score: 0
+  posted_at: '2026-12-16T05:10:07Z'
+article:
+  url: https://github.com/rfgplk/fibmalloc
+  title: 'GitHub - rfgplk/fibmalloc: an ultra low-latency, Fibonacci Forest memory
+    allocator · GitHub'
+  fetch_status: success
+  content: "## Latest commit\n\n## History\n\n## Folders and files\n\n## Repository
+    files navigation\n\n### fibmalloc\n\n#### a low-latency, Fibonacci-based memory
+    allocator\n\nfibmalloc is a standalone, header-only C++23 implementation of malloc
+    for game engines, servers and compute workers with predictable memory demand.
+    It builds on the micron core library and preserves the abc C++ API, weak C symbols
+    and worker boot hook of abcmalloc, micron’s previous default allocator. Abcmalloc
+    uses Two-Level Segregated Fit (TLSF) for small objects and a binary buddy allocator
+    for larger blocks. Fibmalloc uses per-worker size-class runs for small objects
+    and a Fibonacci buddy allocator for page-sized grants.\n\n#### Features\n\n- fixed-stride
+    runs and per-class free caches for fast reuse of small objects\n\n- Fibonacci
+    buddy blocks for page-sized grants and dedicated mappings for huge requests\n\n-
+    per-worker arenas with an owner inbox and bitmap overflow for cross-thread frees\n\n-
+    write-prefaulted windows with startup provisioning by byte budget or size-class
+    demand\n\n- guard pages and out-of-band metadata, with temporal allocation (launder),
+    retirement (retire) and read-only windows (freeze_sheet)\n\n- heap inspection
+    through a read-only ELF descriptor\n\n- libc drop-in symbols alongside the abc
+    C++ API and the __boot_abcmalloc hook\n\n- freestanding support on amd64, i386,
+    ARMv7 and AArch64\n\n##### Using the allocator\n\nFor a C++ project, include <fibmalloc.hpp>
+    and call abc::alloc and abc::dealloc. For an existing C or C++ program that calls
+    malloc and free, link libfibmalloc. Both come from the same headers.\n\n#####
+    Installation\n\nOn Linux, install a C++23 compiler, GNU binutils, Python 3.12
+    or newer and Git. The examples use GCC. Install Ninja if you want to run the test
+    targets.\n\nClone via HTTPS\n\ngit clone --depth=1 --branch release https://github.com/rfgplk/fibmalloc.git
+    cd fibmalloc\n\nor SSH\n\ngit clone --depth=1 --branch release git@github.com:rfgplk/fibmalloc.git
+    cd fibmalloc\n\npython3 scripts/standalone.py prefix=\"$PWD/.build/standalone\"\n\nninja
+    standalone runs the same command. The installer uses micron 1.10.2 from a sibling
+    ../micron repository when it contains that commit. Otherwise it fetches the commit
+    over HTTPS. The headers check for MICRON_ABI == 9 at compile time. No system installation
+    of micron is needed.\n\nYou can move the entire directory into your project. Keep
+    include/micron and include/external together. The installer puts fibmalloc in
+    micron's allocator directory so relative includes and the public header select
+    the same implementation.\n\nTo install elsewhere, use a dedicated directory. You
+    can skip this step if the default location suits you.\n\nprefix=\"$HOME/.local/opt/fibmalloc\"
+    python3 scripts/standalone.py --prefix \"$prefix\"\n\nFor an offline build, pass
+    the root of an existing micron source tree. This uses the files in that checkout,
+    including local edits.\n\npython3 scripts/standalone.py --micron ../micron --prefix
+    \"$prefix\"\n\nNote\n\nAdd --headers-only to any of these commands to skip the
+    library build. In that case you only need step 3.\n\nSave this as example.cpp.\n\n#include
+    <fibmalloc.hpp> int main() { auto *p = abc::alloc(128); if ( !p ) return 1; p[127]
+    = 42; abc::dealloc(p); return 0; }\n\nTo leave the host's malloc and free in place,
+    define ABCMALLOC_DISABLE. The explicit abc:: functions remain available.\n\ng++
+    -std=c++23 -O2 -pthread -DABCMALLOC_DISABLE -I\"$prefix/include\" example.cpp
+    -o example ./example\n\nOmit -DABCMALLOC_DISABLE to supply the weak C allocation
+    symbols from the header as well. The header-only build needs no -lfibmalloc flag.
+    Use the same include tree and configuration for every translation unit that compiles
+    allocator code.\n\nWarning\n\nKeep each allocation with its allocator. In explicit
+    mode pair abc::alloc with abc::dealloc and the host's malloc with the host's free.
+    Choose one provider for the process when replacing the C functions. fibmalloc
+    and abcmalloc export the same names.\n\nThe included example calls the boot hook
+    and exercises zeroed, resized and aligned allocations. Existing applications can
+    keep using <stdlib.h> without including a C++ header. Workers initialize on first
+    use. Call __boot_abcmalloc() on each worker to do that work during startup.\n\ngcc
+    -std=c11 -O2 -fno-builtin -c tests/abi/standalone.c -o caller.o gcc caller.o -L\"$prefix/lib\"
+    -lfibmalloc -Wl,-rpath,\"$prefix/lib\" -o shared ./shared\n\nPut the library after
+    the objects that reference it. This example records the absolute library directory
+    in the executable. If you move the installation, update the run path or set LD_LIBRARY_PATH.\n\nTo
+    link the archive, use the C++ driver for the final link.\n\ng++ caller.o \"$prefix/lib/libfibmalloc.a\"
+    -pthread -o linked ./linked\n\nYou can also try the shared library with a dynamically
+    linked Linux program that uses the standard allocation functions.\n\nLD_PRELOAD=\"$prefix/lib/libfibmalloc.so\"
+    ./your_program\n\nCheck any additional allocator entry points your program uses
+    before preloading. In particular, fibmalloc does not provide glibc's malloc_usable_size.
+    Leave interposition to the sanitizer when running a heap sanitizer.\n\nBoth examples
+    exit with status 0 on success. To rebuild the default installation and test both
+    C++ modes and both links with one C object, run\n\nninja test_standalone\n\nSet
+    CXX, CXXFLAGS and AR to select the compiler, target flags and archiver for the
+    libraries. For a cross build, you can also install only the headers and compile
+    the C++ example with your target compiler.\n\nIf your project already includes
+    <micron/cmalloc.hpp>, put $prefix/include first on its include path. To work directly
+    from a fibmalloc checkout, change the include in example.cpp to #include <micron/cmalloc.hpp>
+    and run the following from the fibmalloc root.\n\npython3 scripts/prepare.py fib
+    g++ -std=c++23 -O2 -pthread -I.build/fib -DMICRON_ABCMALLOC_STD=1 example.cpp
+    -o hosted ./hosted\n\nThe generated .build/fib tree refers back to this checkout.
+    Only micron is needed for this step. Edit src/ and rebuild every translation unit
+    that uses the allocator. For the standalone installation, rerun the installer
+    after editing the headers.\n\nPrepare the integration tree above first. On amd64,
+    use micron's startup files and its include tree together.\n\ng++ -std=c++23 -O2
+    -static -no-pie -ffreestanding -nostdlib -fno-stack-protector \\ -fno-exceptions
+    -fno-rtti -DMICRON_ABCMALLOC_STD=1 -I.build/fib \\ tests/abi/freestanding.cpp
+    .build/fib/start/start.s .build/fib/start/start.cpp \\ -lgcc -o freestanding ./freestanding\n\nFor
+    i386, ARMv7 and AArch64, the freestanding runner lists the target flags, startup
+    assembly and QEMU commands. Adjust the toolchain paths for your installation.
+    Freestanding builds default to single-threaded operation. Define MICRON_ABC_MT
+    when supplying the threading runtime.\n\n##### Design\n\nEach worker serves ordinary
+    allocations from its own windows. A compile-time Fibonacci forest describes the
+    usable part of each window. A block splits into two smaller Fibonacci blocks,
+    and when both siblings are free they coalesce into their parent.\n\nThe ordinary
+    allocation limit depends on the target and configuration.\n\nEach of the 25 small-object
+    classes can cache up to 48 released slots per worker by default. A worker can
+    immediately regrant its last slot if it holds the requested class, or if its capacity
+    is between the request and 1.5 times the request plus 31 bytes. Guards, liveness
+    flags, mapping metadata and remote-free state live outside the returned grant.\n\nThe
+    shard tracks free nodes at each rank. A compile-time table tells it how many more
+    requests of the current rank those nodes can satisfy. As that count falls, it
+    prefaults a share of the next window on each new run. It publishes the window
+    once all usable pages have been write-prefaulted. On Linux, batches can use MADV_POPULATE_WRITE.
+    Older kernels use explicit first writes. An unexpected request that exhausts its
+    rank can still pay for synchronous growth. Linux madvise(2)\n\nOn the ordinary
+    cache-enabled path, an exhausted "
+  error:
+  fetched_at: '2026-12-16T05:40:22Z'
+archived_at: '2026-12-16T05:40:27Z'

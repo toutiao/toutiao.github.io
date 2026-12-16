@@ -1,0 +1,136 @@
+---
+post:
+  id: lo-yoxodf
+  source: lobsters
+  title: building a query system
+  url: https://bal-e.org/speed/krabby/2026/building-a-query-system/
+  hn_url: https://lobste.rs/s/yoxodf
+  score: 24
+  author: mrnossiom
+  posted_at: '2026-12-15T17:05:19Z'
+  fetched_at: '2026-12-16T05:40:28Z'
+  article_url: https://bal-e.org/speed/krabby/2026/building-a-query-system/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-16T05:40:29Z'
+  raw_comment_count: 1
+  tags:
+  - compilers
+  - rust
+comments:
+- id: lo-8ebrkp
+  parent_id: '0'
+  author: endsofthreads
+  text: |-
+    I love it when people learn about query systems. They’re such a delight and I love reading people’s perspectives.
+
+    build systems and query systems need to use very different algorithms for performing computations. A build system analyzes its build description, figures out a dependency graph from it, and can plan out which build steps to execute and the order to execute them in. It executes bulid steps from the leaves to the roots – leaves are build steps with no (out-of-date) dependencies, and roots produce the final artifacts requested by the user. A query system starts from the roots, begins executing queries, and discovers the dependency graph dynamically. If a query asks for something that hasn’t been computed yet, the query must be paused while the dependency is evaluated
+
+    Not always! This is one of the insights of Build Systems à la Carte, in that some build systems can dynamically discover dependencies during a build, which it dubs a “monadic” build system. Buck2 is a (limited) form of one. While this is quite expressive, one downside of discovering dependencies at runtime is that computing the build graph can be quite expensive the first time around, especially if you don’t have have your build graph cached. Indeed, Buck2 has an incremental compilation library called DICE that explicitly cites Salsa as prior art.
+  score: 4
+  posted_at: '2026-12-16T02:33:59Z'
+article:
+  url: https://bal-e.org/speed/krabby/2026/building-a-query-system/
+  title: building a query system | arya dradjica
+  fetch_status: success
+  content: "Krabby’s query system, [Capillary](https://codeberg.org/krabby/capillary/),
+    is coming together! I’m going to explain what Capillary is, why it’s a vital part
+    of Krabby, and how I’ve designed it. [The previous post](/speed/krabby/2026/query-system-design/)
+    covered the same topic, but was very low-level and primarily a reference for myself.
+    I hope this post is a more accessible entry to the topic.\n\n## what’s krabby?\n\nIn
+    case you’re new here: [Krabby](https://codeberg.org/krabby/krabby/) is an experiment
+    to build a Rust compiler from scratch.\n\nIts premise is that the reference Rust
+    compiler, `rustc`, has been locked into various high-level architectural decisions
+    that hinder its performance. Changing `rustc`’s architecture would involve a prohibitive
+    amount of refactoring, interfere with other work, and create incompatibilities.
+    It’s hard to motivate making these changes (as an investment of contributor time
+    and resources), especially because their benefits can’t be measured upfront.\n\nKrabby
+    aims to be a sandbox for experimenting with high-level architecture. Krabby prioritizes
+    the interface between the high-level components of Rust compilation (e.g. name
+    resolution and type-checking); by learning from `rustc`, it tries to design these
+    interfaces to allow new kinds of mid-level and low-level optimizations.\n\nI’ve
+    been working on Krabby since April 2025, mostly on my own. Over the last few months
+    several people have joined me and it’s been really lovely! Our goal is to move
+    slowly and get things right. The query system has been a large part of that –
+    I’ve spent six months designing and implementing it. Much of that time was spent
+    understanding the mechanics of query systems in depth and finding ways to leverage
+    them for faster Rust compilation. This research has significantly affected the
+    overall architecture I envision for Krabby.\n\nIf you’re interested in Krabby,
+    check out [the Codeberg repository](https://codeberg.org/krabby/krabby/) and [our
+    Zulip chat](https://krabby.zulipchat.com/)! New contributors are very welcome,
+    and you don’t need any experience in optimization or compiler architecture to
+    help.\n\n## crash course: query systems\n\nLet me quickly explain what a query
+    system is. You’ve almost certainly used something _like_ a query system before
+    – perhaps something that looks like this?\n\nfoo: foo.o bar.o\n      ld -o $@
+    $<\n    \n    foo.o: foo.c\n      cc -c -o $@ $<\n    \n    bar.o: bar.c\n      cc
+    -c -o $@ $<\n\n_A Makefile and the dependency graph it represents. make is, in
+    some sense, a query system!_\n\nWe’d usually call `make` a build system. A query
+    system is also a mechanism for building / compiling things, but it has some subtle
+    differences. In either case, the defining feature is _memoization_, i.e. _incrementality_
+    – the reuse of intermediate results from previous computations. These systems
+    save intermediate results, and during a later execution, try to reuse them. In
+    the `Makefile` above, a change to `foo.c` requires recomputing `foo.o`, but not
+    the intermediate `bar.o`: it can be reused!\n\nIncrementality is important because
+    it can massively speed up processes. In the context of build systems, it speeds
+    up development – you can get feedback on your code faster. In Rust, Cargo is often
+    described as a build system, but `rustc` itself has the same characteristics,
+    and they work together to compile your code faster. Likewise, the Rust LSP, `rust-analyzer`,
+    uses a query system, and that’s why it can offer you feedback _while you’re typing_.\n\nIncrementality
+    only works if intermediate results can be reused, and for that to be true, all
+    the inputs and outputs of the underlying computations must be known. Computations
+    must not cause or depend on side effects: they must be _pure functions_. In the
+    example above, the rule for `foo.o` should not examine or modify an unrelated
+    file like `bar.o`.\n\nA lovely implication of this design is parallelism. An incremental
+    system can identify independent computations (which don’t rely on / affect each
+    other) and automatically run them in parallel! In the `Makefile` above, `foo.o`
+    and `bar.o` don’t depend on each other, so even if one changes, the other doesn’t
+    (necessarily) need to be recomputed. One can be computed before, after, or even
+    concurrently to the other, and that’s exactly why `make` will automatically compute
+    them in parallel for you!\n\nSo what’s the difference between a build system and
+    a query system? A build system is usually a standalone tool, which you feed a
+    build description (e.g. a `Makefile`) specifying artifacts and how to compute
+    them. A query system is usually a library embedded into your application; the
+    artifacts can be data types and the computations can be functions. Query systems
+    offer fine-grained control and let you define computations inline (rather than
+    invoking externally defined programs, as you’d find in a `Makefile`). So Cargo
+    and `make` are build systems (where `Cargo.toml` is a build description), but
+    [`rustc_query_impl`](https://doc.rust-lang.org/nightly/nightly-rustc/rustc_query_impl/)
+    (a part of `rustc`) and [`salsa`](https://lib.rs/crates/salsa) (used by `rust-analyzer`)
+    are query systems.\n\nLet’s translate that prior `Makefile` example into a pseudo-code
+    for a query system. Along the way, you might notice something interesting.\n\nfoo:
+    foo.o bar.o\n      ld -o $@ $<\n    \n    foo.o: foo.c\n      cc -c -o $@ $<\n
+    \   \n    bar.o: bar.c\n      cc -c -o $@ $<\n\n    #[query]\n    fn foo() ->
+    File {\n      ld([foo_o(), bar_o()])\n    }\n    \n    #[query]\n    fn foo_o()
+    -> File {\n      cc(foo_c())\n    }\n    \n    #[query]\n    fn bar_o() -> File
+    {\n      cc(bar_c())\n    }\n\n    #[query]\n    fn foo_c() -> File {\n      ...\n
+    \   }\n    \n    #[query]\n    fn bar_c() -> File {\n      ...\n    }\n\n_The
+    Makefile from earlier alongside some Rust pseudo-code expressing the same build
+    logic using a query system._\n\nOur `Makefile`’s three rules have become Rust
+    functions. They’re annotated with a `#[query]` attribute, which allows the query
+    system to inspect and manipulate them, making for a pretty convenient interface.
+    Each function returns the file it represents – we don’t need to communicate data
+    through the file system at all. I’ve also created secondary queries which load
+    the original input files; `Makefile`s don’t need those because `make` is so strongly
+    tied to the file system. There are a few basic differences, such as the ease of
+    parameterization (queries are functions and have arguments!) and the difference
+    in overhead (queries are cheap to evaluate, so you can break down work into smaller
+    queries).\n\nThe most important distinction between the `Makefile` and the Rust
+    code, and perhaps the most subtle, is that _the dependencies of our queries are
+    not declared upfront_. The query system is not given a list of queries `foo()`
+    depends on; `foo()` will query for data _dynamically_, within its function body.
+    It can call whatever queries it likes, and it can even condition whether or not
+    to call a query based on the other data it has observed. Build systems get a lot
+    more information upfront.\n\nThus, build systems and query systems need to use
+    very different algorithms for performing computations. A build system analyzes
+    its build description, figures out a dependency graph from it, and can plan out
+    which build steps to execute and the order to execute them in. It executes bulid
+    steps _from the leaves to the roots_ – leaves are build steps with no (out-of-date)
+    dependencies, and roots produce the final artifacts requested by the user. A query
+    system _starts from the roots_, begins executing queries, and _discovers the dependency
+    graph dynamically_. If a query asks for something that hasn’t been computed yet,
+    the query must be paused while the dependency is evaluated.\n\nSo, Krabby has
+    a query system now! It’s called [Capillary](https://codeberg.org/krabby/capillary/),
+    because data flows through queries in a compiler in much the same way blood flows
+    through capillaries in our bodies. I spent 4-5 months designing it – bui"
+  error:
+  fetched_at: '2026-12-16T05:40:29Z'
+archived_at: '2026-12-16T05:40:29Z'

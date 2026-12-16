@@ -5,14 +5,14 @@ post:
   title: 'apfmt: A Pretty Expressive Rust formatter'
   url: https://spirali.github.io/blog/apfmt/
   hn_url: https://lobste.rs/s/cj2gt3
-  score: 11
+  score: 36
   author: epidemian
   posted_at: '2026-12-15T02:49:59Z'
-  fetched_at: '2026-12-15T11:53:05Z'
+  fetched_at: '2026-12-16T05:40:28Z'
   article_url: https://spirali.github.io/blog/apfmt/
   article_fetch_status: success
-  article_fetched_at: '2026-12-15T11:53:08Z'
-  raw_comment_count: 2
+  article_fetched_at: '2026-12-16T05:40:33Z'
+  raw_comment_count: 8
   tags:
   - rust
 comments:
@@ -83,7 +83,7 @@ comments:
     Beyond that, there are also a bunch of things where my first reaction was "no" but, after thinking it through and looking at your rationale, I came to agree with your decision. (Mostly relating to putting { on its own line in certain situations.)
     TL;DR: apfmt makes a ton of changes that I feel result in improved readability, but what it says it'll do to structs and enums with attributes and comments is going to require a lot of #[rustfmt::skip] if use_small_heuristics = "Max" doesn't fix it. (To me, that's like taking an HTML table and saying "the contents of cells are capable of word-wrap, which means they're paragraphs. Our style calls for blank lines between paragraphs, so we'll add blank rows to the table".)
     NOTE: I requested a Wayback Machine capture of the list of differences to preserve the state of things that I'm commenting on without making this even longer with in-line blockquotes, but the Wayback Machine somehow swaps the contents of the columns unless you disable JavaScript (big-wide table of contents on the right, page contents crammed into a little sidebar on the left), so I haven't used it for my primary links.
-  score: 3
+  score: 15
   posted_at: '2026-12-15T09:05:41Z'
 - id: lo-lkjg46
   parent_id: '0'
@@ -91,8 +91,76 @@ comments:
   text: |-
     I opened this article with the assumption that I'd be objecting to fragmentation in the tooling space for deterministic formatting of Rust. Having looked at a few of the examples where it improves on rustfmt I'm sold. I'd like to see some of these changes become the norm.
     I suspect the best way for that to happen is to get this upstreamed into rustfmt so it can be enabled across the entire Rust ecosystem (whether via optin or optout options). Having it as an experimental stand-alone alternative project is great, but with the concept proven and producing superior results it would be fantastic to see this refactored as an overhaul to upstream rustfmt!
-  score: 1
+  score: 8
   posted_at: '2026-12-15T11:42:44Z'
+- id: lo-lt8bba
+  parent_id: '0'
+  author: refi64
+  text: |-
+    (I'll never understand why so many developers are so laissez faire about some kinds of data loss bugs and not others.)
+
+    tbh for me specifically, this is just because I use format-on-save and save pretty aggressively, so I notice very quickly if a comment disappers. It is rather annoying, though, but I think the theory of formatters is something that continuously has very weird trade-offs, so I can cope with it at least. (Certainly if the formatter wiped the whole file somehow, I would be much less forgiving!)
+  score: 2
+  posted_at: '2026-12-15T17:47:25Z'
+- id: lo-n9h0hn
+  parent_id: '0'
+  author: ssokolow
+  text: |-
+    I've been bitten by it once or twice because I sometimes jump back and forth between related bits of code before saving and then I have to dig back through my gVim's undo tree to find and recover what it deleted because I've already undone something and done more typing so it may now only exist on another branch. (I've also had to rely on that to recover from ruff autoformatting changing the semantics of my Python code in extreme cases.)
+    That aside, I'm also thinking of applications where the crash recovery is flaky, or they have some kind of task queue and no session persistence, etc. etc. etc.
+  score: 1
+  posted_at: '2026-12-15T18:18:04Z'
+- id: lo-u0qsn9
+  parent_id: '0'
+  author: mqudsi
+  text: |-
+    This was an excellent read but the discussion about squared error for overflowing lines reminded me of why I actually care about: usable space. IMHO the cost function needs to include a (hefty?) penalty for excess indentation; overflowing one more line at the cost of not increasing the indentation for the subsequent block (as in chunk of lines, not ast block) is a very desirable tradeoff to me, especially because indentation causes subsequent lines to overflow (so, yes, cumulative overflow indirectly measures indentation, but I’d say it doesn’t sufficiently punish it). In fact, I’d disagree with the author on that example entirely, because if you look strictly at how much fits into the first N columns (regardless of line limit), the squared overflow calculation wins. While max column width sets the cost you shouldn’t exceed, there is definitely still a benefit to fitting more in a viewport with width less than that maximum.
+    Still, I’m eager to give this a try on a codebase that has proved particularly onerous for rustfmt, with it completely giving up on a lot of lines. I wish rustfmt would at least still apply corrections that don’t fix overflow when it can’t figure out how to solve the overflow, as it is I end up with broken spacing around operators or symbols just because a line happens to contain a very long quoted string or something.
+  score: 2
+  posted_at: '2026-12-15T19:36:46Z'
+- id: lo-xuo3sm
+  parent_id: '0'
+  author: lilyball
+  text: |-
+    I read through the linked apfmt post this morning but hadn't gone through the page exploring the differences, so I'm glad you've called out a bunch of them.
+
+    Starting out potentially controversial, maybe it's the Pythonista in me, but apfmt's version of A one-element tuple as the only argument looks like it's not really gaining any significant readability but eats up more of the limited space on my landscape-oriented monitor. Still, easily something I can make peace with.
+
+    This one surprises me I'd have thought the rustfmt layout would win by virtue of having fewer lines, but I guess apfmt doesn't even consider the rustfmt layout as a candidate? I'm with you on preferring to save vertical space though this feels niche enough that maybe it's fine (I can't remember the last time I even used a one-element tuple) and of course if the nested call had more parts to it the rustfmt version would get longer.
+
+    Fields that fit only without , .. also feels confusing. I don't like the literal text of the direction apfmt takes the example, but the "only fit" in the description makes it seem like the example isn't literally true, but meant to represent lines longer than max_width
+
+    Expanding the "Details" disclosure explains that this difference is specifically the case where the fields would fit within struct_lit_width if you deleted the , .. (or just .. in the multiline case) but the addition of , .. crosses that threshold. So this seems like a clear bugfix.
+
+    ...and I disagree that An own-line comment below the trailing comment of the last item is necessarily "aligned too far".
+
+    I've run into rustfmt formatting this badly many times. On the other hand, if I'm inclined to put a line break in a trailing comment I'm probably moving the comment so it's no longer trailing first, so this one is a very welcome change to me.
+  score: 1
+  posted_at: '2026-12-16T00:43:11Z'
+- id: lo-z0vsnm
+  parent_id: '0'
+  author: lilyball
+  text: |-
+    I'd love to see some more examples about the differences here, because I think Ada's criticism of the squares approach is valid, adding 4 columns to a line that's already overly long does not seem like it should be worth the penalty that the squares approach gives, but at the same time I have my own concern about the additional indentation that's different than yours. I'm not too concerned about the density of the first N columns, since I mostly work on a landscape monitor wide enough that code that overflows slightly is still within my viewport, my concern is more about the potentially-unstable nature of this decision. With apfmt deciding that an additional line overflowing by 1 column is worse than adding 4 columns to the two existing overflowing lines, this suggests to me that the addition of another line of code that overflows by 1–4 columns will cause apfmt to then revert to the hugged closure (because that line won't overflow when the indentation is removed). Having this space where adding a line that's either too short or too long changes nothing, but that falls within a 4-char-wide band of widths causes the whole block to flow differently seems odd. Maybe I'm overthinking it though, since a lot of the time there's probably opportunities to break that line up itself instead of reflowing the whole block (though maybe it'll reflow the whole block anyway because that wins on line count?).
+    I think my intuition right now is that if a line is excessively long, adding 4 more columns for indentation isn't a huge deal since I already have to scroll horizontally to read it as it is, but if it's only slightly long then adding 4 columns matters more as that's far more likely to push it past my viewport. But also, going over the limit by just 1 column feels minor to me. So I suppose what I'm thinking is that instead of squares or linear+20, it could be something like the first column over costs 4, the second costs 3, the next few costs 2, and then 1 after that, or even actually using floating-point math and a real curve. I'd also be curious to know what it would look like with something completely different such as defining a separate larger threshold where overflow before that threshold just costs its column count and then anything after that threshold has the overflow_line_penalty added to it. That way small overflow is somewhat tolerated but large overflow is penalized.
+    I'm also wondering at a different model where we count overflow as relative to the indentation level (so reindenting code doesn't reflow it) coupled with some other mechanism that punishes excessive indentation, or alternatively just count indentation as half its true width so indented code is allowed to go further right but the available space still shrinks. All of this is of course predicated on the idea that the viewport is larger than the configured line length, and this would be a more radical departure from existing formatting (and would violate the Rust Style Guide as written).
+  score: 1
+  posted_at: '2026-12-16T03:24:05Z'
+- id: lo-hjkjpa
+  parent_id: '0'
+  author: kornel
+  text: |-
+    I'm not using rustfmt in any of my projects, and I found it really hard to convince people that it's not because I'm some weirdo who indents with 13 zero-width spaces, but that rustfmt is full of heuristics that make poor choices and can't be turned off.
+    It's great to have an alternative that demonstrates formatting can be automatic and consistent, without
+    being
+      this
+      vertical
+      sprawl
+      all
+      the
+      time
+  score: 2
+  posted_at: '2026-12-16T04:44:21Z'
 article:
   url: https://spirali.github.io/blog/apfmt/
   title: 'apfmt: A Pretty Expressive Rust formatter · Ada''s Blog'
@@ -193,4 +261,4 @@ article:
     \       s\n    }).collect::<Vec<_>>();\n\n`apf"
   error:
   fetched_at: '2026-12-15T11:53:08Z'
-archived_at: '2026-12-15T11:53:08Z'
+archived_at: '2026-12-16T05:40:33Z'

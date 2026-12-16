@@ -1,0 +1,135 @@
+---
+post:
+  id: lo-byaiiw
+  source: lobsters
+  title: Fast Software Rendered 3D Graphics in an Interpreted Language
+  url: https://pointersgonewild.com/2026-12-15-fast-software-rendered-3d-graphics-in-an-interpreted-language/
+  hn_url: https://lobste.rs/s/byaiiw
+  score: 15
+  author: MatheusRich
+  posted_at: '2026-12-15T14:53:50Z'
+  fetched_at: '2026-12-16T05:40:28Z'
+  article_url: https://pointersgonewild.com/2026-12-15-fast-software-rendered-3d-graphics-in-an-interpreted-language/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-16T05:40:33Z'
+  raw_comment_count: 1
+  tags:
+  - games
+  - performance
+comments:
+- id: lo-cf9eaw
+  parent_id: '0'
+  author: Hazematman
+  text: |-
+    Wow this is a great article full of neat renderimg tricks! I think the commentary on the n64 though isn't entirely accurate
+
+    they didn't have enough compute for per-pixel lighting
+
+    The GPU on the (Reality coprocessor, RCP) was only programmable for vertex functions, and Nintendo didn't release documentation to write your own microcode for it until late in the consoles life. The rasterization hardware is entirely fixed function with no support for per pixel lighting. So if you wanted to do per pixel lighting on the N64 the only option would have been a software rasterizer.
+  score: 1
+  posted_at: '2026-12-16T01:54:14Z'
+article:
+  url: https://pointersgonewild.com/2026-12-15-fast-software-rendered-3d-graphics-in-an-interpreted-language/
+  title: Fast Software Rendered 3D Graphics in an Interpreted Language
+  fetch_status: success
+  content: "[Pointers Gone Wild](..)\n\n# Fast Software Rendered 3D Graphics in an
+    Interpreted Language\n\nDecember 15th, 2026\n\n ![](tremor_glass_canyon.jpg)\n\nAs
+    a teenager, I grew up with games like Doom, Duke Nukem 3D, and later Quake II
+    and Half-Life. I was probably 9 when I first saw Doom, and I was struck. It was
+    fast-paced and violent and it had a badass electric guitar soundtrack. What impressed
+    me the most, however, was that it was a whole simulated 3D world that you could
+    explore inside of a computer. Platformers and other 2D games could be fun, but
+    a 3D world felt like there was a tangible little universe inside the machine.\n\nRecently,
+    I've been working on [Plush](https://github.com/maximecb/plush), a dynamically-typed,
+    interpreted language as a side-project. I've been having a lot of fun working
+    on the language, and since I have a background in compilers and virtual machines,
+    I've been able to make the Plush interpreter [really fast](/2026-09-02-plushs-new-register-based-interpreter/).
+    Its performance absolutely crushes CPython on many benchmarks. It's not faster
+    everywhere, because I can't optimize it for every single use case, but it's probably
+    on the order of 2.5x faster in terms of raw interpreter throughput.\n\nOne of
+    my motivations for making the Plush interpreter run fast was that I was thinking
+    it would be fun if Plush could somehow be fast enough to do software rendered
+    3D graphics, purely running in an interpreter. No OpenGL, no Vulkan, no Metal.
+    Directly computing each pixel in Plush code and writing it into a frame buffer.
+    Seems silly, maybe, but it does have the advantage that the resulting code is
+    extremely portable and it doesn't need to deal with all the weirdness of graphics
+    APIs, which often require a ton of boilerplate and code duplication.\n\n[![Tremor's
+    colored light sources can add a lot to a scene.](tremor_lava_room.jpg)](tremor_lava_room.jpg)\n_Tremor's
+    colored light sources can add a lot to a scene._\n\nA few months later, I let
+    myself get really distracted, and I ended up creating Tremor, a whole Quake-like
+    game engine and a simple FPS-style game written in Plush. It has support for 32-bit
+    colors, colored per-vertex lighting and it can run at 720p 60fps on my MacBook
+    Air M5. This is low key amazing to me, because when I was a young teenager in
+    the mid to late 90s, Quake II was barely playable using software rendering at
+    640x480. The idea that a game can now have better looking graphics at a higher
+    resolution and a higher frame rate while running purely in an interpreter feels
+    slightly surreal.\n\nThis blog post explains some of the key details on how I
+    was able to achieve this, and how you probably can too. Most of the ideas discussed
+    here are not specific to Plush. You could use them to do fast software rendering
+    in Python, Ruby or JavaScript, and end up with 3D graphics that don't look all
+    that bad without needing a GPU or a graphics API.\n\n## A Fast Interpreter\n\nThe
+    first thing to realize, of course, is that modern computers are actually really
+    fast compared to computers of the 1990s. On a loop microbenchmark, the Plush interpreter,
+    which dispatches using a simple `match` statement over opcodes in Rust (like a
+    plain `switch` in C) to dispatch on the instruction type, hits about 1040 MIPS
+    on my MacBook Air M5. That's over a billion bytecode instructions per second.\n\nFor
+    context, when I was a young teenager in 1998, I had a Pentium 166 MMX with 32
+    MB of RAM. That machine could probably realistically achieve about 0.8 instructions
+    per cycle of throughput. This already puts the Plush interpreter running on my
+    laptop, using a single core, on the order of 7-8x faster than my Pentium from
+    back then. This means the notion that interpreters are slow is, well, maybe not
+    quite true anymore, or it depends on your definition of slow anyway, but a fast
+    interpreter running on a single core can probably match a ~1GHz Pentium 3, and
+    of course modern PCs are not single core machines.\n\nOn top of that, if you design
+    your interpreter well, you can achieve higher throughput. I discussed how to do
+    this in a [previous blog post](/2026-09-02-plushs-new-register-based-interpreter/),
+    but basically, most of an interpreter's overhead is in the per-instruction dispatch,
+    so having an interpreter that can do more work per instruction, and requires fewer
+    instructions to do the same work, is a big win. For Plush, this means a register-based
+    interpreter, and also a few specialized instructions for some common operations.
+    Some people will disagree with me, but if you care about interpreter performance
+    at all, you should go for a register-based interpreter like Plush and Lua. It
+    will easily beat any stack-based interpreter. If you go for a stack-based interpreter
+    design, you're leaving performance on the table.\n\n## My First Attempt\n\nEarly
+    on, I designed Plush to have a native `ByteArray` type. This is just an array
+    of bytes that you can load and store arbitrary (non-pointer) data into. Byte arrays
+    can be directly used as frame buffers, and if you're working with 32-bit colors,
+    it has the nice advantage that each color value is exactly 4 bytes, or one `u32`
+    value, which is super convenient. Plush can load and store `u32` values into a
+    frame buffer in a single VM instruction. In a language like JavaScript, the equivalent
+    would be [Uint32Array](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint32Array).
+    In Python, you could use numpy arrays to achieve the same thing.\n\nI added a
+    specialized host function in Plush called `memset32` which allows rapidly filling
+    a sequence of `u32` values in memory. This has the advantage that it's extremely
+    fast because it can use SIMD code on the Rust side, but it's also a very simple
+    primitive that's not only useful for graphics. My first attempt at 3D graphics
+    in Plush used `memset32` to fill rows of pixels in flat-shaded polygons really
+    fast. I found that I was able to render 3D scenes with up to about 10,000 polygons
+    on a single thread at about 60fps.\n\nFlat shading probably doesn't sound that
+    appealing (the 1980s called and they want their graphics technology back), but
+    I vibe-coded a simple motorcycle riding game with it and had a lot of fun. I think
+    you very much could make a compelling game with just flat shading if you wanted
+    to. Don't worry though, we'll talk about how to produce much better looking graphics
+    next.\n\n## Kernels and Bytecode Instructions\n\nI was curious what kind of performance
+    Plush could achieve when rendering textured polygons, so I used Opus 5.5 to write
+    a program to render a 3D textured spinning cube. To my surprise, this program
+    ran at over 100fps with no special effort on my part. That meant textured 3D graphics
+    in a game setting were maybe not that far out of reach.\n\n[![A rotating textured
+    cube, rendered by the Plush interpreter.](rotating_cube.jpg)](rotating_cube.jpg)\n_A
+    rotating textured cube, rendered by the Plush interpreter._\n\nThe second thing
+    I did was to have Claude write a kernel that could fill a textured polygon one
+    scanline at a time. My main goal there was to have something that could be benchmarked
+    and optimized. In the past I reviewed papers at NeurIPS and people were using
+    agents to optimize numerical kernels for GPUs autonomously, so I thought, there's
+    no reason I can't do the same for graphics kernels that compile to Plush bytecode.\n\nThere
+    are several rasterization kernels under the [benchmarks](https://github.com/maximecb/plush/tree/main/benchmarks)
+    directory of the Plush repo. With some amount of iteration, I was able to get
+    the [textured kernel](https://github.com/maximecb/plush/blob/main/benchmarks/raster_tex.psh)
+    to hit ~64 megapixels per second on my M5 laptop. You can try it yourself with
+    `cargo run --release benchmarks/raster_tex.psh`. For context, 720p is 0.92 megapixels,
+    so this is already enough to fill the screen with textured polygons at 720p 60fps.
+    However, this is only true provided that you have zero overdraw, meaning you're
+    not drawing over the "
+  error:
+  fetched_at: '2026-12-16T05:40:33Z'
+archived_at: '2026-12-16T05:40:33Z'
