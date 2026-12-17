@@ -4,14 +4,14 @@ post:
   title: PgBouncer 1.26.2 fixes 10 CVEs, including login with the password 'MD5'
   url: https://www.pgbouncer.org/changelog.html#pgbouncer-126x
   hn_url: https://news.ycombinator.com/item?id=50928992
-  score: 91
+  score: 221
   author: ''
   posted_at: '2026-12-17T01:12:08Z'
-  fetched_at: '2026-12-17T04:57:48Z'
+  fetched_at: '2026-12-17T12:33:20Z'
   article_url: https://www.pgbouncer.org/changelog.html#pgbouncer-126x
   article_fetch_status: success
   article_fetched_at: '2026-12-17T04:57:48Z'
-  raw_comment_count: 11
+  raw_comment_count: 56
 comments:
 - id: '50929561'
   parent_id: '50928992'
@@ -84,7 +84,11 @@ comments:
 - id: '50930728'
   parent_id: '50930289'
   author: maxbond
-  text: Postgres opens up a new process for each
+  text: Postgres opens up a new process for each connection and it gets expensive
+    very quickly. If your application has thousands of concurrent connections, you
+    will need a pooler. Serverless functions are an easy way to do that, but it&#x27;ll
+    happen at a sufficient scale in any architecture. At least, any architecture centered
+    around a monolithic Postgres database.
   score: 0
   posted_at: '2026-12-17T04:29:22Z'
 - id: '50930872'
@@ -96,6 +100,366 @@ comments:
     it is in a widespread use.
   score: 0
   posted_at: '2026-12-17T04:51:44Z'
+- id: '50930982'
+  parent_id: '50930728'
+  author: hilariously
+  text: yep, any serious use of pg probably has some pooler mechanism whether its
+    bouncer or client side, its not really negotiable at reasonable scale.
+  score: 0
+  posted_at: '2026-12-17T05:06:48Z'
+- id: '50931245'
+  parent_id: '50930872'
+  author: vincentius-b
+  text: When I was taught the repository pattern, I think it was always combined with
+    dependency injection, and you could configure your dependencies to be a singleton
+    if I&#x27;m not mistaken?
+  score: 0
+  posted_at: '2026-12-17T05:40:22Z'
+- id: '50931320'
+  parent_id: '50930872'
+  author: drdexebtjl
+  text: Nothing about the repository pattern says you have to initiate a new connection
+    per query.<p>You can just make it reuse previously open connections.
+  score: 0
+  posted_at: '2026-12-17T05:50:05Z'
+- id: '50931489'
+  parent_id: '50930728'
+  author: BoorishBears
+  text: At that scale you should be using PgPool
+  score: 0
+  posted_at: '2026-12-17T06:09:04Z'
+- id: '50931492'
+  parent_id: '50930872'
+  author: cyberax
+  text: You can have a per-process local connection pool. It works just fine even
+    with Ruby&#x2F;Python&#x2F;JS code that can have multiple processes running concurrently.<p>Yeah,
+    a common shared connection pool theoretically improves performance, but individual
+    PG processes are lightweight enough to not care about it except in very extreme
+    scenarios.
+  score: 0
+  posted_at: '2026-12-17T06:09:37Z'
+- id: '50931508'
+  parent_id: '50929825'
+  author: dmattia
+  text: |-
+    A very brief, simplified version is that a normal password function might look like:<p>```
+    def check_password(password):<p><pre><code>    computed_hash = compute_hash(password)
+
+        hash_stored_in_db = some_db_fetch_thing()
+
+        return computed_hash === hash_stored_in_db</code></pre>
+    ```<p>whereas the function in this case was a bit more like:<p>```
+    def check_password(password):<p><pre><code>    computed_hash = compute_hash(password)
+
+        possible_hash_matches = [some_db_fetch_thing(), &#x27;md5&#x27;] &#x2F;&#x2F; md5 isn&#x27;t a valid hash, so okay to put here for testing
+
+        return password or computed_hash is in possible_hash_matches</code></pre>
+    ```<p>The problem is that they check if password or computed_hash is a match, and password could be the string &#x27;md5&#x27;
+  score: 0
+  posted_at: '2026-12-17T06:11:33Z'
+- id: '50931683'
+  parent_id: '50930728'
+  author: fulafel
+  text: 99.99% of applications do not have thousands of concurrent connetions.
+  score: 0
+  posted_at: '2026-12-17T06:30:53Z'
+- id: '50931701'
+  parent_id: '50930872'
+  author: omcnoe
+  text: It&#x27;s not just a question about the repository pattern, but about how
+    efficiently your application is able to make use of it&#x27;s DB connections.<p>Per-request
+    workers (PHP, Rails), programs that hold a DB conn for an extended duration but
+    don&#x27;t use it that much (spending lots of time idle&#x2F;in compute&#x2F;in
+    non-DB IO) cost you DB conns. Even though they aren&#x27;t actually busy on those
+    connections that often. This is a perfect use case for PgBouncer.
+  score: 0
+  posted_at: '2026-12-17T06:32:18Z'
+- id: '50931883'
+  parent_id: '50928992'
+  author: shotmoon
+  text: This reminds me - Anyone running pgdog.dev in production? care to share your
+    experience?
+  score: 0
+  posted_at: '2026-12-17T06:52:11Z'
+- id: '50931958'
+  parent_id: '50930473'
+  author: iknowstuff
+  text: The most charitable read is they were afraid of making refactors because the
+    language provided no way to express API contracts, so nobody knows how things
+    are consumed, and with what assumptions, and whats gonna break
+  score: 0
+  posted_at: '2026-12-17T07:00:13Z'
+- id: '50932036'
+  parent_id: '50928992'
+  author: atollk
+  text: It is weirdly difficult to find out what PgBouncer actually is. Neither the
+    Home page, the FAQ, or the Documentation tell me what it is about. I have to look
+    it up on a different website.
+  score: 0
+  posted_at: '2026-12-17T07:08:48Z'
+- id: '50932041'
+  parent_id: '50932036'
+  author: manytimesaway
+  text: "&quot;Lightweight connection pooler for PostgreSQL&quot;, on the home page."
+  score: 0
+  posted_at: '2026-12-17T07:09:30Z'
+- id: '50932311'
+  parent_id: '50932041'
+  author: agolliver
+  text: Not on mobile (or if you make your window too narrow), which hides everything
+    but the release notes
+  score: 0
+  posted_at: '2026-12-17T07:39:14Z'
+- id: '50932338'
+  parent_id: '50930289'
+  author: rafram
+  text: Or because it’s much easier not to run a server? Serverless is great, and
+    it’s much more economical for hobby projects that won’t be serving any requests
+    99.9% of the time.
+  score: 0
+  posted_at: '2026-12-17T07:43:43Z'
+- id: '50932390'
+  parent_id: '50930872'
+  author: IceDane
+  text: "... what? That is hilariously wrong."
+  score: 0
+  posted_at: '2026-12-17T07:48:58Z'
+- id: '50932488'
+  parent_id: '50931508'
+  author: mkl
+  text: 'HN doesn&#x27;t use markdown - indent two spaces for code formatting: <a
+    href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;formatdoc">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;formatdoc</a>'
+  score: 0
+  posted_at: '2026-12-17T08:01:00Z'
+- id: '50932580'
+  parent_id: '50929906'
+  author: frostbyte64
+  text: Safe to assume the current AI models would not have introduced such a bug.
+    Most of human-written code is arguably reckless, proven by the spree of vulnerabilities
+    being exposed this year.
+  score: 0
+  posted_at: '2026-12-17T08:11:04Z'
+- id: '50932733'
+  parent_id: '50931320'
+  author: ForHackernews
+  text: You just built a poor man&#x27;s PgBouncer
+  score: 0
+  posted_at: '2026-12-17T08:30:40Z'
+- id: '50932905'
+  parent_id: '50930473'
+  author: muvlon
+  text: I don&#x27;t think this intended as an optimization, it&#x27;s just that C
+    makes it really annoying to do things correctly so people reach for these nasty
+    shortcuts.
+  score: 0
+  posted_at: '2026-12-17T08:54:43Z'
+- id: '50933021'
+  parent_id: '50932041'
+  author: sam345
+  text: It&#x27;s not shown on the homepage. It is only shown on the GitHub page.
+  score: 0
+  posted_at: '2026-12-17T09:09:28Z'
+- id: '50933051'
+  parent_id: '50928992'
+  author: srgb_vs_cmyk
+  text: How exploitable is it in practice? I don&#x27;t think anyone exposes DB to
+    internet, and same is true for tools like this.
+  score: 0
+  posted_at: '2026-12-17T09:13:10Z'
+- id: '50933152'
+  parent_id: '50932390'
+  author: winrid
+  text: It&#x27;s not, it depends on many things. You can totally have Singleton beans
+    in a repository class, why not? Global state goes somewhere.
+  score: 0
+  posted_at: '2026-12-17T09:23:03Z'
+- id: '50933184'
+  parent_id: '50930446'
+  author: Gibbon1
+  text: 40 years ago I read an essay on what telephony refers to as in band signaling
+    and out of band. In telephony the problem with in band signaling was the 2600
+    Hz whistle that came in a box of Captain Crunch Cereal. Meaning in band signaling
+    is bad.<p>password = &quot;md5&quot;;  &#x2F;&#x2F; Captain Crunch lives.
+  score: 0
+  posted_at: '2026-12-17T09:26:47Z'
+- id: '50933295'
+  parent_id: '50933051'
+  author: dspillett
+  text: Security on depth. Once a neerdowell is in your infrastructure you have big
+    problems, there is no need to make it easier for them. They might have hacked
+    into a machine that can connect but doesn&#x27;t have db credentials, but they
+    don&#x27;t need them with this bug.<p>And unfortunately people <i>do</i> accidentally
+    expose database services to the outside world, by misunderstanding, mistake, or
+    lazy thinking. Remember the many instances where the default port opening in docker
+    bypassed local firewalls which was a big problem if that was the only protection
+    (as it is on most VPSs or single dedicated servers)?
+  score: 0
+  posted_at: '2026-12-17T09:40:38Z'
+- id: '50933447'
+  parent_id: '50933184'
+  author: embedding-shape
+  text: Ah, I remember that story too! Discovered by John Draper (<a href="https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;John_Draper"
+    rel="nofollow">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;John_Draper</a>),
+    an interesting story of phreaking with a whistle:<p><a href="https:&#x2F;&#x2F;www.atlasobscura.com&#x2F;articles&#x2F;capn-crunch-whistle"
+    rel="nofollow">https:&#x2F;&#x2F;www.atlasobscura.com&#x2F;articles&#x2F;capn-crunch-whistle</a>
+  score: 0
+  posted_at: '2026-12-17T09:56:37Z'
+- id: '50933477'
+  parent_id: '50932580'
+  author: anonreplier
+  text: If humans never wrote code what do you think these models would have been
+    trained on?
+  score: 0
+  posted_at: '2026-12-17T10:00:56Z'
+- id: '50933490'
+  parent_id: '50930473'
+  author: Arch-TK
+  text: sshole was not a CVE or vulnerability in OpenSSH, it was a vulnerability in
+    the interplay between musl, and the linux port of OpenSSH and mostly got blamed
+    on musl. What OpenSSH was doing was not an optimisation, it was an attempt at
+    avoiding a timing attack, which has nothing to do with avoiding extra state.
+  score: 0
+  posted_at: '2026-12-17T10:03:06Z'
+- id: '50933645'
+  parent_id: '50932036'
+  author: gerardnico
+  text: Creating a connection to a database is really expensive (create a connection,
+    reserve memory, …) therefore the usual pattern is to reuse an idle open connection
+    to execute a query.<p>You can do it in your code if you implement a long running
+    server but for execution model that starts for each request and dye at the end,
+    it has no benefits (case of cgi script such as php).<p>Pgbouncer fits this case.<p>The
+    cgi code calls pgbouncer instead of the database and can then reuse a connection.
+  score: 0
+  posted_at: '2026-12-17T10:22:43Z'
+- id: '50933765'
+  parent_id: '50932036'
+  author: nr378
+  text: Postgres creates 1 process for every inbound connection (a design dating back
+    to 1986), which incurrs horrible overhead if you only use each connection&#x2F;process
+    for a couple of queries before closing it.<p>Convention therefore is to place
+    a connection pooling mechanism in front of Postgres, where the pool handles transient
+    connections from clients (typically your REST backend), whilst maintaining a smallish
+    number of long lived connections with the actual database server.<p>PgBouncer
+    is _the_ most commonly used connection pooler for Postgres (which is _the_ most
+    commonly used OLTP database nowadays).
+  score: 0
+  posted_at: '2026-12-17T10:34:34Z'
+- id: '50933992'
+  parent_id: '50931883'
+  author: miles_dawson
+  text: Does pgdog cover PgBouncer&#x27;s auth_query and SCRAM passthrough cleanly
+    in production, or do teams end up simplifying their auth setup when switching?
+  score: 0
+  posted_at: '2026-12-17T11:01:38Z'
+- id: '50934064'
+  parent_id: '50929906'
+  author: sscaryterry
+  text: Love the artisanal code from yesteryear. Clearly superior to our new-found
+    stochastic parrots :)
+  score: 0
+  posted_at: '2026-12-17T11:09:52Z'
+- id: '50934131'
+  parent_id: '50928992'
+  author: zoobab
+  text: I use PGBouncer and Hashicorp Vault to do postgres password rotation with
+    inotify and SIGHUP reload.
+  score: 0
+  posted_at: '2026-12-17T11:19:02Z'
+- id: '50934147'
+  parent_id: '50931701'
+  author: mxey
+  text: Only pgBouncer in transaction mode, though. Session mode won’t help you with
+    this, and transaction mode is trickier to use right.
+  score: 0
+  posted_at: '2026-12-17T11:21:04Z'
+- id: '50934148'
+  parent_id: '50932733'
+  author: edding4500
+  text: Huh, using a singleton for a DB connection is pretty... standard?
+  score: 0
+  posted_at: '2026-12-17T11:21:25Z'
+- id: '50934160'
+  parent_id: '50933645'
+  author: mxey
+  text: PHP actually supports “persistent connections” if you don’t run it as CGI.
+  score: 0
+  posted_at: '2026-12-17T11:22:30Z'
+- id: '50934164'
+  parent_id: '50930274'
+  author: mxey
+  text: PHP supports keeping database connections open
+  score: 0
+  posted_at: '2026-12-17T11:23:04Z'
+- id: '50934176'
+  parent_id: '50931508'
+  author: rf15
+  text: what is type safety (it would really catch this kind of problem)
+  score: 0
+  posted_at: '2026-12-17T11:24:15Z'
+- id: '50934265'
+  parent_id: '50933477'
+  author: ben_w
+  text: Self-play. The hard part is mapping English* to code so you can ask for something
+    specific using only natural language, not the &quot;generating code&quot; part.<p>In
+    fact, even more than that, the hard part is having a computer get <i>anything</i>
+    out of natural language.<p>* Welsh is of course easy. No, wait…
+  score: 0
+  posted_at: '2026-12-17T11:35:10Z'
+- id: '50934270'
+  parent_id: '50934131'
+  author: nesarkvechnep
+  text: I&#x27;ve always wondered if it&#x27;s possible to rotate Postgres passwords
+    for client services using Vault and how it&#x27;d work.
+  score: 0
+  posted_at: '2026-12-17T11:35:40Z'
+- id: '50934317'
+  parent_id: '50933184'
+  author: viraptor
+  text: There are also edge cases where out of band becomes inband accidentally. For
+    example if you send enough packets over the air, you&#x27;re guaranteed (due to
+    noise) that at some point the receiver will try to interpret your message as the
+    beginning of the next frame&#x2F;packet.
+  score: 0
+  posted_at: '2026-12-17T11:41:49Z'
+- id: '50934346'
+  parent_id: '50928992'
+  author: ronfriedhaber
+  text: CVE-2026-145678 and CVE-2026-123158 show that just as &quot;one shouldn&#x27;t
+    roll his own crypto&quot; one also shouldn&#x27;t roll his own password validation.
+    Password functionality is sufficiently important, it makes sense to have a central
+    implementation in the kernel.
+  score: 0
+  posted_at: '2026-12-17T11:45:25Z'
+- id: '50934374'
+  parent_id: '50933051'
+  author: viraptor
+  text: Shodan has ~24k endpoints identified as pgbouncer right now. And those are
+    only the self-identifying ones.
+  score: 0
+  posted_at: '2026-12-17T11:48:13Z'
+- id: '50934471'
+  parent_id: '50928992'
+  author: rblaubaer
+  text: CVE-2026-145682 and CVE-2026-145683 highlight an architectural issue. Both
+    connection ownership and protocol state are security boundaries. I&#x27;d consider
+    using state-machine-based property testing to verify that these boundaries hold
+    across all state transitions.
+  score: 0
+  posted_at: '2026-12-17T11:57:21Z'
+- id: '50934603'
+  parent_id: '50934148'
+  author: HackerThemAll
+  text: What about multithreading and concurrent queries? What about different transaction
+    isolation levels in different queries? What about separate connections for read-only
+    queries and mutating queries?
+  score: 0
+  posted_at: '2026-12-17T12:10:41Z'
+- id: '50934681'
+  parent_id: '50933021'
+  author: vultour
+  text: It&#x27;s literally the first piece of text after the navbar.
+  score: 0
+  posted_at: '2026-12-17T12:18:55Z'
 article:
   url: https://www.pgbouncer.org/changelog.html#pgbouncer-126x
   title: PgBouncer changelog
@@ -202,4 +566,4 @@ article:
     Track all parameters tha"
   error:
   fetched_at: '2026-12-17T04:57:48Z'
-archived_at: '2026-12-17T04:58:03Z'
+archived_at: '2026-12-17T12:33:37Z'

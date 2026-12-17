@@ -4,14 +4,14 @@ post:
   title: Linux privilege escalation on every kernel from v4.20
   url: https://seclists.org/oss-sec/2026/q4/1214
   hn_url: https://news.ycombinator.com/item?id=50928210
-  score: 226
+  score: 483
   author: ''
   posted_at: '2026-12-17T00:04:32Z'
-  fetched_at: '2026-12-17T04:57:45Z'
+  fetched_at: '2026-12-17T12:33:17Z'
   article_url: https://seclists.org/oss-sec/2026/q4/1214
   article_fetch_status: success
   article_fetched_at: '2026-12-17T04:57:45Z'
-  raw_comment_count: 71
+  raw_comment_count: 184
 comments:
 - id: '50928923'
   parent_id: '50928210'
@@ -600,6 +600,503 @@ comments:
     privilege boundary, not what privilege escalation means.
   score: 0
   posted_at: '2026-12-17T04:55:06Z'
+- id: '50930946'
+  parent_id: '50930322'
+  author: jacquesm
+  text: At the time I was working with QnX and it was painfully obvious that macro-kernels
+    are never going to be as solid and secure as micro kernels. Tanenbaum was right,
+    but he failed to express many of the reasons why this was the wrong choice when
+    it mattered and Linus was a bit pig headed (which is one of the reasons we have
+    Linux in the first place). Both had good arguments and it is a pity they didn&#x27;t
+    find enough common ground to get the best of both worlds.
+  score: 0
+  posted_at: '2026-12-17T05:02:37Z'
+- id: '50930961'
+  parent_id: '50930125'
+  author: rhelmer
+  text: The L4 microkernel showed that they can be fast, and seL4 that they can be
+    secure. It&#x27;s past time to revisit some architectural decisions.
+  score: 0
+  posted_at: '2026-12-17T05:04:05Z'
+- id: '50930973'
+  parent_id: '50929415'
+  author: gawa
+  text: 'Oh wow! Thanks! This link is more informative about the impact:<p>&gt; SELinux
+    in enforcing mode doesn&#x27;t stop it.<p>&gt; AppArmor restriction doesn&#x27;t
+    help<p>&gt; The exploit needs only [...] calls [...] all allowed by Docker&#x27;s
+    default seccomp profile.<p>I guess podman and rootless containers wouldn&#x27;t
+    help either. It seems that all that is needed is for the tls module to be loaded
+    on the host (which is a default, at least in Ubuntu).<p>EDIT: after reading a
+    bit more about privilege separation and rootless containers [1], I think rootless
+    containers would actually help here, after all.<p>[1] <a href="https:&#x2F;&#x2F;garrido.io&#x2F;notes&#x2F;podman-rootless-containers-copy-fail"
+    rel="nofollow">https:&#x2F;&#x2F;garrido.io&#x2F;notes&#x2F;podman-rootless-containers-copy-fai...</a>
+    (this is about another CVE but it&#x27;s quite a nice dive on the concept of escalation
+    in rootless!)'
+  score: 0
+  posted_at: '2026-12-17T05:05:36Z'
+- id: '50930992'
+  parent_id: '50929682'
+  author: smilliken
+  text: I think he means that if Debian weren&#x27;t fast then NixOS would be his
+    only option, that NixOS is the one to beat.<p>Besides being fast, NixOS also lets
+    the user take control and patch whatever whenever they want, so they&#x27;re not
+    hostage to upstream.
+  score: 0
+  posted_at: '2026-12-17T05:08:58Z'
+- id: '50931050'
+  parent_id: '50930961'
+  author: nextaccountic
+  text: seL4 unfortunately is very very limited. For example, the verification doesn&#x27;t
+    extend to multicore systems. Tbh I&#x27;m surprised nobody used AI yet to write
+    a seL4 improvement that&#x27;s actually usable. That&#x27;s what would get me
+    hyped on AI math, rather than the Riemann proof or whatever.<p>Another issue is
+    that what seL4 proves is actually short of what we need to establish a system
+    is actually secure. For example, we need some very complex, almost supernatural
+    end-to-end proof to determine that a system has no side channels (no timing side
+    channels etc). This is beyond what current techniques can provide so, of course,
+    seL4 doesn&#x27;t do it [1]. Again, AI may help here<p>[1] example, <a href="https:&#x2F;&#x2F;trustworthy.systems&#x2F;publications&#x2F;nicta_full_text&#x2F;8295.pdf"
+    rel="nofollow">https:&#x2F;&#x2F;trustworthy.systems&#x2F;publications&#x2F;nicta_full_text&#x2F;829...</a>
+    is from 2014 &quot;Timing channels remain the last mile for confidentiality and
+    are still beyond the reach of formal analysis, so must be dealt with empirically.&quot;
+    and whatever advances we had in the last 12 years, it certainly isn&#x27;t enough
+    to prove a kernel has no timing side channels that can leak data. One issue is
+    that the CPU certainly has such side channels so the proof may need to take that
+    in consideration (maybe we can&#x27;t prove &quot;for every CPU&quot; but we can
+    prove for a specific class of CPUs for instance)
+  score: 0
+  posted_at: '2026-12-17T05:16:07Z'
+- id: '50931099'
+  parent_id: '50930125'
+  author: jmyeet
+  text: 'I&#x27;m sympathetic to Linus&#x27;s arguments against microkernels here.
+    It&#x27;s basically the &quot;illusion&quot; of modularity by making &quot;special&quot;
+    user space programs (&quot;servers&quot;). I believe this is how Fuchsia does
+    it. There&#x27;s a user space TCP stack. You then have a bunch of communication
+    via the kernel I believe.<p>I&#x27;ve seen many a client and server implementation
+    that were deeply coupled and you can&#x27;t update one without the other. If you
+    have to update all the user space servers when you update the kernel then it&#x27;s
+    kind of a hot mess. This is basically the problem with microservices too.<p>But
+    here&#x27;s one glaring issue I have with the Linux architecture: there is no
+    stable driver ABI, by design. Drivers really have have to get rolled into the
+    Linux kernel. That&#x27;s... a problem, particularly for, say, Android ports by
+    the likes of Samsung. A new modem or SoC might require changes that need to really
+    go upstream into the Linux source tree, which is a problem, or go into your tree,
+    which is a different problem.<p>Microsoft, to their credit, really tackled driver
+    stability in the 2000s because it used to be a huge problem in Windows. It&#x27;s
+    far smaller a problem now, in part because they&#x27;ve maintained fairly stable
+    driver ABIs.'
+  score: 0
+  posted_at: '2026-12-17T05:21:31Z'
+- id: '50931126'
+  parent_id: '50931050'
+  author: rhelmer
+  text: True. However I think even if you set aside incomplete verification and potential
+    for side-channel attacks, having a very small kernel space and putting drivers
+    in user space protects against the kind of problem disclosed here.
+  score: 0
+  posted_at: '2026-12-17T05:25:28Z'
+- id: '50931183'
+  parent_id: '50931099'
+  author: rawsyn
+  text: "&gt;This is basically the problem with microservices too<p>It&#x27;s the
+    other way around, one of the reason to use microservices is the possibility to
+    update it independently. The other being independent scalability, containment
+    of crashes, lower cognitive overhead for teams."
+  score: 0
+  posted_at: '2026-12-17T05:33:08Z'
+- id: '50931217'
+  parent_id: '50930125'
+  author: rawsyn
+  text: But performance is also important.<p>One way we can fix most security issues
+    would be to use Mythos or Titan level AI tools to uncover them.
+  score: 0
+  posted_at: '2026-12-17T05:37:32Z'
+- id: '50931236'
+  parent_id: '50931099'
+  author: rawsyn
+  text: "&gt;But here&#x27;s one glaring issue I have with the Linux architecture:
+    there is no stable driver ABI, by design. Drivers really have have to get rolled
+    into the Linux kernel.<p>True, and one side effect is that is hard to run old
+    binaries in Linux.<p>But I doubt we can do much about it after the dices were
+    thrown."
+  score: 0
+  posted_at: '2026-12-17T05:39:33Z'
+- id: '50931354'
+  parent_id: '50930973'
+  author: NewJazz
+  text: Why is it a default, isn&#x27;t it a fairly niche feature?
+  score: 0
+  posted_at: '2026-12-17T05:53:25Z'
+- id: '50931490'
+  parent_id: '50930125'
+  author: Fordec
+  text: The one thing that I keep going back to that the idea of monolithic kernel
+    is directly in violation of the Unix Philosophy of do one thing and do it well
+    and Linux is paying for that violation and finding it has it&#x27;s own technical
+    debt where that debt is now being called due. I get the performance argument,
+    but perhaps the thing that has been missed is that Linux should be providing a
+    high performance interface for anything to build on, rather than the hack of putting
+    the pieces of software deemed important enough under the hood to bypass the overhead
+    of a potentially flawed interface it provides to non-kernel level code.
+  score: 0
+  posted_at: '2026-12-17T06:09:04Z'
+- id: '50931529'
+  parent_id: '50930946'
+  author: gertop
+  text: 'You&#x27;re doubling down but without acknowledging any of the reasons that
+    made Linus disagree with Andrew (and with you in hindsight).<p>As said previously
+    it&#x27;s all about tradeoffs. Linus knew full well that security wasn&#x27;t
+    as good, his argument was that: it can be made good enough, it is simpler, and
+    the performance compromise of a micro kernel is simply unacceptable.<p>I think
+    that he was right, at the time. For a basic example it&#x27;s not free to copy
+    all data from all IO through multiple processes. If you&#x27;ve used Minix on
+    contemporary hardware you&#x27;d remember how the machine would be on its knees
+    before the packets would even reach the application.<p>Nowadays the performance
+    hit is likely perfectly reasonable, CPUs have tons of bandwidth and cores and
+    complexity barely matters.'
+  score: 0
+  posted_at: '2026-12-17T06:14:00Z'
+- id: '50931561'
+  parent_id: '50930141'
+  author: taneq
+  text: Perfect is the enemy of better.
+  score: 0
+  posted_at: '2026-12-17T06:18:15Z'
+- id: '50931641'
+  parent_id: '50931050'
+  author: Paracompact
+  text: '&gt; For example, we need some very complex, almost supernatural end-to-end
+    proof to determine that a system has no side channels (no timing side channels
+    etc). This is beyond what current techniques can provide so<p>&gt; &quot;Timing
+    channels remain the last mile for confidentiality and are still beyond the reach
+    of formal analysis, so must be dealt with empirically.&quot;<p>Indeed I would
+    say much has changed in the last 12 years. The leakage models that one defines
+    and guards against are still less than standardized, but fundamentally what was
+    missing from seL4 in 2014 was the fact that ISA specifications for hardware vendors
+    do not stipulate anything about timing. In 2018, there was proposed the augmented
+    ISA ( <a href="https:&#x2F;&#x2F;trustworthy.systems&#x2F;publications&#x2F;full_text&#x2F;Ge_YH_18.pdf"
+    rel="nofollow">https:&#x2F;&#x2F;trustworthy.systems&#x2F;publications&#x2F;full_text&#x2F;Ge_YH_18....</a>
+    ) which hasn&#x27;t really left the academic realm, but was the start to shaping
+    the discourse about how to model these assumptions. See <a href="https:&#x2F;&#x2F;www.robs-cse.com&#x2F;slides&#x2F;2023-FM-OZNZ.pdf"
+    rel="nofollow">https:&#x2F;&#x2F;www.robs-cse.com&#x2F;slides&#x2F;2023-FM-OZNZ.pdf</a>
+    for something closer to state-of-the-art.<p>Agreed that AI will probably greatly
+    accelerate this development, and that &quot;secure&quot; is not a universally
+    understood, well-defined property you can currently state of a kernel.'
+  score: 0
+  posted_at: '2026-12-17T06:27:10Z'
+- id: '50931687'
+  parent_id: '50931529'
+  author: pjmlp
+  text: Microkernels have been the way in many embedded deployments for decades, regardless
+    of Linus opinion.<p>Not withstanding the hybrid design of Apple, Microsoft and
+    Google platforms where many common OS services and drivers have been userspace
+    process, or sandboxed within their own pages in kernel space.
+  score: 0
+  posted_at: '2026-12-17T06:31:28Z'
+- id: '50931691'
+  parent_id: '50931236'
+  author: samus
+  text: "&gt; True, and one side effect is that is hard to run old binaries in Linux.<p>That&#x27;s
+    simply wrong since most userspace applications never directly interact with a
+    driver. The Linux ABI is kept stable to an almost absurd degree. Linus even has
+    at times stopped people from fixing technically wrong kernel behavior because
+    too much of userspace started to depend on it.<p>However, binary compatibility
+    is often broken by libraries such as Glibc and by distributions, which should
+    really be regarded as separate operating systems due to the possible diversity
+    of the software stack that they ship."
+  score: 0
+  posted_at: '2026-12-17T06:31:47Z'
+- id: '50931798'
+  parent_id: '50931099'
+  author: samus
+  text: "&gt; But here&#x27;s one glaring issue I have with the Linux architecture:
+    there is no stable driver ABI, by design.<p>Having a stable driver interface has
+    the disadvantage that it forever restricts the kernel from improving its internal
+    architecture. What is now occasionally done via a tree-wide refactor becomes impossible
+    once the interface has been frozen.<p>&gt; Drivers really have have to get rolled
+    into the Linux kernel. That&#x27;s... a problem, particularly for, say, Android
+    ports by the likes of Samsung. A new modem or SoC might require changes that need
+    to really go upstream into the Linux source tree, which is a problem, or go into
+    your tree, which is a different problem.<p>It should not be easy to maintain out-of-tree
+    and especially non-GPL drivers. A microkernel architecture would create a problem
+    similar to closed-source unauditable firmware blobs. And it would create a culture
+    of companies just taking from Linux what they need and never contributing anything
+    back, like it happens with the BSDs."
+  score: 0
+  posted_at: '2026-12-17T06:42:30Z'
+- id: '50931818'
+  parent_id: '50931529'
+  author: jacquesm
+  text: Life&#x27;s too short.<p>&gt; For a basic example it&#x27;s not free to copy
+    all data from all IO through multiple processes.<p>There were already much better
+    micro kernels than Minix at the time and this kind of mis-conception is exactly
+    why the whole thing was - and still is - tiring.
+  score: 0
+  posted_at: '2026-12-17T06:44:51Z'
+- id: '50931828'
+  parent_id: '50931687'
+  author: samus
+  text: Embedded systems development play with different rules and requirements than
+    desktop or server systems.
+  score: 0
+  posted_at: '2026-12-17T06:46:14Z'
+- id: '50932090'
+  parent_id: '50931529'
+  author: groestl
+  text: "&gt; Nowadays the performance hit is likely perfectly reasonable,<p>I doubt
+    it, if you bypass the kernel completely then yes, otherwise the impact is still
+    heavy.<p>So I agree, and I think he&#x27;s still right."
+  score: 0
+  posted_at: '2026-12-17T07:15:36Z'
+- id: '50932139'
+  parent_id: '50930141'
+  author: resistings-gend
+  text: This is a perfection fallacy by the way.<p>Something doesn&#x27;t have to
+    be a panacea to be better.
+  score: 0
+  posted_at: '2026-12-17T07:20:19Z'
+- id: '50932150'
+  parent_id: '50931828'
+  author: pjmlp
+  text: Thankfully there are no Linux distributions for embedded systems, nor commercial
+    microkernels with desktop applications support.<p>Thus each can stay on their
+    own little silo where each one is best.
+  score: 0
+  posted_at: '2026-12-17T07:20:51Z'
+- id: '50932221'
+  parent_id: '50929197'
+  author: degamad
+  text: "&gt; ... but it could still be pretty handy...<p>Yep, LPE is probably still
+    useful for getting root on locked-down devices with a basic shell available."
+  score: 0
+  posted_at: '2026-12-17T07:29:10Z'
+- id: '50932305'
+  parent_id: '50930020'
+  author: alkonaut
+  text: A logic bug in &quot;safe&quot; code, rather than a data race, out-of-bounds,
+    or use-after-free?
+  score: 0
+  posted_at: '2026-12-17T07:38:43Z'
+- id: '50932322'
+  parent_id: '50931050'
+  author: lifty
+  text: |-
+    There are many efforts for new OSs although still immature, but promising:
+    - <a href="https:&#x2F;&#x2F;fuchsia.dev" rel="nofollow">https:&#x2F;&#x2F;fuchsia.dev</a> - development has picked up majorly with rewrites to Rust happening across various subsystems
+    - <a href="https:&#x2F;&#x2F;asterinas.github.io" rel="nofollow">https:&#x2F;&#x2F;asterinas.github.io</a> - fully Linux ABI compatibility. Not a microkernel but an interesting approach
+    - <a href="https:&#x2F;&#x2F;redox-os.org" rel="nofollow">https:&#x2F;&#x2F;redox-os.org</a>
+    - <a href="https:&#x2F;&#x2F;oruskernel.org" rel="nofollow">https:&#x2F;&#x2F;oruskernel.org</a>
+    - <a href="https:&#x2F;&#x2F;github.com&#x2F;edwardwc&#x2F;ferrule-os" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;edwardwc&#x2F;ferrule-os</a>
+    - <a href="https:&#x2F;&#x2F;github.com&#x2F;CallMeOuta&#x2F;FerrionOS" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;CallMeOuta&#x2F;FerrionOS</a>
+    - <a href="https:&#x2F;&#x2F;github.com&#x2F;Xaebia&#x2F;sexos" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;Xaebia&#x2F;sexos</a>
+  score: 0
+  posted_at: '2026-12-17T07:41:18Z'
+- id: '50932355'
+  parent_id: '50932090'
+  author: jacquesm
+  text: 'There are multiple zero copy IPC mechanisms available, this argument was
+    already old at the time of the original discussion and anybody that makes it today
+    is basically displaying their lack of knowledge about contemporary OS design.<p>Even
+    so: GP has a point: with the current memory bandwidth available the cost of that
+    abstraction even if implemented poorly can still be managed.'
+  score: 0
+  posted_at: '2026-12-17T07:45:42Z'
+- id: '50932480'
+  parent_id: '50932139'
+  author: izacus
+  text: Dumb rewrites before understanding what a new thing has to look like are a
+    fallacy as well.
+  score: 0
+  posted_at: '2026-12-17T08:00:27Z'
+- id: '50932487'
+  parent_id: '50931050'
+  author: rstuart4133
+  text: "&gt; For example, the verification doesn&#x27;t extend to multicore systems.<p>Or
+    paging."
+  score: 0
+  posted_at: '2026-12-17T08:00:59Z'
+- id: '50932743'
+  parent_id: '50929415'
+  author: MarcScott
+  text: "@dang this link looks more informative than the original I posted."
+  score: 0
+  posted_at: '2026-12-17T08:32:42Z'
+- id: '50932752'
+  parent_id: '50929939'
+  author: dgan
+  text: "&quot;what our world needs more, is an operating system developed by an advertisement
+    company&quot; - said no one, ever"
+  score: 0
+  posted_at: '2026-12-17T08:34:32Z'
+- id: '50932869'
+  parent_id: '50931818'
+  author: ahartmetz
+  text: L4 (whose claim to fame is basically &quot;fast microkernel&quot;) maybe existed
+    at the time (if not, L3 did) and QNX, too. There are papers about performance
+    from the QNX company in the early 90s - it was good.
+  score: 0
+  posted_at: '2026-12-17T08:51:24Z'
+- id: '50933013'
+  parent_id: '50930946'
+  author: rwmj
+  text: Minix was not a great microkernel either, largely because it was trying to
+    implement the Unix system call API.  Unix system calls like exec had to be implemented
+    by both the &quot;mm&quot; and &quot;fs&quot; doing a careful dance.  Qnx was
+    at least designed from the ground up to be implemented as a microkernel.<p>Of
+    course it&#x27;s questionable if alternate-history-Linux would have been so popular
+    if it hadn&#x27;t been able to immediately leverage all the GNU tools, because
+    Linus had decided to implement a novel system call API.
+  score: 0
+  posted_at: '2026-12-17T09:08:39Z'
+- id: '50933041'
+  parent_id: '50933013'
+  author: jacquesm
+  text: Yes, this is very much true. Minix was trying too hard to be Unix. QnX was
+    <i>way</i> ahead of Minix. But Tanenbaum wanted to break free from the Unix licensing,
+    he may not even have been aware of QnX initially. I went to visit him around those
+    times to argue for a more QnX like vision around Minix but he wouldn&#x27;t hear
+    of it. Nice tea &amp; cookies though, we had good fun. The end result of that
+    is that I ended up rolling my own.
+  score: 0
+  posted_at: '2026-12-17T09:11:52Z'
+- id: '50933084'
+  parent_id: '50932869'
+  author: jacquesm
+  text: 'It was nothing short of amazing. The amount of mileage we got out of the
+    crappy hardware at the time was very impressive. The thing that really stood out
+    for me is that latency was <i>far</i> more important in most cases than raw throughput
+    and that that fact got lost in translation somewhere still bugs me to this day.
+    Raw throughput is a sliding scale. For many applications latency is a binary:
+    it either works or it is useless for that application. And QnX did very well there,
+    with more than acceptable throughput to go with it. The benchmarks for throughput
+    always seemed to assume the computer had nothing else to do with the data and
+    that is so unrealistic. Proper caching, using the paging mechanism where appropriate
+    and using efficient algorithms will get you 90% of the way there. This is a lot
+    easier if the OS is stall-free and when you can properly prioritize your components.<p>To
+    this day a Linux based machine has all kinds of quirks that can cause hang-ups
+    and stalls including non-responsive desktops and other such annoyances, and for
+    embedded it is only useful for the non-time critical portions (yes, &#x27;real
+    time kernels&#x27; are a thing but their latency and scheduling quirks still precludes
+    using them for anything that is hard real time).'
+  score: 0
+  posted_at: '2026-12-17T09:16:05Z'
+- id: '50933148'
+  parent_id: '50932305'
+  author: jaen
+  text: Yes. It mixes up the &quot;privileges&quot; of buffers due to a specific optimization.<p>Representing
+    all the invariants in <i>safe</i> Rust would probably prove difficult (assuming
+    there even <i>are</i> enough type system features to represent it), so it would&#x27;ve
+    likely used `unsafe` (or weaker invariants) and be prone to the same issue still.<p>To
+    represent &quot;is this slice potentially shared from the page cache?&quot; it
+    not something you would have to rewrite <i>just</i> the network stack for, and
+    if that would even be ergonomically feasible is another question...
+  score: 0
+  posted_at: '2026-12-17T09:22:45Z'
+- id: '50933303'
+  parent_id: '50929945'
+  author: silon42
+  text: The question is whether user space implementation running in a VM (or whatever
+    is needed to virtualize the direct hardware access) is faster than user+kernel
+    space implementation.
+  score: 0
+  posted_at: '2026-12-17T09:41:20Z'
+- id: '50933457'
+  parent_id: '50930562'
+  author: biorach
+  text: There was an out-of-tree, in-kernel HTTP server for Linux in the early 2000&#x27;s.
+    Some major distros shipped it for a while. No one worth listening to ridiculed
+    it, or the MS implementation.<p>There are always fanboys on the internet mouthing
+    off, they rarely represent the wider community.<p><a href="https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;TUX_web_server"
+    rel="nofollow">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;TUX_web_server</a>
+  score: 0
+  posted_at: '2026-12-17T09:57:55Z'
+- id: '50933466'
+  parent_id: '50929489'
+  author: esseph
+  text: Ah and your hardware doesn&#x27;t require the module.<p>This time.
+  score: 0
+  posted_at: '2026-12-17T09:58:41Z'
+- id: '50933830'
+  parent_id: '50931529'
+  author: inkyoto
+  text: Yes, the monolithic kernel was a trade-off 30 odd years ago as the CPU&#x27;s
+    and computing hardware at the time were not powerful enough to allow for a widespread
+    use of microkernel based operating systems.<p>It is no longer a concern, though,
+    with substantially more advanced CPU architectures and silicon implementations.
+    We might as well see microkernels make a comeback.<p>Perhaps we even get to the
+    year of HURD on the desktop. HURD allows each user to run their own TCP&#x2F;IP
+    stack in the userspace. Perhaps Stallman is a prophet after all. Who knows.
+  score: 0
+  posted_at: '2026-12-17T10:44:16Z'
+- id: '50933924'
+  parent_id: '50933084'
+  author: anthk
+  text: "&gt;non responsive desktops<p>These ended with &quot;preempt=full&quot; at
+    the kernel args for GRUB or any other boot loader."
+  score: 0
+  posted_at: '2026-12-17T10:54:05Z'
+- id: '50933976'
+  parent_id: '50931050'
+  author: GoblinSlayer
+  text: If the kernel has only side channels, that&#x27;s a galactic improvement in
+    security.
+  score: 0
+  posted_at: '2026-12-17T10:59:53Z'
+- id: '50934050'
+  parent_id: '50932355'
+  author: jabl
+  text: '&gt; There are multiple zero copy IPC mechanisms available<p>This particular
+    security issue seems to be due to a bug in splice(), which is a way to do zero-copy
+    I&#x2F;O in Linux. And splice() has been at fault in other recentish security
+    issues like copyfail and dirtyfrag (IIRC).<p>So yeah, zero-copy can be nice for
+    performance, but if the implementation is so complex that serious security bugs
+    seep through, what then..<p><a href="https:&#x2F;&#x2F;lwn.net&#x2F;Articles&#x2F;1075838&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;lwn.net&#x2F;Articles&#x2F;1075838&#x2F;</a>'
+  score: 0
+  posted_at: '2026-12-17T11:07:36Z'
+- id: '50934272'
+  parent_id: '50931798'
+  author: pjmlp
+  text: Proprietary OSes are a good example that drivers API does not stay the same
+    forever.
+  score: 0
+  posted_at: '2026-12-17T11:36:10Z'
+- id: '50934616'
+  parent_id: '50930597'
+  author: simoncion
+  text: "&gt; But still haven&#x27;t reach any distribution (except debian security).<p>They&#x27;re
+    here in Gentoo:<p><pre><code>  $ eix -I gentoo-sources\n  [I] sys-kernel&#x2F;gentoo-sources\n
+    \      Available versions:  \n       (6.1.194) 6.1.194^bs\n       (6.1.195) (~)6.1.195^bs\n
+    \      (6.6.164) 6.6.164^bs\n       (6.6.165) (~)6.6.165^bs\n       (6.12.121)
+    6.12.121^bs\n       (6.12.122) (~)6.12.122^bs\n       (6.18.67) 6.18.67^bs\n       (6.18.68)
+    (~)6.18.68^bs\n       (7.3.8) (~)7.3.8^bs\n       (7.3.9) (~)7.3.9^bs\n  &lt;snip&gt;</code></pre>"
+  score: 0
+  posted_at: '2026-12-17T12:12:09Z'
+- id: '50934626'
+  parent_id: '50930597'
+  author: seba_dos1
+  text: "&quot;Stock Debian is still vulnerable (excepte security)&quot; doesn&#x27;t
+    make any sense, as the security repo is exactly how Debian distributes this kind
+    of fixes. It&#x27;s not going to move to &quot;stock Debian&quot; until the next
+    regularly scheduled point release, which simply means that you&#x27;ll be able
+    to grab an ISO and have the fix included without having to upgrade the system
+    after installation."
+  score: 0
+  posted_at: '2026-12-17T12:12:54Z'
+- id: '50934733'
+  parent_id: '50929320'
+  author: TZubiri
+  text: truly. how can they be so good based off donations? they must have some stable
+    corporate sponsors like Google
+  score: 0
+  posted_at: '2026-12-17T12:24:57Z'
+- id: '50934737'
+  parent_id: '50932487'
+  author: NovemberWhiskey
+  text: Well, that’s a slightly unfair criticism given that paging isn’t a feature
+    of the seL4 micro kernel.
+  score: 0
+  posted_at: '2026-12-17T12:25:19Z'
 article:
   url: https://seclists.org/oss-sec/2026/q4/1214
   title: 'oss-sec: CVE-2026-145930 "Dirty Wrap": Linux privilege escalation on every
@@ -675,4 +1172,4 @@ article:
     v7.4-rc6](1228) _Philip Cass (Dec 16)_"
   error:
   fetched_at: '2026-12-17T04:57:45Z'
-archived_at: '2026-12-17T04:58:03Z'
+archived_at: '2026-12-17T12:33:37Z'
