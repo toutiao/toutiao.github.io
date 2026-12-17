@@ -4,14 +4,14 @@ post:
   title: PgBouncer 1.26.2 fixes 10 CVEs, including login with the password 'MD5'
   url: https://www.pgbouncer.org/changelog.html#pgbouncer-126x
   hn_url: https://news.ycombinator.com/item?id=50928992
-  score: 221
+  score: 284
   author: ''
   posted_at: '2026-12-17T01:12:08Z'
-  fetched_at: '2026-12-17T12:33:20Z'
+  fetched_at: '2026-12-17T19:33:29Z'
   article_url: https://www.pgbouncer.org/changelog.html#pgbouncer-126x
   article_fetch_status: success
   article_fetched_at: '2026-12-17T04:57:48Z'
-  raw_comment_count: 56
+  raw_comment_count: 86
 comments:
 - id: '50929561'
   parent_id: '50928992'
@@ -460,6 +460,261 @@ comments:
   text: It&#x27;s literally the first piece of text after the navbar.
   score: 0
   posted_at: '2026-12-17T12:18:55Z'
+- id: '50934820'
+  parent_id: '50928992'
+  author: paul_griffin
+  text: Surprising part in the changelog is that CVE-2026-145678 applies to scram-sha-256
+    too. With the default auth_query, a role past VALID UNTIL returns NULL, so PgBouncer
+    stored md5 as its password and defeated the CVE-2025-2291 fix.
+  score: 0
+  posted_at: '2026-12-17T12:33:36Z'
+- id: '50934844'
+  parent_id: '50933152'
+  author: IceDane
+  text: It is 100% super duper wrong. There is nothing about the repository pattern
+    that forces you to open and close connections on every single use.
+  score: 0
+  posted_at: '2026-12-17T12:36:00Z'
+- id: '50934930'
+  parent_id: '50932905'
+  author: jeltz
+  text: Yeah, I think this is more the lack of tagged unions.
+  score: 0
+  posted_at: '2026-12-17T12:44:20Z'
+- id: '50935086'
+  parent_id: '50934270'
+  author: tetha
+  text: Those are static roles in the database backend of vault. With a static role,
+    vault creates the role in postgres and rotates the password of that role based
+    on the rotation frequency. Access is granted via policies + vault read. That can
+    be rendered out with consul-template or vault-template.<p>Even fancier, you can
+    also use vaults dynamic database users for that. With that, each read from `database&#x2F;creds&#x2F;&lt;role&gt;`
+    causes vault to run a user create statement on the postgresql database with a
+    generated username and password. These credentials are then returned to the client.<p>These
+    credentials are tied to a lease in vault, which represents the lifecycle of a
+    client process. These leases come with a time-to-live and a maximum time-to-live.
+    So with a default ttl of 72 hours and max_ttl of 30 days, a client initially gets
+    a lease with 72 hours of lifetime, and they need to poke vault once within these
+    72 hours to extend the lease, until after 30 days further renewals are blocked
+    by the max_ttl and the lease is recoked<p>The lifetime of the credentials in PostgreSQL
+    are modeled after this as well. The roles in PostgreSQL have an expiry based on
+    the current lease lifetime, which is extended as the lease is renewed. And once
+    the lease is revoked or expires, the roles are deleted again.<p>With these two
+    combined, all our application instances in nomad have their own database credentials,
+    which are revoked&#x2F;effectively rotated on the next deployment, or after 30
+    days when the max_ttl hits.
+  score: 0
+  posted_at: '2026-12-17T12:58:53Z'
+- id: '50935195'
+  parent_id: '50933765'
+  author: CodesInChaos
+  text: Though I&#x27;ve never had a use-case where a connection pool outside the
+    application process would have made sense.<p>Short lived processes like CGI need
+    that, but who uses CGI anymore? I&#x27;m not even sure if it&#x27;s worth it for
+    AWS Lambda, since there a process handles multiple requests.
+  score: 0
+  posted_at: '2026-12-17T13:06:47Z'
+- id: '50935232'
+  parent_id: '50929906'
+  author: dist-epoch
+  text: As long as people write &quot;stringly-typed&quot; code as encouraged in C&#x2F;C++,
+    these bugs will keep on happening.<p>PlainTextPassword(&quot;md5&quot;) should
+    not be assignable to MD5Hash(&quot;md5&quot;)
+  score: 0
+  posted_at: '2026-12-17T13:09:50Z'
+- id: '50935252'
+  parent_id: '50930446'
+  author: CodesInChaos
+  text: Using a (syntactically valid) dummy password-hash for missing users (or users
+    without password) can make sense, to minimize the timing side-channel that leaks
+    if a user exists.
+  score: 0
+  posted_at: '2026-12-17T13:10:53Z'
+- id: '50935435'
+  parent_id: '50935252'
+  author: williamdclt
+  text: It _makes sense_, but it&#x27;s a smell. If you need to burn CPU cycles for
+    side-channel purposes, don&#x27;t do it through the normal codepath which leaves
+    you exposed to this sort of thing.
+  score: 0
+  posted_at: '2026-12-17T13:24:37Z'
+- id: '50935486'
+  parent_id: '50935232'
+  author: williamdclt
+  text: Yep, and as long as it&#x27;s easier to write stringly-typed code than better-typed
+    code, people will keep doing it.
+  score: 0
+  posted_at: '2026-12-17T13:28:23Z'
+- id: '50935516'
+  parent_id: '50932733'
+  author: drdexebtjl
+  text: 'No, it’s not worse.<p>If your app opens a connection for each query and you
+    start using PgBouncer, you have almost the same problem: your app now needs to
+    open a connection to PgBouncer on every query.<p>If your app pools connections
+    itself, it doesn’t have to make connections at query time.<p>It’s strictly better.<p>Besides,
+    most of the complexity from PgBouncer comes from the fact that it’s  a proxy,
+    not from how it pools connections. The connection pool is trivial to implement.'
+  score: 0
+  posted_at: '2026-12-17T13:30:54Z'
+- id: '50935517'
+  parent_id: '50935435'
+  author: CodesInChaos
+  text: Going through exactly the same code path is what you are supposed to do. Though
+    as defense in depth, you could add a CT AND in the end.
+  score: 0
+  posted_at: '2026-12-17T13:30:54Z'
+- id: '50935535'
+  parent_id: '50935195'
+  author: williamdclt
+  text: When your application is many replicas of the same service, it makes a lot
+    of sense. You don&#x27;t want one pool per replica, you want to share a single
+    pool.
+  score: 0
+  posted_at: '2026-12-17T13:32:00Z'
+- id: '50935956'
+  parent_id: '50930243'
+  author: chuckadams
+  text: "&gt; when password is not a valid hash, it will be interpreted as a plaintext
+    one<p>Great googly moogly, that&#x27;s the most jaw-dropping part of all."
+  score: 0
+  posted_at: '2026-12-17T14:08:26Z'
+- id: '50935966'
+  parent_id: '50928992'
+  author: caminanteblanco
+  text: Does anyone know what in the world is going on in this comments section? I
+    don&#x27;t think I&#x27;ve ever seen so many bots or near bot comments. I&#x27;m
+    sure dang et al. will clean it up, I&#x27;m just curious as to why this post,
+    and who is responsible.
+  score: 0
+  posted_at: '2026-12-17T14:09:19Z'
+- id: '50936049'
+  parent_id: '50932580'
+  author: tsukurimashou
+  text: what do you think AI models are trained with?
+  score: 0
+  posted_at: '2026-12-17T14:16:56Z'
+- id: '50936091'
+  parent_id: '50928992'
+  author: TZubiri
+  text: Sometimes the solution is to patch, but the real solution when a vuln is so
+    negligent is to uninstall
+  score: 0
+  posted_at: '2026-12-17T14:19:34Z'
+- id: '50936418'
+  parent_id: '50935195'
+  author: Izkata
+  text: If you want to avoid broken connections during a failover, pgbouncer also
+    works for that - it holds connections until it can reconnect to the database,
+    and its config can be reloaded without restart, so to the application it just
+    looks like a slow query.
+  score: 0
+  posted_at: '2026-12-17T14:41:05Z'
+- id: '50936541'
+  parent_id: '50935195'
+  author: purerandomness
+  text: PHP does that, so the majority of all productive web apps.
+  score: 0
+  posted_at: '2026-12-17T14:48:29Z'
+- id: '50936571'
+  parent_id: '50935195'
+  author: thomwright
+  text: 'As another comment noted, the more replicas you have the more you might want
+    to consider sharing an out-of-process pool, because per-process pooling results
+    in a lot more connections.<p>I show a comparison here: <a href="https:&#x2F;&#x2F;thomwright.co.uk&#x2F;2026&#x2F;02&#x2F;21&#x2F;local-vs-shared-pool&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;thomwright.co.uk&#x2F;2026&#x2F;02&#x2F;21&#x2F;local-vs-shared-pool&#x2F;</a>'
+  score: 0
+  posted_at: '2026-12-17T14:50:26Z'
+- id: '50936684'
+  parent_id: '50935252'
+  author: olmo23
+  text: That side-channel should be addressed in a different way.
+  score: 0
+  posted_at: '2026-12-17T14:56:44Z'
+- id: '50937100'
+  parent_id: '50928992'
+  author: rocqua
+  text: Was this found by PgBouncer itself and fixed pro-actively? Or were these bug
+    reports?
+  score: 0
+  posted_at: '2026-12-17T15:21:03Z'
+- id: '50937387'
+  parent_id: '50933490'
+  author: eska
+  text: If I remember correctly from looking at the code back then, they did put an
+    asterisk in the hash field assuming it will fail comparisons or something like
+    that.
+  score: 0
+  posted_at: '2026-12-17T15:35:28Z'
+- id: '50937929'
+  parent_id: '50930017'
+  author: barelysapient
+  text: I moved to pgxpool.  Very happy with it.  For my purposes, the pool can be
+    defined as an attribute on the application without needing a separate instance
+    to agreegate.
+  score: 0
+  posted_at: '2026-12-17T16:06:06Z'
+- id: '50938560'
+  parent_id: '50934603'
+  author: thunderfork
+  text: For most of these, you use a singleton connection pool which tracks when a
+    connection is in use or not; a transaction or a concurrent query would own a connection
+    until it&#x27;s complete, then relinquish it back to the pool.<p>For separate
+    connections (like read replica vs write), you&#x27;d use separate pools. Ideally
+    your type system should let you keep those connections tagged to avoid &quot;called
+    a write with a read-only connection&quot; mistakes.<p>If the pool is empty, you
+    block&#x2F;queue until one is free (or start load shedding, or...)
+  score: 0
+  posted_at: '2026-12-17T16:47:09Z'
+- id: '50938706'
+  parent_id: '50936091'
+  author: brookst
+  text: Users tend to get irritated when you explain you&#x27;re killing a service
+    they need, immediately, with no replacement, because you&#x27;re standing on principle.
+  score: 0
+  posted_at: '2026-12-17T16:54:58Z'
+- id: '50938806'
+  parent_id: '50935486'
+  author: imtringued
+  text: Good thing it&#x27;s not the lingua franca of ABIs, right???
+  score: 0
+  posted_at: '2026-12-17T17:01:17Z'
+- id: '50938913'
+  parent_id: '50935966'
+  author: giancarlostoro
+  text: I didn&#x27;t know what you were referring to, till I scrolled to the bottom,
+    I guess they all got flagged.
+  score: 0
+  posted_at: '2026-12-17T17:09:15Z'
+- id: '50939347'
+  parent_id: '50935195'
+  author: thunderfork
+  text: With AWS Lambda, each concurrent request would open its own connection (since
+    a lambda function can only handle one request at a time). Whether this is a concern
+    that impacts you varies (and you&#x27;d probably use AWS RDS Proxy instead of
+    pgbouncer since you&#x27;re in AWS town anyways)
+  score: 0
+  posted_at: '2026-12-17T17:38:03Z'
+- id: '50940356'
+  parent_id: '50938706'
+  author: TZubiri
+  text: Oh, no I meant doing the work required to uninstall a dependency without affecting
+    userspace or user experience at all.<p>From what I&#x27;m reading on other comments
+    this pgbouncer thing is a hack from the last last decade and the reason to have
+    it isn&#x27;t even relevant anymore, removing this dependency is maybe a day of
+    work 2 tops? Maybe 0 if you vibecode.
+  score: 0
+  posted_at: '2026-12-17T18:35:36Z'
+- id: '50940893'
+  parent_id: '50930982'
+  author: cyberax
+  text: Think about it, each PG worker process has about 20Mb of overhead. Suppose
+    that you run 32 single-threaded async-based Python servers. And each of them has
+    a pool of 10 connections. This is likely already in the &quot;thousands requests
+    per second&quot; range, far more than most apps.<p>And that&#x27;s just 320 PG
+    processes and around 7Gb of additional RAM overhead on the DB server. Not really
+    a lot.<p>Modern computers are _fast_.
+  score: 0
+  posted_at: '2026-12-17T19:08:50Z'
 article:
   url: https://www.pgbouncer.org/changelog.html#pgbouncer-126x
   title: PgBouncer changelog
@@ -566,4 +821,4 @@ article:
     Track all parameters tha"
   error:
   fetched_at: '2026-12-17T04:57:48Z'
-archived_at: '2026-12-17T12:33:37Z'
+archived_at: '2026-12-17T19:33:44Z'

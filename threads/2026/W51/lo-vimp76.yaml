@@ -6,14 +6,14 @@ post:
     from v4.20 (2018) to v7.4-rc6'
   url: https://seclists.org/oss-sec/2026/q4/1214
   hn_url: https://lobste.rs/s/vimp76
-  score: 31
+  score: 45
   author: DeepLogin
   posted_at: '2026-12-16T22:54:22Z'
-  fetched_at: '2026-12-17T12:33:37Z'
+  fetched_at: '2026-12-17T19:33:45Z'
   article_url: https://seclists.org/oss-sec/2026/q4/1214
   article_fetch_status: success
-  article_fetched_at: '2026-12-17T12:33:40Z'
-  raw_comment_count: 8
+  article_fetched_at: '2026-12-17T19:33:47Z'
+  raw_comment_count: 17
   tags:
   - linux
   - security
@@ -24,7 +24,7 @@ comments:
   text: |-
     It says that blacklisting the TLS module is not enough, because the 'bonding' module pulls it in as a dependency.
     That sounds like a (security?) bug in the blacklisting implementation. If you explicitly say that you don't want a module loaded, then nothing else should be able to load it....
-  score: 3
+  score: 6
   posted_at: '2026-12-17T09:21:09Z'
 - id: lo-cofidh
   parent_id: '0'
@@ -32,21 +32,21 @@ comments:
   text: |-
     I think there’s a very quick way to figure out if your machine is affected. Have a look at the stats in /proc/net/tls_stat, if they are all zero, you can probably keep with your current kernel. And if this file does not exist, the ktls module is probably not even loaded: https://nginx-extras.getpagespeed.com/ktls/
     The ktls module is enabled by default on Ubuntu 16.10. I don’t think many program actually use it in their default configuration, but it’s better to double check that!
-  score: 2
+  score: 3
   posted_at: '2026-12-17T09:47:42Z'
 - id: lo-aailmt
   parent_id: '0'
   author: rbca
   text: 'genuine question: why does the kernel need a tls module? what networking
     is it doing?'
-  score: 1
+  score: 2
   posted_at: '2026-12-17T10:49:15Z'
 - id: lo-y3os1w
   parent_id: '0'
   author: natkr
   text: Userspace applications can use it to request offloading to network cards that
     support it, see https://docs.kernel.org/networking/tls-offload.html
-  score: 2
+  score: 3
   posted_at: '2026-12-17T11:25:34Z'
 - id: lo-04uxey
   parent_id: '0'
@@ -54,7 +54,7 @@ comments:
   text: IIRC the kernel can do at least part of the TLS protocol on behalf of userspace
     clients. It probably is more efficient due to less hops back-and-forward between
     kernel and userspace at connection negotiation phase for example.
-  score: 1
+  score: 2
   posted_at: '2026-12-17T11:25:41Z'
 - id: lo-eoihzu
   parent_id: '0'
@@ -74,15 +74,99 @@ comments:
     never has to hear about. Even better, some high end network cards can do TLS in
     hardware before the kernel even sees it, but the kernel has to know what the user
     program expects to know whether or not to enable it. It's pretty neat!
-  score: 1
+  score: 9
   posted_at: '2026-12-17T11:30:42Z'
 - id: lo-cfxfyj
   parent_id: '0'
   author: citbl
   text: Somewhat related; is "no one" looking at openbsd or there isn't anything to
     find because the code is smaller and comprehensible?
-  score: 1
+  score: 4
   posted_at: '2026-12-17T12:14:57Z'
+- id: lo-gmcdsh
+  parent_id: '0'
+  author: davmac
+  text: |-
+    There have been several privilege escalation flaws found in OpenBSD recently (so: neither, I guess).
+    Eg. this one - CVE-2026-57589 (https://nvd.nist.gov/vuln/detail/cve-2026-57589) - and this one - https://thehackernews.com/2026/10/researchers-demonstrate-openbsd-root.html
+  score: 3
+  posted_at: '2026-12-17T12:46:27Z'
+- id: lo-bgerni
+  parent_id: '0'
+  author: dmbaturin
+  text: |-
+    It also doesn't seem to actually be true, at least not universally. True on my Fedora laptop, but not on Debian Bookworm or VyOS that I had handy. Not sure what are the factors at play.
+    vyos@vyos# sudo modprobe bonding
+    [edit]
+    vyos@vyos# lsmod | grep tls
+    [edit]
+    vyos@vyos# uname -a
+    Linux vyos 6.18.68-1-vyos #1 SMP Mon Dec 14 21:54:51 UTC 2026 x86_64 GNU/Linux
+    [edit]
+  score: 1
+  posted_at: '2026-12-17T13:05:30Z'
+- id: lo-f5gk1b
+  parent_id: '0'
+  author: mattus
+  text: |-
+    grep TLS /usr/src/linux/.config
+    # CONFIG_TLS is not set
+
+    Yay for custom kernels and only pulling in what you need? I get that I'm unusual in building my own kconfig and most users will use the distro provided kernel, but I do wonder if there's a middle ground where say on Debian where as part of setup or kernel upgrade it would look at what features/drivers are being used and do a minimal setup?
+  score: 1
+  posted_at: '2026-12-17T14:45:00Z'
+- id: lo-3vlord
+  parent_id: '0'
+  author: Zash
+  text: I found kTLS especially interesting together with the sendfile and splice
+    calls, which let you tell the kernel to send data from one socket/file handle
+    to another without the application needing to be involved until it's done. E.g.
+    a web server could serve a file in one syscall and move on to the next request.
+    This does not work with TLS since you can only pipe between files/sockets, but
+    a TLS library would obstruct that since it has to do framing and encryption and
+    whatnot before it can write to the socket, but with kTLS this is possible again.
+  score: 2
+  posted_at: '2026-12-17T14:53:37Z'
+- id: lo-57oonk
+  parent_id: '0'
+  author: ggpsv
+  text: You can take a look at the OpenBSD errata for version 7.9 for a picture of
+    what has happened in 2026. They've released 47 security fixes, most of which have
+    multiple CVE's associated to them.
+  score: 1
+  posted_at: '2026-12-17T17:32:29Z'
+- id: lo-dxeamr
+  parent_id: '0'
+  author: k749gtnc9l3w
+  text: |-
+    I think the connection negotiation phase is exactly what kernel doesn't let you offload, as this is a bunch of policy, and advanced asymmetric cryptography, and dominated by network round-trips so context switches look more affordable in context.
+    Once the connection is established, though, it is typically an AES-256 stream (or maybe ChaCha if both sides support it) with some flow headers here and there. This is the part that the kernel is happy to handle (or offload to a fancy network card!) Without offload, I think a side effect of how buffering works means that even for dynamic non-sendfile() data you can push more with a single send().
+  score: 2
+  posted_at: '2026-12-17T17:41:32Z'
+- id: lo-bsy2x9
+  parent_id: '0'
+  author: k749gtnc9l3w
+  text: |-
+    The question of «what features are being used» is sometimes not synonymous to «what features will be used today»… But yeah, having a distro package which is not where modules are searched by modprobe, and a bunch of symlinks that either lead to the real package modules or to nowhere, could work in terms of cheap customisation of the module set.
+    Hmmm, I already do stupid MODULE_DIR tricks (Nix-based setup, although not NixOS), maybe I should indeed separate «full module set» and «normally available module set». Although this would need tracking the module dependencies of modules I do want.
+  score: 1
+  posted_at: '2026-12-17T17:48:07Z'
+- id: lo-veaeqq
+  parent_id: '0'
+  author: cuchulain
+  text: |-
+    It could do something like the way apache httpd handles modules - they're all there, just not loadable until you run k2enmod, which symlinks it into a dir that modprobe can load from.
+    Another option that is available today is to close off all loading or unloading of modules once you've loaded all the modules you want, by writing 1 to /proc/sys/kernel/modules_disabled. This persists to the next reboot. The downside is that you have to reboot to change a module, but that's really the point of it. But you can use this by working out what modules you generally need, explicitly loading them at boot, then sealing it up
+  score: 1
+  posted_at: '2026-12-17T18:34:42Z'
+- id: lo-rcnyom
+  parent_id: '0'
+  author: BenjaminRi
+  text: |-
+    That reminds me of the time Windows rendered text and parsed font files in kernel mode (for nearly two decades, actually), which was an endless source of kernel exploits and bugs. It took them ridiculously long to clean it up and isolate it in user space to stop the madness.
+    History teaches us that modules beyond a certain complexity should stay out of the kernel, especially if they process untrusted input. And TLS is very complex.
+  score: 1
+  posted_at: '2026-12-17T19:21:45Z'
 article:
   url: https://seclists.org/oss-sec/2026/q4/1214
   title: 'oss-sec: CVE-2026-145930 "Dirty Wrap": Linux privilege escalation on every
@@ -158,4 +242,4 @@ article:
     v7.4-rc6](1228) _Philip Cass (Dec 16)_"
   error:
   fetched_at: '2026-12-17T04:58:05Z'
-archived_at: '2026-12-17T12:33:41Z'
+archived_at: '2026-12-17T19:33:48Z'
