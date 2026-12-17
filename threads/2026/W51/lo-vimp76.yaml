@@ -1,0 +1,96 @@
+---
+post:
+  id: lo-vimp76
+  source: lobsters
+  title: 'CVE-2026-145930 "Dirty Wrap": Linux privilege escalation on every kernel
+    from v4.20 (2018) to v7.4-rc6'
+  url: https://seclists.org/oss-sec/2026/q4/1214
+  hn_url: https://lobste.rs/s/vimp76
+  score: 13
+  author: DeepLogin
+  posted_at: '2026-12-16T22:54:22Z'
+  fetched_at: '2026-12-17T04:58:03Z'
+  article_url: https://seclists.org/oss-sec/2026/q4/1214
+  article_fetch_status: success
+  article_fetched_at: '2026-12-17T04:58:05Z'
+  raw_comment_count: 0
+  tags:
+  - linux
+  - security
+comments: []
+article:
+  url: https://seclists.org/oss-sec/2026/q4/1214
+  title: 'oss-sec: CVE-2026-145930 "Dirty Wrap": Linux privilege escalation on every
+    kernel from v4.20 (2018) to v7.4-rc6'
+  fetch_status: success
+  content: "[![oss-sec logo](/images/oss-sec-logo.png)](/oss-sec/)\n## [oss-sec](/oss-sec/)mailing
+    list archives\n\n[![Previous](/images/left-icon-16x16.png)](1213)[By Date](date.html#1214)[![Next](/images/right-icon-16x16.png)](1215)\n\n[![Previous](/images/left-icon-16x16.png)](1212)[By
+    Thread](index.html#1214)[![Next](/images/right-icon-16x16.png)](1218)\n\n# CVE-2026-145930
+    \"Dirty Wrap\": Linux privilege escalation on every kernel from v4.20 (2018) to
+    v7.4-rc6\n\n* * *\n_From_: Juan Agustin Niccolini \\<juanagusnicco () gmail com\\>
+    \ \n_Date_: Wed, 16 Dec 2026 12:22:28 -0500  \n\n* * *\n\n    Hello everyone,\n
+    \   \n    I am writing to inform you about CVE-2026-145930, \"Dirty Wrap\", a\n
+    \   vulnerability in kTLS (the Linux TLS module) that allows any\n    unprivileged
+    user to escalate privileges to root by overwriting the page\n    cache of any
+    file they can only read. The exploit linked below was\n    confirmed effective
+    in the 6 major distros with their default\n    configuration unmodified. All supported
+    stable branches are affected and\n    a fix was shipped for each of them on 2026-12-14.\n
+    \   \n    Impact\n    ------\n    Unprivileged user -> host root (6 confirmed
+    distros, list linked below)\n    Container -> host root at most, lateral movement
+    between containers at\n    least (Ubuntu 22.04, 24.04, and SLES 16.1)\n    \n
+    \   At least Ubuntu 22.04, 24.04 and SLES 16.1 on AWS load the module at\n    boot
+    or at login, making it reachable inside containers.\n    \n    Affected versions\n
+    \   -----------------\n    Introduced in v4.20 (2018-12-23) with commit d829e9c4112b52f4f00195900fd4c685f61365ab\n
+    \   Fixed in v7.4-rc6 (2026-12-06) with commit 80a141905909ae1f46938180e7fb8c7291363c9a\n
+    \   \n    The fix is available in stable releases 6.1.195, 6.6.165, 6.12.122,\n
+    \   6.18.68, and 7.3.9.\n    \n    Source: kernel.org CNA -[https://lore.kernel.org/linux-cve-announce/2026121619-CVE-2026-145930-41d3@gregkh/T/#u](https://lore.kernel.org/linux-cve-announce/2026121619-CVE-2026-145930-41d3@gregkh/T/#u)Note
+    that distribution kernels can be affected outside this range. RHEL\n    8.10,
+    for example, ships a 4.18 kernel that has the vulnerable code\n    backported,
+    and the exploit works on it.\n    \n    For the list of cases the exploit was
+    tested on, see[https://agus.red/DirtyWrap#who](https://agus.red/DirtyWrap#who)Mitigation\n
+    \   ----------\n    Until a fixed kernel is installed, prevent the vulnerable
+    module from\n    loading:\n    \n        echo \"install tls /bin/false\" | sudo
+    tee /etc/modprobe.d/dirtywrap.conf\n        sudo modprobe -r bonding tls\n    \n
+    \   Then check that lsmod | grep -w tls prints nothing.\n    \n    Blacklisting
+    tls is not enough. Restricting unprivileged user namespaces\n    only works if
+    nothing else loads tls, which is not the case on Ubuntu\n    22.04, 24.04 and
+    SLES 16.1 on AWS: they load tls on their own.\n    \n    Bug summary\n    -----------\n
+    \   kTLS builds each record as a ring of memory pieces: buffers that send()\n
+    \   copies into, and pages that splice() adds without a copy, which can be\n    the
+    page cache of a file the caller can only read. The only thing that\n    keeps
+    send() from writing into the spliced pages is a cursor left behind\n    by the
+    previous call. It was designed for bookkeeping, and nothing\n    checks it.\n
+    \   \n    After a splice the cursor points at the first free slot, which is right\n
+    \   only if the next send() adds an entry there. If the caller makes\n    send()'s
+    memory start exactly where the last entry ends, the kernel\n    extends that entry
+    instead. The cursor is left on an empty slot, and the\n    copy wraps around the
+    ring and writes the caller's bytes into the\n    record's first entry: the spliced
+    file's page cache.\n    \n    Summarized from:[https://agus.red/DirtyWrap#bug](https://agus.red/DirtyWrap#bug)Exploitation\n
+    \   ------------\n    An unprivileged user or process abuses this bug to overwrite
+    the page\n    cache of /bin/su, a program that runs as root, to make it give root\n
+    \   privileges to anything that runs it next. The exploit is deterministic\n    on
+    mainline v6.5 and later and a race condition winnable in a second\n    before
+    v6.5.\n    \n    The exploit is available here:[https://agus.red/DirtyWrap#exploit](https://agus.red/DirtyWrap#exploit)And
+    here:[https://github.com/agusnicco/DirtyWrap](https://github.com/agusnicco/DirtyWrap)Credits\n
+    \   -------\n    Discovered by: Kyle Zeng, Eddy Tsalolikhin, and Juan Agustin
+    Niccolini\n    Fixed by: Juan Agustin Niccolini\n    Exploit developed by: Juan
+    Agustin Niccolini\n    \n    Kyle Zeng was the first to send a public patch for
+    the bug.\n    \n    Thanks to Willem de Bruijn for reviewing and merging the fix.\n
+    \   \n    Further references\n    ------------------\n    The technical writeup
+    is available here:[https://agus.red/DirtyWrap](https://agus.red/DirtyWrap)The
+    fix is available here:[https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=80a141905909ae1f46938180e7fb8c7291363c9a](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=80a141905909ae1f46938180e7fb8c7291363c9a)cve.org
+    entry for the CVE:[https://www.cve.org/CVERecord?id=CVE-2026-145930](https://www.cve.org/CVERecord?id=CVE-2026-145930)I
+    am happy to answer any questions. You may reply to this email or\n    email in
+    private if preferred.\n    \n    Best,\n    Juan Agustin Niccolini\n    juanagusnicco
+    () gmail com[https://agus.red](https://agus.red)\n\n* * *\n\n[![Previous](/images/left-icon-16x16.png)](1213)[By
+    Date](date.html#1214)[![Next](/images/right-icon-16x16.png)](1215)\n\n[![Previous](/images/left-icon-16x16.png)](1212)[By
+    Thread](index.html#1214)[![Next](/images/right-icon-16x16.png)](1218)\n\n### Current
+    thread:\n\n- **CVE-2026-145930 \"Dirty Wrap\": Linux privilege escalation on every
+    kernel from v4.20 (2018) to v7.4-rc6** _Juan Agustin Niccolini (Dec 16)_\n  -
+    [Re: CVE-2026-145930 \"Dirty Wrap\": Linux privilege escalation on every kernel
+    from v4.20 (2018) to v7.4-rc6](1218) _Eddie Chapman (Dec 16)_\n    - [RE: CVE-2026-145930
+    \"Dirty Wrap\": Linux privilege escalation on every kernel from v4.20 (2018) to
+    v7.4-rc6](1228) _Philip Cass (Dec 16)_"
+  error:
+  fetched_at: '2026-12-17T04:58:05Z'
+archived_at: '2026-12-17T04:58:05Z'
