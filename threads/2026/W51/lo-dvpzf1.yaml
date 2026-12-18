@@ -1,0 +1,80 @@
+---
+post:
+  id: lo-dvpzf1
+  source: lobsters
+  title: Making a tiny FPGA + MCU SoM
+  url: https://serd.es/2026/12/17/Making-a-tiny-FPGA-MCU-SoM.html
+  hn_url: https://lobste.rs/s/dvpzf1
+  score: 10
+  author: muirrum
+  posted_at: '2026-12-18T04:34:22Z'
+  fetched_at: '2026-12-18T17:29:11Z'
+  article_url: https://serd.es/2026/12/17/Making-a-tiny-FPGA-MCU-SoM.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-18T17:29:16Z'
+  raw_comment_count: 0
+  tags:
+  - hardware
+comments: []
+article:
+  url: https://serd.es/2026/12/17/Making-a-tiny-FPGA-MCU-SoM.html
+  title: Making a tiny FPGA + MCU SoM
+  fetch_status: success
+  content: |-
+    # Making a tiny FPGA + MCU SoM
+
+    ## How far can I take hand assembly?
+
+    I’ve been designing and hand assembling PCBs since graduating from breadboards to DIY-etched 1- and 2-layer designs in early 2010. My earliest designs were pretty basic - typically a PIC MCU and a handful of external components, mostly 0805 passives.
+
+    This is one me and my roommate worked on together, etching at the RPI electronics club lab and hand soldering.
+
+    [![Yellow FR4 PCB with no soldermask and flux residue everywhere, home etched with fairly poor resolution](/assets/first-board-800.jpg)](/assets/first-board.jpg)
+
+    Before long, I started improving density and making smaller boards. This one here is a FTDI USB-serial chip to 5V power and 5V TTL TX/RX signals on a single layer board.
+
+    [![Small home-etched PCB with an FT232R, mini USB port, and a few passives](/assets/ftdi-board-800.jpg)](/assets/ftdi-board.jpg)
+
+    I did a handful of designs at ExpressPCB (one of the common low-cost PCB shops of the era) but they only gave you a good price for a single, fairly large, 2 or 4 layer, standard sized board with SnPb HASL finish. Anything else cost more or was simply impossible, and you had to use their proprietary VB6 CAD software which was… not very good, to say the least. No DRC/ERC whatsoever, internal layers had to be solid planes except for via antipads, etc.
+
+    Eventually I discovered KiCAD (this was back in the version 3-4 era) and started doing boards on the group panel order run by the DorkbotPDX hackerspace - which you might know today as OSHPark.
+
+    After several other small projects, I made what was for quite a while my highest density design: a board that fit on a dime bare and a quarter assembled, containing a FT232R in QFN, a bunch of 0402 passives and LEDs, and a pin header.
+
+    [![Top side of tiny USB-serial board](/assets/ftdi-mini-top-800.jpg)](/assets/ftdi-mini-top.jpg)
+
+    [![Bottom side of tiny USB-serial board](/assets/ftdi-mini-bot-800.jpg)](/assets/ftdi-mini-bot.jpg)
+
+    I mostly stopped going smaller at this point. I had gotten into FPGAs and big powerful MCUs in large BGA packages, and OSHPark had fairly large drill/via specs and only four layers which meant that it was either impossible to use smaller parts (e.g. 0.5mm BGA) or there was simply nothing to gain because the traces and via area dominated the component size (e.g. passives smaller than 0402).
+
+    From time to time I worked on designs made at other fabs like JLC or Multech that used 0201 passives on the back side of fine pitch BGAs, but that was mostly it. Using higher end design rules was expensive and rarely needed for the sorts of things I did, so I only did it for large FPGA designs that needed a lot of layers, or projects using weird parts that only came in fine pitch packages.
+
+    Until JLC introduced a low-cost HDI process that I just had to try out.
+
+    So I set up a little game for myself: Design and hand assemble a board that was absurdly small, but did something useful (i.e. a single passive didn’t count). Use only 0201 passives (I suppose I could have used 01005, but I expected the passive area to be dominated by decoupling capacitors which don’t shrink all that well) and wafer-level chip scale packages (WLCSP, basically a bare piece of silicon with solder bumps on it - the smallest IC package possible).
+
+    ## What to build?
+
+    Up until recently, I had mostly been an AMD/Xilinx FPGA shop. But two of Xilinx’s recent strategic changes have caused me great concern and led me to begin looking at alternatives:
+
+    - The newest parts were all either SoC FPGAs (Versal) or cut-down versions of them (Spartan U+) and strongly encourage or mandate the “block design” flow to do anything with them. I am very much not a fan of this architecture and workflow, I prefer to write RTL for a dedicated FPGA and then attach a MCU or SoC via some kind of external bus interface. In general it appears that pure FPGAs of a nontrivial size are basically not on their roadmap anymore.
+    - Starting with 2026.1, Vivado is moving to a subscription model and removing a lot of features I rely on from the free edition. And the free edition is a one-year time-limited license which means they can rug-pull and cut it down further or move to an even more limited feature set in the future.
+
+    Looking around the landscape of alternative FPGA vendors, Efinix caught my attention as a promising candidate. The Trion family had comparable capacity to e.g. Spartan-7 but was significantly less power hungry at the cost of a bit of performance (SMIC 40LL vs TSMC 28HPL), while the Titanium family looked like it could be competitive with UltraScale+ (made on the same TSMC 16FF node with 16G SERDES currently shipping and 25G on the roadmap). Topaz was an in-between family that I looked at briefly but didn’t seem to be a direct fit for any of my near term needs.
+
+    And the software is free and perpetually licensed. You only get one year of updates on your account and have to renew periodically, but that only locks out future downloads as far as I can tell (maybe it’s so they can get a count of active developers or something? no idea). They can potentially rugpull and start charging for future versions but it won’t deactivate old licenses, which in today’s world of SaaS and proprietary software is realistically the best you can expect until/unless a reverse engineered F/OSS toolchain for them comes out.
+
+    The larger Titanium parts have CPUs (hard VexRiscV) but it’s not a Zynq/Versal style CPU-centric boot flow, it’s closer to the old Virtexes that had a PowerPC hard macro: the CPU is there as a peripheral to the FPGA, you can use it or not as you see fit. It doesn’t have a whole SoC subsystem stealing a large fraction of your IOs, it doesn’t own the boot process, and it doesn’t even seem that it can reconfigure the FPGA. Much closer to my preferred flow of “FPGA that offloads complex state machines to a CPU” than “CPU with FPGA as a peripheral”.
+
+    So I picked up dev kits for the Trion T20 and the Titanium Ti375 and began tinkering with them. Early results were promising. There were definitely a bunch of rough edges on the software, but that will hopefully improve over time (and the open source community is working on their own flow for them). The silicon seemed simple (LUT4 vs fracturable LUT6, no LUTRAM, etc) but capable. The periphery-netlist approach is a bit weird and I’m not thrilled at that side of the architecture. The clock tree is less flexible than Xilinx’s, e.g. PLL inputs are dedicated pins that cannot feed the clock tree directly.
+
+    Overall, Efinix was taking what appeared to be a reasonable approach for a small team with limited resources trying to break into the FPGA game: focusing their efforts on the core FPGA fabric and mostly using third party IP for the rest. This gives a more ASIC/SoC style workflow to an extent: the DDR controller for example is simply a Cadence hard macro with its own dedicated IO pins, if you don’t need DDR you can’t reuse them as GPIOs. But you also don’t burn any FPGA fabric on the controller and PHY, there’s no timing or IO planning constraints needed, and you just get a straight AXI interface off the hard IP.
+
+    Anyway, I had played with the devkits a bunch but before trying to make a “real” design using an Efinix part, I wanted to buy some bare chips and put them on a trivial board to make sure I wasn’t screwing up anything obvious with strap pin configuration, try using my own JTAG dongles instead of the ones integrated in the devkits, etc. And the Trion T20 came in a very nice 8x10 ball 0.4mm pitch WLCSP as well as larger packages.
+
+    So I figured I’d combine the “I want to make something tiny” with the “I need to build a crash test dummy Efinix board” projects into one.
+
+    One other quirk I’m going to mention here because it’s not super widely known and is quite unusual: Most FPGA vendors have cost-reduced versions of an FPGA that are just software limited with a different IDCODE fuse, e.g. the XC7A75T is the same die as an XC7A100T.
+  error:
+  fetched_at: '2026-12-18T17:29:16Z'
+archived_at: '2026-12-18T17:29:16Z'

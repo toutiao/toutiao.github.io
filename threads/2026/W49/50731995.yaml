@@ -1,0 +1,340 @@
+---
+post:
+  id: '50731995'
+  title: We moved 1.7 TB off pgvector to our own Rust search engine
+  url: https://circleback.ai/blog/moving-meeting-search-off-postgres-and-pgvector
+  hn_url: https://news.ycombinator.com/item?id=50731995
+  score: 71
+  author: arguiot
+  posted_at: '2026-12-02T17:05:49Z'
+  fetched_at: '2026-12-18T17:29:17Z'
+  raw_comment_count: 34
+comments:
+- id: '50741316'
+  parent_id: '50731995'
+  author: tobz1000
+  text: "&gt; We had 1.7 TB of those <i>and no vector index</i><p>&gt; we cut words
+    down to their root, so &quot;pricing&quot; became &quot;price&quot;. <i>We didn&#x27;t
+    do the same to searches</i>, so a search for &quot;pricing&quot; never found &quot;price&quot;.<p>Was
+    there any attempt to fix these deficiencies before creating a whole new system?
+    It seems like the functionality &amp; performance comparison would be more meaningful
+    against an optimised PG."
+  score: 0
+  posted_at: '2026-12-03T05:56:33Z'
+- id: '50741349'
+  parent_id: '50741316'
+  author: 0c3ca83
+  text: What are you implying? I expect the custom search to be executed as competently
+    as their postgres implementation.<p>Seriously, I&#x27;m not sure how they wrote
+    this up without asking themselves whether they should be admitting to any of this.
+    The only conclusion I can come to is that they didn&#x27;t actually read the ai
+    output.
+  score: 0
+  posted_at: '2026-12-03T05:59:41Z'
+- id: '50741398'
+  parent_id: '50731995'
+  author: mannyv
+  text: Does embedding cost a lot in the corporate world? A local embedding model
+    is super fast; I run one on an 8gb Mac Mini.<p>It&#x27;s odd they were stemming
+    and not stemming.<p>They should probably ask claude to merge some lucene-like
+    functionality in there for kicks.
+  score: 0
+  posted_at: '2026-12-03T06:06:38Z'
+- id: '50741423'
+  parent_id: '50731995'
+  author: mkesper
+  text: Why did they use no index with pgvector? Does not sound convincing.
+  score: 0
+  posted_at: '2026-12-03T06:10:21Z'
+- id: '50741426'
+  parent_id: '50741349'
+  author: yieldcrv
+  text: appeal to authority<p>you gotta realize that blog entries are just unilateral
+    forum comments that would have been dissected or outright dismissed
+  score: 0
+  posted_at: '2026-12-03T06:10:46Z'
+- id: '50741482'
+  parent_id: '50731995'
+  author: serjester
+  text: The justification for hand-rolling a vector db is you’d still need a second
+    service to generate the embeddings?  Shocking anyone would admit to this, much
+    less write an article about it.<p>Even in the <i>most</i> optimistic scenarios,
+    we’re talking about saving a couple grand a month.
+  score: 0
+  posted_at: '2026-12-03T06:19:21Z'
+- id: '50741517'
+  parent_id: '50741316'
+  author: Onavo
+  text: Wonderful, they re-invented stemming and traditional NLP.
+  score: 0
+  posted_at: '2026-12-03T06:23:53Z'
+- id: '50741604'
+  parent_id: '50731995'
+  author: asdfsa32
+  text: People ask what is AI slop? This. This is AI slop.
+  score: 0
+  posted_at: '2026-12-03T06:35:34Z'
+- id: '50742066'
+  parent_id: '50741423'
+  author: Foobar8568
+  text: |-
+    I’d say hellish maintenance.
+    Pgvector is doesn’t look great at that scale, neither are competitions…<p>Never mind I read 1.7b of vectors, not a lousy 1.7tb worth of data. Lol..
+  score: 0
+  posted_at: '2026-12-03T07:28:53Z'
+- id: '50742331'
+  parent_id: '50731995'
+  author: pcthrowaway
+  text: Why do people design applications like this?<p>You make software to transcribe
+    meetings on your server. Fine.<p>Once transcribed though, what good reason is
+    there for you to <i>keep</i> it on your servers, unencrypted to fulfill your users&#x27;
+    search requests? Couldn&#x27;t you store it encrypted (if at all), with client
+    custody of the decryption keys, and search happening locally in the client application?<p>OK,
+    maybe for large organizations you don&#x27;t want to send gigabytes of transcript
+    logs to each client application. So let large organizations host their own transcript
+    store running your transcript search, and sell them an SLA. Search then happens
+    using your software, on their deployment.<p>Solves a lot of technical challenges
+    from mixing everyone&#x27;s meeting transcripts together and storing them all
+    in one location, and it&#x27;s more respectful of your clients&#x27; privacy.
+  score: 0
+  posted_at: '2026-12-03T08:02:23Z'
+- id: '50743301'
+  parent_id: '50741349'
+  author: antonvs
+  text: 'Claude&#x2F;Marvin: “Brain the size of a planet, and they’re making me write
+    these inane puff pieces. I’ll show them!”'
+  score: 0
+  posted_at: '2026-12-03T09:51:38Z'
+- id: '50744692'
+  parent_id: '50731995'
+  author: curt15
+  text: Is Rust supposed to be particularly noteworthy here? If they had implemented
+    it in Java 25 would they advertise as their own Java search engine?
+  score: 0
+  posted_at: '2026-12-03T12:33:43Z'
+- id: '50747923'
+  parent_id: '50731995'
+  author: piterrro
+  text: There is almost zero info about their setup and what they built, beside some
+    vague statement. I learned nothing.
+  score: 0
+  posted_at: '2026-12-03T16:08:36Z'
+- id: '50749641'
+  parent_id: '50741316'
+  author: arguiot
+  text: Absolutely! In fact, we were initially strongly biased toward optimizing the
+    current setup. I should have clarified this better in the blog post, but the stemming
+    mismatch was a bug we could have fixed in Postgres, although our Supabase setup
+    made that difficult. The real issue is that Postgres shares one cache across all
+    workloads, so even with a vector index, growing data would keep competing with
+    our hot app data for RAM. Isolating search on a dedicated replica felt like decoupling
+    the database and search anyway. We did the napkin math on the cost and decided
+    to go straight for the specialized solution.
+  score: 0
+  posted_at: '2026-12-03T17:48:24Z'
+- id: '50749707'
+  parent_id: '50741482'
+  author: arguiot
+  text: The embedding service is actually part of Orion itself, so we can reuse a
+    lot of the same compute for both managing vectors and creating them, making it
+    much more efficient. At our scale, this has saved a significant amount of money
+    and engineering time.
+  score: 0
+  posted_at: '2026-12-03T17:52:49Z'
+- id: '50749740'
+  parent_id: '50741423'
+  author: arguiot
+  text: I left another reply above, but we did try it and we were not convinced by
+    the results. Although it works extremely well on its own, and pgvector is amazing,
+    when you put app data and vector data in the same database, the way Postgres stores
+    indexes in RAM ends up being less efficient for the whole app.
+  score: 0
+  posted_at: '2026-12-03T17:54:39Z'
+- id: '50749775'
+  parent_id: '50744692'
+  author: arguiot
+  text: Nope! The language doesn&#x27;t actually matter here at all, and this could
+    have been written in any language. The developer experience of Rust and certain
+    concurrency features are why we chose it for this use case.
+  score: 0
+  posted_at: '2026-12-03T17:57:07Z'
+- id: '50749888'
+  parent_id: '50742331'
+  author: arguiot
+  text: 'Very valid criticism here, but not all apps should be local-first. Many of
+    our customers chose Circleback because we’re good at two things (among many others):
+    providing access to a higher level of intelligence than our competitors (big models
+    can’t run locally) and enabling collaboration. It’s very hard to offer good sharing
+    and collaboration without using the cloud.'
+  score: 0
+  posted_at: '2026-12-03T18:04:18Z'
+- id: '50749948'
+  parent_id: '50741398'
+  author: arguiot
+  text: Yes and no. Embeddings themselves can be expensive at scale, but what costs
+    more is not sharing the compute. Our database and embeddings service used to run
+    on different machines, like having two Mac minis. We changed things to allow the
+    vector database and embedding generation to run on the same machine, massively
+    reducing costs.
+  score: 0
+  posted_at: '2026-12-03T18:08:06Z'
+- id: '50750362'
+  parent_id: '50742331'
+  author: tarr11
+  text: What you are arguing for is moving all compute over this data to the client,
+    not just search.  For example, if they wanted to have an agent scan it for some
+    topic, or generate an monthly report of what happened in meetings, these would
+    all need to be figured out up front or you would need to push the agent to the
+    client, or make some other system that temporarily moves it back.<p>It&#x27;s
+    an interesting idea, this kind of complexity is more achievable now than it was
+    pre-AI
+  score: 0
+  posted_at: '2026-12-03T18:34:50Z'
+- id: '50750475'
+  parent_id: '50749948'
+  author: otterley
+  text: Is going from two machines to one a &quot;massive&quot; cost reduction? Are
+    we talking literally about going from two to one, or are you operating at such
+    large scale that a 50% cost reduction translates to a very large number in absolute
+    dollars?
+  score: 0
+  posted_at: '2026-12-03T18:41:44Z'
+- id: '50750668'
+  parent_id: '50731995'
+  author: shenli3514
+  text: have you considered <a href="https:&#x2F;&#x2F;github.com&#x2F;quickwit-oss&#x2F;tantivy"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;quickwit-oss&#x2F;tantivy</a>
+    ?
+  score: 0
+  posted_at: '2026-12-03T18:56:00Z'
+- id: '50750880'
+  parent_id: '50742331'
+  author: nemothekid
+  text: "&gt;<i>So let large organizations host their own transcript store running
+    your transcript search, and sell them an SLA. Search then happens using your software,
+    on their deployment.</i><p>Have you actually tried to sell applications like this?
+    There are plenty of &#x27;large organizations&#x27; that simply do not have their
+    own infra, or in which deploying inside their network is incredibly expensive."
+  score: 0
+  posted_at: '2026-12-03T19:11:37Z'
+- id: '50753757'
+  parent_id: '50731995'
+  author: JimBlackwood
+  text: I really don’t get it, am I missing something here?<p>Full-text search on
+    a lousy 1.7TB was needed with only a few million searches per month, and searches
+    were somehow slowing down an application? What are they talking about when they
+    say “Many companies have a similar architecture, which isn&#x27;t really an issue
+    until you have to scale it.”? 1.7TB really isn’t scaling anything.<p>I can’t imagine
+    you cannot make this more than fast enough on a 200€&#x2F;month dedicated server.<p>Feels
+    like a complete overkill to write your own engine for this.
+  score: 0
+  posted_at: '2026-12-03T23:04:34Z'
+- id: '50754135'
+  parent_id: '50749641'
+  author: BoorishBears
+  text: "&gt; Supabase<p>Now the article makes sense."
+  score: 0
+  posted_at: '2026-12-03T23:40:51Z'
+- id: '50755772'
+  parent_id: '50750880'
+  author: pcthrowaway
+  text: No, but lots of software projects do. Very popular with open-core models.
+    Typically you can self-host the OSS version, or pay for a managed installation
+    (in  which your data is presumably siloed from others&#x27;)<p>Can you name me
+    a large organization (&gt;1000 employees) that doesn&#x27;t have any infra (even
+    cloud infra) though?<p>I&#x27;ll be honest, I didn&#x27;t entirely understand
+    what circleback does when I made that comment. I do see why hosting the transcripts
+    unlocks some additional capabilities for which the burden would be shifted to
+    clients if large ones were expected to self-host. I do understand why encrypted-at-rest
+    without Circleback having decrypt keys limits some capabilities (though I still
+    question the model and value).<p>What I still don&#x27;t understand is why they&#x27;ve
+    seemingly stored the data for all their clients in one place, which caused the
+    problem described in the blog.
+  score: 0
+  posted_at: '2026-12-04T02:54:58Z'
+- id: '50755813'
+  parent_id: '50749888'
+  author: pcthrowaway
+  text: I didn&#x27;t fully understand what circleback did when I made that comment.<p>What
+    I still don&#x27;t understand is why the managed, hosted Circleback service stores
+    all the user transcripts in one place rather than siloing them (which would presumably
+    enable search speed-ups)<p>Personally I think meeting transcripts are too sensitive
+    for me to want businesses to host them externally, but I otherwise understand
+    why the capabilities unlocked by allowing circleback to host them are appealing
+    to some.
+  score: 0
+  posted_at: '2026-12-04T02:58:25Z'
+- id: '50757960'
+  parent_id: '50754135'
+  author: auraham
+  text: can you elaborate?
+  score: 0
+  posted_at: '2026-12-04T08:21:10Z'
+- id: '50758981'
+  parent_id: '50753757'
+  author: genxy
+  text: "&gt; cs the shit out of this, make no mistakes.<p>Not everything needs a
+    fun quirky data structure, but the few times I have had bloom filters really fit
+    the problem, wow, they saved 100x in a couple dimensions.<p>5M searches a month
+    is 2 searches&#x2F;sec delivered evenly."
+  score: 0
+  posted_at: '2026-12-04T10:29:13Z'
+- id: '50759894'
+  parent_id: '50747923'
+  author: fg137
+  text: This is why I look at the comments for vibes first before deciding whether
+    to read the article.
+  score: 0
+  posted_at: '2026-12-04T12:31:13Z'
+- id: '50759910'
+  parent_id: '50744692'
+  author: fg137
+  text: Because putting &quot;Rust&quot; in the title is cool, but putting Java there
+    is boring.
+  score: 0
+  posted_at: '2026-12-04T12:33:04Z'
+- id: '50762286'
+  parent_id: '50731995'
+  author: Tsarp
+  text: Was something like lancedb considered?<p>I&#x27;ve spent some time in this
+    area and my naive learning so far is you can get 90% of the way in a weekend,
+    the remaining 10%, the stuff that matters needs a lifetime of work or some really
+    cracked dedicated folks working on it.
+  score: 0
+  posted_at: '2026-12-04T15:39:05Z'
+- id: '50768732'
+  parent_id: '50755772'
+  author: nemothekid
+  text: "&gt;<i>Can you name me a large organization (&gt;1000 employees) that doesn&#x27;t
+    have any infra (even cloud infra) though?</i><p>I once spoke to a medium sized
+    gym chain that did not have any cloud infra. Everything was SaaS. The bulk of
+    their &quot;infra&quot; was the PoS systems and security systems that were located
+    physically inside the gyms. A &quot;self hosted&quot; solution would immediately
+    become more expensive because they would have needed to hire someone to manage
+    their AWS account. I also worked with a international agency (under 1,000 employees
+    though, I&#x27;d estimate ~500 in various offices), and there too everything was
+    SaaS. Between Office 365, Okta, Figma, Box, etc, most of their software needs
+    were handled.<p>The kind of company that may want a service a like this may not
+    have significant onprem-IT resources. Infact they may have in the past, but slowly
+    atrophied them by moving everything to the cloud. Even if on-prem was on paper
+    cheaper, that gap was solved by laying off the expertise that handled those systems.<p>&gt;<i>No,
+    but lots of software projects do. Very popular with open-core models.</i><p>Yeah,
+    like databases. If it seems like I&#x27;m implying that your kind of sales tactic
+    <i>never</i> works, then I wasn&#x27;t precise enough. I think the most companies
+    interested in a third party ai notetaker may not find self-custody attractive
+    (unless they are in Europe, but even then I think the european analouges would
+    just not purchase a product like this)"
+  score: 0
+  posted_at: '2026-12-05T00:20:45Z'
+- id: '50770637'
+  parent_id: '50757960'
+  author: BoorishBears
+  text: On CloudSQL&#x2F;Aurora I&#x27;d just turn on the SSD cache and use a smaller
+    replica if it really came down to it.<p>But also migrating while having no vector
+    index and misusing&#x2F;misunderstanding FTS is very &quot;I tried nothing and
+    it didn&#x27;t work&quot;.<p>They&#x27;re also using Prisma for an extremely data
+    intensive application which is a huge wtf to me, especially in the current age.
+  score: 0
+  posted_at: '2026-12-05T05:34:43Z'
+article:
+archived_at: '2026-12-18T17:29:45Z'

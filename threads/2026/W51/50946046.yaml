@@ -1,0 +1,642 @@
+---
+post:
+  id: '50946046'
+  title: GCC, Clang and Rust string sorting is quadratically slow
+  url: https://github.com/tczajka/slow-sort
+  hn_url: https://news.ycombinator.com/item?id=50946046
+  score: 102
+  author: ''
+  posted_at: '2026-12-18T02:14:33Z'
+  fetched_at: '2026-12-18T17:29:06Z'
+  article_url: https://github.com/tczajka/slow-sort
+  article_fetch_status: success
+  article_fetched_at: '2026-12-18T17:29:06Z'
+  raw_comment_count: 48
+comments:
+- id: '50946154'
+  parent_id: '50946046'
+  author: goffrie
+  text: 'tldr: generic sorting algorithms perform O(n log n) comparison operations,
+    but they don&#x27;t know how expensive each comparison is. When sorting strings,
+    you can force the same long strings to be compared over and over again, leading
+    to overall quadratic time complexity in terms of input bytes.'
+  score: 0
+  posted_at: '2026-12-18T02:29:44Z'
+- id: '50946727'
+  parent_id: '50946154'
+  author: dhosek
+  text: Thanks, I skimmed it (twice) and didn’t really see anything that explained
+    <i>why</i> which was really annoying.
+  score: 0
+  posted_at: '2026-12-18T03:48:56Z'
+- id: '50946922'
+  parent_id: '50946046'
+  author: Panzerschrek
+  text: Can it be exploited?
+  score: 0
+  posted_at: '2026-12-18T04:19:40Z'
+- id: '50947126'
+  parent_id: '50946727'
+  author: ulrikrasmussen
+  text: There appears to be detailed comments in the generate.py script which explains
+    how the adversarial input is constructed. But I agree that it should have been
+    in the README.
+  score: 0
+  posted_at: '2026-12-18T04:52:31Z'
+- id: '50947181'
+  parent_id: '50946046'
+  author: s20n
+  text: 'This is expected for variable length strings. ideally, you should be using
+    a string aware algorithm like boost string_sort[1] (radix sort)<p>1: <a href="https:&#x2F;&#x2F;www.boost.org&#x2F;doc&#x2F;libs&#x2F;1_62_0&#x2F;libs&#x2F;sort&#x2F;doc&#x2F;html&#x2F;boost&#x2F;sort&#x2F;spreadsort&#x2F;string_s_idm45516067421328.html"
+    rel="nofollow">https:&#x2F;&#x2F;www.boost.org&#x2F;doc&#x2F;libs&#x2F;1_62_0&#x2F;libs&#x2F;sort&#x2F;doc&#x2F;html&#x2F;boo...</a>'
+  score: 0
+  posted_at: '2026-12-18T04:59:25Z'
+- id: '50947217'
+  parent_id: '50946154'
+  author: akoboldfrying
+  text: 'I haven&#x27;t looked at the generation techniques, but it&#x27;s likely
+    that the underlying reason is that many pairs of strings share a long prefix.
+    Although there are only O(n log n) string comparisons, naively comparing 2 strings
+    that first differ at position 10000 still takes ~10000x times as long as if they
+    differ at the first position.<p>There are some cool divide-and-conquer algorithms
+    for efficiently sorting strings -- that is, ordered lists of more basic elements
+    that are to be compared lexicographically. (Presumably GNU sort uses one.)<p>The
+    extreme case is sorting <i>every suffix of</i> a single long string (notice that
+    sorting a list of strings is equivalent to concatenating them all together with
+    a &quot;null&quot; delimiter between each pair, and then sorting a subset of the
+    suffixes of the long resulting string -- namely, the full string and the suffixes
+    beginning immediately after a delimiter). This is equivalent to finding a &quot;suffix
+    array&quot; for the input string, which enables very fast lookups of arbitrary
+    substrings. Only in 2003 was a linear-time algorithm finally found for this* (yes,
+    linear -- no log factor!) that takes the surprising approach of sorting 2&#x2F;3rds
+    of the suffix positions and then recursing: <a href="https:&#x2F;&#x2F;www.cs.cmu.edu&#x2F;~guyb&#x2F;paralg&#x2F;papers&#x2F;KarkkainenSanders03.pdf"
+    rel="nofollow">https:&#x2F;&#x2F;www.cs.cmu.edu&#x2F;~guyb&#x2F;paralg&#x2F;papers&#x2F;KarkkainenSanders...</a><p>*
+    Not quite; prior to that, it was already possible to build a suffix array in linear
+    time by building an intermediate suffix <i>tree</i> and scanning it -- but this
+    had unpleasant constant factors in both time and space.'
+  score: 0
+  posted_at: '2026-12-18T05:06:14Z'
+- id: '50947316'
+  parent_id: '50946046'
+  author: nayuki
+  text: If you have many pathological strings that share long prefixes, isn&#x27;t
+    it better to sort them via building a trie? ( <a href="https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Trie"
+    rel="nofollow">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Trie</a> )
+  score: 0
+  posted_at: '2026-12-18T05:21:51Z'
+- id: '50947500'
+  parent_id: '50947316'
+  author: ivankra
+  text: Tries waste a lot of memory, which is a premium commodity today. You&#x27;d
+    probably want to use radix sort. STL nas neither unfortunately and I guess the
+    point of the repo was to show that you can&#x27;t just carelessly call sort()
+    on a std::vector&lt;std::string&gt;.
+  score: 0
+  posted_at: '2026-12-18T05:55:58Z'
+- id: '50947646'
+  parent_id: '50946046'
+  author: shash
+  text: |-
+    std::vector&lt;std::string&gt; lines;
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            lines.push_back(std::move(line));
+        }<p>Um, for 100MB of variable length strings, that would <i>in and of itself</i> take a significant of time as the vector resized, and the string gets reallocated for each line. The timing is inclusive of string read, so it&#x27;s going to show up. Are you measuring disk IO time, allocation time or sorting time?<p>I mean, when you compare to the `sort` binary, it&#x27;s fair, but clearly you can&#x27;t just do the naive thing in that case.
+  score: 0
+  posted_at: '2026-12-18T06:19:39Z'
+- id: '50947822'
+  parent_id: '50947646'
+  author: plorkyeran
+  text: That loop runs in linear time and for 100 MB of strings it’ll take under a
+    second. It is several orders of magnitude off being relevant to something that
+    takes hours.
+  score: 0
+  posted_at: '2026-12-18T06:50:07Z'
+- id: '50947849'
+  parent_id: '50946046'
+  author: toolslive
+  text: |-
+    Lemme guess:
+    O(n.ln(n)) comparisons. string comparison being O(m) =&gt; O(m.n.ln(n)) ?
+  score: 0
+  posted_at: '2026-12-18T06:53:47Z'
+- id: '50947858'
+  parent_id: '50947646'
+  author: ivankra
+  text: I mean, the author of the repo is a competitive programming legend...<p>&gt;
+    Um, for 100MB of variable length strings, that would in and of itself take a significant
+    of time as the vector resized, and the string gets reallocated for each line<p>It&#x27;s
+    amortized linear time, even if strings were reallocated (they&#x27;re not)
+  score: 0
+  posted_at: '2026-12-18T06:55:38Z'
+- id: '50947976'
+  parent_id: '50947849'
+  author: teo_zero
+  text: Good intuition, but it&#x27;s not enough to explain the whole of it. To stay
+    within 100MB, m must be inversely proportional to n.<p>For Rust, it&#x27;s actually
+    a combination of choosing many small strings and a few long ones, and placing
+    the long ones exactly where the algorithm will compare them most often.<p>For
+    gcc and clang, the algorithm is O(n log n) only on average, but worst case is
+    O(n²), so the strategy is to trigger the worst case.<p>At least this is how I
+    understand it.
+  score: 0
+  posted_at: '2026-12-18T07:13:58Z'
+- id: '50948091'
+  parent_id: '50947976'
+  author: cyanite
+  text: C++ should use introsort or something else, which is n lg n worst case.
+  score: 0
+  posted_at: '2026-12-18T07:31:02Z'
+- id: '50948159'
+  parent_id: '50946922'
+  author: bjourne
+  text: Yes, attacks that trigger worst case performances of implementations are a
+    dime a dozen. The remedy is to use algorithms whose worst case complexity is equal
+    to its average case. Mergesort, for example, is never worse than O(n log n)
+  score: 0
+  posted_at: '2026-12-18T07:41:29Z'
+- id: '50948269'
+  parent_id: '50947181'
+  author: ivankra
+  text: Variable-length strings don&#x27;t explain it. Mergesort (GNU sort, std::stable_sort)
+    has no problem with them whatsoever, not vulnerable. This is an attack on specific
+    introsort implementations.
+  score: 0
+  posted_at: '2026-12-18T07:55:01Z'
+- id: '50948369'
+  parent_id: '50946046'
+  author: lukasgelbmann
+  text: If there are k long strings among the n strings is a list, we’d hope that
+    only O(k log k) comparisons are needed where two long strings are compared. But
+    apparently there are more comparisons made, on the order of n. Why is that?<p>And
+    another question:<p>If b is the number of bytes in a file, we’d hope that O(b
+    log b) operations are done to sort the lines of that file. For example, if you
+    have n strings of length m each, each comparison costs up to m, with O(n log n)
+    comparisons that makes a total cost of O(b log n). Which comparison-based sorting
+    algorithms, if any, guarantee this O(b log b) bound for every input?
+  score: 0
+  posted_at: '2026-12-18T08:08:35Z'
+- id: '50948458'
+  parent_id: '50946046'
+  author: thenickdude
+  text: The worst thing about this idea is that we&#x27;ll probably have to deal with
+    the new equivalent of ReDoS CVEs adding nothing but noise to vuln reports for
+    decades...
+  score: 0
+  posted_at: '2026-12-18T08:18:54Z'
+- id: '50948482'
+  parent_id: '50946046'
+  author: leni536
+  text: Maybe the time is wasted on deallocation and not on the sort? Is that ruled
+    out? AFAIK this deallocation pattern of individually allocated long strings is
+    a worst case scenario.
+  score: 0
+  posted_at: '2026-12-18T08:23:18Z'
+- id: '50948620'
+  parent_id: '50948482'
+  author: oguz-ismail2
+  text: Nah, don&#x27;t know about Rust but C++ spends most of its time comparing
+    strings. I cloned the repo and generated the inputs; a textbook MSD radix sort
+    implementation sorts all of them in mere seconds.
+  score: 0
+  posted_at: '2026-12-18T08:41:13Z'
+- id: '50948640'
+  parent_id: '50948091'
+  author: teo_zero
+  text: |-
+    I stand corrected. I was misled by the summary in the Python source:<p>&gt; [The input] forces the pinned standard-library sort into its
+    introsort depth-limit&#x27;s heapsort fallback and then makes that fallback run
+    in O(n^2) time<p>But later it explains that the &quot;budget&quot; of 100 million bytes is evenly split in two: first a number of short rows, and secondly just two identical very long rows. The position of the long lines is such that they are compared at each iteration.
+  score: 0
+  posted_at: '2026-12-18T08:43:41Z'
+- id: '50948972'
+  parent_id: '50946046'
+  author: FartyMcFarter
+  text: |-
+    The article only explains how one of the files is constructed (incidentally it&#x27;s the one file that is sorted quickly by all implementations). The files triggering pathological behaviour are only explained in the Python script. This is causing a lot of confusion in the comments here.<p>I believe what it&#x27;s doing is inserting very long strings at strategic spots which get compared more often than they should:<p>&gt; libstdc++ and libc++ use a
+    &quot;Floyd&quot; bottom-up heapsort, defeated by two equal long strings placed as
+    adjacent heap leaves. Rust&#x27;s ipnsort uses a top-down sift-down for which that
+    trick only costs O(log n); it is instead defeated by a heap built backwards
+    (by inverting pops) so a constant fraction of pops compare two long strings.
+  score: 0
+  posted_at: '2026-12-18T09:24:04Z'
+- id: '50949003'
+  parent_id: '50947646'
+  author: nurettin
+  text: run it and see.
+  score: 0
+  posted_at: '2026-12-18T09:28:41Z'
+- id: '50949146'
+  parent_id: '50946046'
+  author: ptspts
+  text: 'Implementing a worst-case O(n*log(n)) qsort in C is quite easy. For example,
+    an efficient, constant-stack heapsort implementation looks like: <a href="https:&#x2F;&#x2F;github.com&#x2F;pts&#x2F;minilibc686&#x2F;blob&#x2F;master&#x2F;fyi&#x2F;c_qsort_fast.c"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;pts&#x2F;minilibc686&#x2F;blob&#x2F;master&#x2F;fyi&#x2F;c_qsort_f...</a>'
+  score: 0
+  posted_at: '2026-12-18T09:44:47Z'
+- id: '50949177'
+  parent_id: '50948159'
+  author: swiftcoder
+  text: "&gt; Mergesort, for example, is never worse than O(n log n)<p>That performance
+    bound for mergesort assumes you have an O(1) string comparison function, so nothing
+    in there is going to help with this particular attack (padding the input with
+    long shared prefixes to blow up the runtime of the string comparison)."
+  score: 0
+  posted_at: '2026-12-18T09:48:05Z'
+- id: '50949187'
+  parent_id: '50949146'
+  author: FartyMcFarter
+  text: However,O(n*log n) here refers to the number of comparisons. If two items
+    take very long to compare and they&#x27;re compared to each other several times,
+    this can blow up runtime.
+  score: 0
+  posted_at: '2026-12-18T09:49:27Z'
+- id: '50949215'
+  parent_id: '50949146'
+  author: ivankra
+  text: 'The attack here is precisely on the heapsort part of std::sort(): <a href="https:&#x2F;&#x2F;github.com&#x2F;tczajka&#x2F;slow-sort&#x2F;blob&#x2F;main&#x2F;src&#x2F;generate.py#L11"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;tczajka&#x2F;slow-sort&#x2F;blob&#x2F;main&#x2F;src&#x2F;generate....</a><p>Heapsort
+    doesn&#x27;t guarantee O(n log n) here in terms of total input size, only the
+    number of elements.<p>Mergesort on the other hand does: every time you compare
+    two bytes, you&#x27;re not gonna see one of them again during the same merge()
+    - so merge() stays linear and the whole thing O(n log n).'
+  score: 0
+  posted_at: '2026-12-18T09:52:27Z'
+- id: '50949404'
+  parent_id: '50948159'
+  author: tialaramex
+  text: All three of the attacked sorts are introspective and so never worse than
+    O(n log n) with much better best cases unlike a merge sort.<p>What&#x27;s clever
+    in this attack is that O(n log n) is assuming the operations are constant price,
+    but for strings they&#x27;re not, which is why it&#x27;s about string sorting
+    specifically.
+  score: 0
+  posted_at: '2026-12-18T10:18:28Z'
+- id: '50949468'
+  parent_id: '50948640'
+  author: tialaramex
+  text: The Clang stdlib only got an introspective sort in the Biden administration.
+    The bug ticket reporting that they didn&#x27;t have one is hilarious because it&#x27;s
+    written by Orson, and after a little while he&#x27;s like &quot;How about using
+    my pattern defeating quicksort?&quot; and of course they don&#x27;t do that, after
+    several years they eventually ship a fairly mediocre introsort you&#x27;d have
+    invented 20+ years ago.<p>But it is definitely an introspective sort in a vaguely
+    modern Clang, and in GCC, and the IPN sort in Rust is an introsort too, as was
+    its predecessor a variant of Orson&#x27;s PDQ sort - as you now point out, this
+    article found a clever way to ruin your day even if you do have introspective
+    sorting.
+  score: 0
+  posted_at: '2026-12-18T10:25:49Z'
+- id: '50949487'
+  parent_id: '50948620'
+  author: tialaramex
+  text: The Rust will be the same, these are O(n log n) worst case in-place unstable
+    sorts in both languages, they don&#x27;t need an allocator. In Rust this sort
+    lives in core, which you get even if you explicitly do not have a memory allocator
+    and so couldn&#x27;t make a String or a Vec or whatever.<p>The reason they have
+    to spell out that they want the unstable sort in Rust is that in Rust the sort
+    name is given to the stable sort, and the stable sort doesn&#x27;t blow up on
+    this input. I&#x27;m not sure if it can be made to blow up, but if it can it won&#x27;t
+    be associated with allocation work although the fast stable sort does need scratch
+    space and so it allocates.
+  score: 0
+  posted_at: '2026-12-18T10:29:10Z'
+- id: '50949798'
+  parent_id: '50947181'
+  author: maxlybbert
+  text: std::stable_sort should also work.<p>This is a useful blog post. I happened
+    to read <a href="https:&#x2F;&#x2F;sedgewick.io&#x2F;wp-content&#x2F;themes&#x2F;sedgewick&#x2F;talks&#x2F;2002QuicksortIsOptimal.pdf"
+    rel="nofollow">https:&#x2F;&#x2F;sedgewick.io&#x2F;wp-content&#x2F;themes&#x2F;sedgewick&#x2F;talks&#x2F;2002Q...</a>
+    while taking a class based on Sedgewick&#x27;s algorithms textbook. Since I knew
+    Dijkstra had come up with a simple pivot algorithm that avoided worst-case behavior
+    ( <a href="https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Dutch_national_flag_problem"
+    rel="nofollow">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Dutch_national_flag_problem</a>
+    ) I&#x27;ve used std::sort without a second thought since then.<p>But <a href="https:&#x2F;&#x2F;www.cs.dartmouth.edu&#x2F;~doug&#x2F;mdmspe.pdf"
+    rel="nofollow">https:&#x2F;&#x2F;www.cs.dartmouth.edu&#x2F;~doug&#x2F;mdmspe.pdf</a>
+    left me wondering if quick sort implementations still have pathological behavior.
+  score: 0
+  posted_at: '2026-12-18T11:03:41Z'
+- id: '50949848'
+  parent_id: '50947316'
+  author: maxlybbert
+  text: std::stable_sort is an implementation of merge sort, which means it&#x27;s
+    stable in two ways:<p>* the run time shouldn&#x27;t have pathological edge cases;<p>*
+    if element A comes before B in the input, and A and B compare equal to each other,
+    then A will come before B in the output.<p>The relative order of equal items doesn&#x27;t
+    come up often for the programs I write, but the guarantee about the run time does
+    matter at times.
+  score: 0
+  posted_at: '2026-12-18T11:11:35Z'
+- id: '50949936'
+  parent_id: '50949798'
+  author: FartyMcFarter
+  text: The pathological behaviours here are not about doing O(n^2) comparisons. In
+    fact this article is exploiting heap sorts that have guaranteed O(n log n) comparisons.
+    What&#x27;s being exploited here is how long each comparison takes.
+  score: 0
+  posted_at: '2026-12-18T11:22:06Z'
+- id: '50950070'
+  parent_id: '50947500'
+  author: NooneAtAll5
+  text: tries literally compact copies. How the hell is that &quot;waste of memory&quot;?
+  score: 0
+  posted_at: '2026-12-18T11:39:35Z'
+- id: '50950304'
+  parent_id: '50947500'
+  author: fg137
+  text: "&gt; you can&#x27;t just carelessly call sort() on a std::vector&lt;std::string&gt;<p>I
+    would phrase it a different way -- something from the standard library that you
+    use every day is not necessarily the best option for your need. It&#x27;s important
+    to have working code, then measure and optimize."
+  score: 0
+  posted_at: '2026-12-18T12:06:52Z'
+- id: '50950333'
+  parent_id: '50946046'
+  author: valyala
+  text: This must be considered as a security issue (DoS) - an attacker can provide
+    pathological input to a service, so it spends hours of CPU time on sorting.
+  score: 0
+  posted_at: '2026-12-18T12:11:12Z'
+- id: '50950387'
+  parent_id: '50950070'
+  author: entrope
+  text: Multi-bit trie nodes can be very wide (for example, branching by a byte at
+    a time), and naive implementations can leave those very sparse, meaning lots of
+    overhead space.  But if you have level and path compression (level compression
+    alone being Patricia tries) then you can enforce minimum density for nodes, and
+    the overhead is just the width of pointers to trie nodes.<p>Patricia tries need
+    N-1 internal nodes for N strings, so each string has about two pointers of trie
+    overhead. Without path compression, you need a lot more internal nodes, which
+    is why path compression should be table stakes.
+  score: 0
+  posted_at: '2026-12-18T12:16:34Z'
+- id: '50950488'
+  parent_id: '50946046'
+  author: bregma
+  text: 'Here&#x27;s the trick: the standard algorithms are generic. They have never
+    had guarantees about suitability under all criteria for your particular case.<p>If
+    the standard library does not provide an algorithm that satisfies all of your
+    criteria, it&#x27;s on you as an intelligent, educated, and diligent programmer
+    to choose something more suitable for purpose.<p>I guess you can make a name for
+    yourself by publishing an article that something that is not designed for a purpose
+    does not fit that purpose, and people who aren&#x27;t terribly familiar with the
+    topic can get all excited and all. It gets clicks for someone.'
+  score: 0
+  posted_at: '2026-12-18T12:26:42Z'
+- id: '50950920'
+  parent_id: '50950304'
+  author: tialaramex
+  text: The novelty&#x2F; surprise here is that even though C++ std::sort is guaranteed
+    to be O(n log n) worst case, that&#x27;s assuming all your comparisons are the
+    same and for strings they are not the same.<p>If that std::vector&lt;std::string&gt;
+    is your data this is fine, unlike some quicksort &quot;bad&quot; inputs these
+    attack strings won&#x27;t happen by mistake. But if ultimately that&#x27;s outside
+    data it could be groomed to carry out this attack and that might hurt if it&#x27;s
+    possible. If you&#x27;re sorting US voter names, grooming them can&#x27;t work.
+    If you&#x27;re sorting customer filenames, that might suck and you might need
+    a different sort algorithm.
+  score: 0
+  posted_at: '2026-12-18T13:06:49Z'
+- id: '50950931'
+  parent_id: '50950304'
+  author: zokier
+  text: but I think that standard library should be conservative and safe option that
+    avoids sharp edges like this even at the cost of being slower on average.
+  score: 0
+  posted_at: '2026-12-18T13:07:19Z'
+- id: '50950972'
+  parent_id: '50950333'
+  author: formerly_proven
+  text: Thanks, now Claude and Codex will blanket refuse to touch sorting.
+  score: 0
+  posted_at: '2026-12-18T13:11:05Z'
+- id: '50951479'
+  parent_id: '50948369'
+  author: SAI_Peregrinus
+  text: 'There are only O(k log k) comparisons made, it&#x27;s just that the comparisons
+    vary in time. So it&#x27;s O(k log k) comparisons where comparisons are O(n^2)
+    in the worst case.<p>Big-O notation has two fundamental problems: it hides non-asymptotic
+    behavior which often matters in practice, and it depends on the definition of
+    an &quot;operation&quot; being constant-work. Those problems aren&#x27;t important
+    for the purpose Big-O is meant for (comparing the asymptotic behavior of algorithms)
+    but do matter a lot if you try to use it to compare which algorithm will be best
+    in practice.'
+  score: 0
+  posted_at: '2026-12-18T13:53:25Z'
+- id: '50952090'
+  parent_id: '50948269'
+  author: blueperry
+  text: Whether it&#x27;s fast on some implementations or slow on others is, as you
+    say, an implementation detail, only the standard&#x27;s guarantees for the std::sort
+    functions actually matters.<p>I think GP is right that one should use an actual
+    string sort algorithm in this case.
+  score: 0
+  posted_at: '2026-12-18T14:39:47Z'
+- id: '50952149'
+  parent_id: '50950931'
+  author: tialaramex
+  text: That&#x27;s definitely a good goal, and that&#x27;s why we use introspective
+    sorting these days in these unstable sorts, but it&#x27;s probably more difficult
+    for your introspection to be sure that the input has this undesirable property.
+    Maybe you can conservatively choose a sort which doesn&#x27;t have this problem
+    (but may be slower) if you detect the input type has variable size.
+  score: 0
+  posted_at: '2026-12-18T14:42:51Z'
+- id: '50952498'
+  parent_id: '50946046'
+  author: cousin_it
+  text: It seems to me that vanilla merge sort will never be quadratic on a list of
+    strings. Assume total input size (sum of all string lengths including terminator)
+    is N. Then the number of merge levels is at most log N. During the merge operation,
+    when two strings are compared and one of them is output, the cost of comparison
+    is at most the length of the shorter string. So the total cost at each level is
+    N, and total cost of the whole algorithm is N log N.
+  score: 0
+  posted_at: '2026-12-18T15:10:20Z'
+- id: '50952904'
+  parent_id: '50948369'
+  author: kccqzy
+  text: "&gt; we’d hope that only O(k log k) comparisons are needed<p>There is no
+    basis for this hope. Traditional quicksort does not satisfy this. Even well-behaved
+    merge sort does not satisfy this. In fact I conjecture that no deterministic sorting
+    algorithm has this property. You’ll probably need quick sort with random pivot
+    selection to achieve this with high probability. And this is frankly an excellent
+    choice in general.<p>For merge sort it is especially easy to construct a counterexample.
+    Let n be the number of elements and n be a power of 2. Let the huge strings be
+    at positions n&#x2F;2, n&#x2F;4, …, 1. The positions are exactly the first element
+    of the right half in each iteration. So it is compared with every element of the
+    left half if it is greater than every element of the left half. So in this case
+    it requires exactly k(k-1)&#x2F;2 comparisons or O(k^2) comparisons within the
+    big string group."
+  score: 0
+  posted_at: '2026-12-18T15:42:54Z'
+- id: '50953741'
+  parent_id: '50946046'
+  author: amluto
+  text: 'I expect that this problem is solvable, even for comparison sorts.<p>Suppose
+    one wants to sort an array of n elements, where each element has an (unknown)
+    length in words, with the sum of all the lengths being w.  Comparing two elements
+    takes time min(w1, w2).<p>A sorting network does O(n log n) comparisons.  If we
+    imagine that each comparison is between a randomly selected element and a worst-case
+    element, then the average cost of a comparison is ~w&#x2F;n, giving total cost
+    O(w log n), which is pretty good.<p>How about actual algorithms?  In merge sort,
+    each merge operation that outputs a k-element sorted array finalizes an r-word
+    element at cost r (and the last element is free), so a merge over w words costs
+    &lt;= w.  A whole merge sort is just a bunch of merge passes, and the cost should
+    be O(w log n).<p>I think this bound is tight: I&#x27;m pretty sure I can construct
+    the worst case by having mostly very short elements but also log n long elements
+    of length ~w &#x2F; log n.  Those elements are arranged so that each gets compared
+    to each other one (the first two are compared in the first pass; the third is
+    compared against both of the first two in the second pass, etc), giving (w &#x2F;
+    log n) * (log n)^2 = w log n cost for the long elements.<p>I&#x27;m suspicious
+    that one could even show that, for some form of optimality, any optimal sorting
+    network also has this property.  I think the problematic sort implementations
+    are probably being a little lazy on their bookkeeping and are doing some unnecessary
+    comparisons.'
+  score: 0
+  posted_at: '2026-12-18T16:42:38Z'
+- id: '50954430'
+  parent_id: '50952090'
+  author: ivankra
+  text: 'The standard merely guarantees O(N log N) comparisons: <a href="https:&#x2F;&#x2F;eel.is&#x2F;c++draft&#x2F;sort"
+    rel="nofollow">https:&#x2F;&#x2F;eel.is&#x2F;c++draft&#x2F;sort</a> - it holds
+    just fine for all the broken implementations (they&#x27;re introsorts), but it
+    is a bound stated in terms of number of elements.<p>The problem is that when elements
+    are strings, abstraction breaks, comparisons are not O(1), and turns out you can
+    beat heapsort and heapsort-based introsorts into quadratic runtime - in terms
+    of total input size, not count of strings.<p>Mergesort is immune to this. A mergesort-based
+    std::sort() would satisfy the standard too, just at the cost of extra memory that
+    introsort tries hard to avoid.'
+  score: 0
+  posted_at: '2026-12-18T17:23:01Z'
+article:
+  url: https://github.com/tczajka/slow-sort
+  title: 'GitHub - tczajka/slow-sort: Bad inputs to sorting routines · GitHub'
+  fetch_status: success
+  content: |-
+    ## Latest commit
+
+    ## History
+
+    ## Folders and files
+
+    ## Repository files navigation
+
+    # GCC, Clang and Rust string sorting is quadratically slow
+
+    How long should it take to sort 100 MB of strings lexicographically on one CPU? You would expect a few seconds, and usually you would be right. This repository builds 100 MB text files that each look utterly ordinary, yet make the standard sorting routines crawl: hours for GCC's and Clang's std::sort, and over an hour for Rust's sort_unstable.
+
+    ## Summary
+
+    On my computer, sorting a specially prepared 100 MB file on a single CPU (details below):
+
+    ## The data
+
+    Generate all the input files into data/:
+
+    $ make data
+
+    data/random.txt is the baseline: 25 million lines, each three random lowercase letters. That is exactly 100 MB, which here, and for every file below, means 100,000,000 bytes.
+
+    $ wc -lc data/random.txt 25000000 100000000 data/random.txt $ head -n 3 data/random.txt kav hjf oed
+
+    The Unix sort command orders it in about twenty seconds on my computer (--parallel=1 keeps it on one CPU; by default it would spread the work across cores):
+
+    $ /usr/bin/time -f %E sort --parallel=1 data/random.txt > /dev/null 0:21.14
+
+    ## C++ implementation
+
+    Let's sort the same way in C++ with std::sort. src/sort.cpp reads the lines into a vector, sorts them, and prints them back out.
+
+    // Reads lines from stdin, sorts them with std::sort, writes them to stdout. #include <algorithm> #include <iostream> #include <string> #include <vector> int main() { std::ios::sync_with_stdio(false); std::vector<std::string> lines; std::string line; while (std::getline(std::cin, line)) { lines.push_back(std::move(line)); } std::sort(lines.begin(), lines.end()); for (const std::string& s : lines) { std::cout << s << '\n'; } }
+
+    Compile it with GCC (using libstdc++) and with Clang (using libc++):
+
+    $ g++-16 -O2 -Wall -Wextra -o bin/sort-libstdc++ src/sort.cpp $ clang++-23 -stdlib=libc++ -O2 -Wall -Wextra -o bin/sort-libc++ src/sort.cpp
+
+    ## Rust implementation
+
+    And the same in Rust with sort_unstable, which we can use because sorting strings does not need a stable sort. src/sort.rs reads the lines, sorts them, and prints them:
+
+    // Reads lines from stdin, sorts them with sort_unstable (ipnsort), writes them to stdout. use std::io::{self, BufRead, BufWriter, Write}; fn main() { let stdin = io::stdin(); let mut lines: Vec<String> = stdin.lock().lines().map(Result::unwrap).collect(); lines.sort_unstable(); let stdout = io::stdout(); let mut out = BufWriter::new(stdout.lock()); for line in &lines { out.write_all(line.as_bytes()).unwrap(); out.write_all(b"\n").unwrap(); } }
+
+    Compile it with the pinned toolchain:
+
+    $ rustc +1.100.1 -O -o bin/sort-rust src/sort.rs
+
+    ## Sorting the random file
+
+    On the random file all three are quick, even faster than GNU sort was on one CPU:
+
+    $ /usr/bin/time -f %E ./bin/sort-libstdc++ < data/random.txt > /dev/null 0:06.35 $ /usr/bin/time -f %E ./bin/sort-libc++ < data/random.txt > /dev/null 0:06.40 $ /usr/bin/time -f %E ./bin/sort-rust < data/random.txt > /dev/null 0:06.82
+
+    ## GCC / libstdc++
+
+    data/slow-libstdc++-16.txt is another 100 MB file, with about the same number of lines:
+
+    $ wc -lc data/slow-libstdc++-16.txt 25000026 100000000 data/slow-libstdc++-16.txt
+
+    GNU sort orders it in a few seconds, even faster than the random one:
+
+    $ /usr/bin/time -f %E sort --parallel=1 data/slow-libstdc++-16.txt > /dev/null 0:03.21
+
+    But libstdc++'s std::sort takes four hours:
+
+    $ /usr/bin/time -f %E ./bin/sort-libstdc++ < data/slow-libstdc++-16.txt > /dev/null 4:00:47
+
+    ## Clang / libc++
+
+    data/slow-libc++-23.txt is the corresponding 100 MB file for libc++:
+
+    $ wc -lc data/slow-libc++-23.txt 25000110 100000000 data/slow-libc++-23.txt
+
+    Again sort shrugs it off:
+
+    $ /usr/bin/time -f %E sort --parallel=1 data/slow-libc++-23.txt > /dev/null 0:03.35
+
+    And again std::sort grinds, this time for more than eight hours:
+
+    $ /usr/bin/time -f %E ./bin/sort-libc++ < data/slow-libc++-23.txt > /dev/null 8:26:57
+
+    ## Rust / sort_unstable
+
+    data/slow-rust-1.100.txt is the 100 MB file for Rust. It has fewer, more varied lines, but GNU sort still handles it in a few seconds:
+
+    $ wc -lc data/slow-rust-1.100.txt 8408785 100000000 data/slow-rust-1.100.txt $ /usr/bin/time -f %E sort --parallel=1 data/slow-rust-1.100.txt > /dev/null 0:05.94
+
+    sort_unstable, though, takes well over an hour:
+
+    $ /usr/bin/time -f %E ./bin/sort-rust < data/slow-rust-1.100.txt > /dev/null 1:10:20
+
+    ## How to reproduce
+
+    make data # generate the input files into data/ make # build the sorters into bin/ make time # time each sorter on random.txt and on its own slow input
+
+    make time runs the slow cases, so it takes many hours; make time-libstdc++, make time-libc++ and make time-rust run one sorter each. make clean removes bin/ and data/.
+
+    ## License
+
+    Released under the MIT LICENSE.
+
+    ## About
+
+    Bad inputs to sorting routines
+
+    ### Resources
+
+    ### Stars
+
+    ### Watchers
+
+    ### Forks
+
+    ## Releases
+
+    ## Packages
+
+    ## Contributors
+
+    ## Languages
+  error:
+  fetched_at: '2026-12-18T17:29:06Z'
+archived_at: '2026-12-18T17:29:10Z'
