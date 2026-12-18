@@ -1,0 +1,76 @@
+---
+post:
+  id: lo-qfliod
+  source: lobsters
+  title: macOS securityd hands the System keychain master key to any process
+  url: https://seriot.ch/security/macos_securityd_system.html
+  hn_url: https://lobste.rs/s/qfliod
+  score: 18
+  author: videah
+  posted_at: '2026-12-17T22:02:08Z'
+  fetched_at: '2026-12-18T09:15:01Z'
+  article_url: https://seriot.ch/security/macos_securityd_system.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-18T09:15:04Z'
+  raw_comment_count: 1
+  tags:
+  - mac
+  - security
+comments:
+- id: lo-ljdysi
+  parent_id: '0'
+  author: hwj
+  text: To bad this hasn't been fixed in macOS 15 (which is the last sane version
+    of macOS IMO).
+  score: 1
+  posted_at: '2026-12-18T08:21:51Z'
+article:
+  url: https://seriot.ch/security/macos_securityd_system.html
+  title: macOS securityd hands the System keychain master key to any process
+  fetch_status: success
+  content: "### Nicolas Seriot\n\n#### [Security](/security/)\n\n# macOS securityd
+    hands the System keychain master key to any process\n\n### Affected Systems\n\n`/usr/sbin/securityd`\n\nmacOS
+    15.7.4 -\\> macOS 27.3 beta 2 (26C5047e)\n\nfixed in macOS 27.3\n\n### Summary\n\nA
+    local process can obtain the System keychain master key from `securityd` through
+    the legacy CSSM keychain API, calling `CSSM_DeriveKey` with `cred = NULL`.\n\nThe
+    call succeeds without a prompt, including for non-admin and sandboxed callers.\n\nThe
+    recovered key enables offline decryption of System keychain items.\n\n### How
+    to Reproduce\n\n[poc1.c](https://gist.github.com/nst/4f28a77099e30e2594e82e6554ff6335)
+    \ \n[poc2.c](https://gist.github.com/nst/33741f6438eac5d643e2f7c59586a322)\n\n`poc1`
+    extracts the master key from `securityd` and writes it to stdout. Pipe it to `xxd`
+    or `hexdump -C` to see the key bytes.\n\nNote that `poc1` won't work when run
+    from a TCC-protected directory such as `~/Downloads` or `~/Desktop`), so use `/tmp/`
+    for instance.\n\n    % cc -w -o poc1 poc1.c -framework Security -framework CoreFoundation\n
+    \   % ./poc1 | xxd\n    00000000: 3a7f 9c21 b4e0 55d8 1f6a cc93 207e 4b11 :..!..U..
+    j.. ~K.\n    00000010: 8d42 0fae 6309 71bc .B..c.q. (sample output)\n\nChain `poc1`
+    straight into `poc2` to decrypt the wifi passwords out of the keychain file. The
+    same key opens every password item and private key in the keychain. Note that
+    `poc2` doesn't even call `securityd`.\n\n    % cc -w -o poc2 poc2.c\n    % ./poc1
+    | ./poc2\n    wifi \"<your-SSID>\": <cleartext-password>\n    wifi \"<another-SSID>\":
+    <cleartext-password>\n    ...\n\n### The Bug\n\nNo caller should be able to extract
+    a keychain's master key without holding the right credential. However, in `kcdatabase.cpp`,
+    the [`KeychainDatabase::extractMasterKey()`](https://github.com/apple-oss-distributions/Security/blob/Security-61901.120.67/securityd/src/kcdatabase.cpp#L868-L888)
+    function takes the `cred` argument but never uses it:\n\n    RefPointer\n\nOn
+    this path, [`makeUnlocked(false)`](https://github.com/apple-oss-distributions/Security/blob/Security-61901.120.67/securityd/src/kcdatabase.cpp#L904-L907)
+    uses the database's stored credentials.\n\nPassing no `owner` makes [`LocalKey::setOwner`](https://github.com/apple-oss-distributions/Security/blob/Security-61901.120.67/securityd/src/localkey.cpp#L82-L96)
+    use an `AnyAclSubject` ACL, so the caller can immediately wrap out the master
+    key in clear.\n\nThe request crosses securityd's trust boundary at [`ucsp_server_extractMasterKey`](https://github.com/apple-oss-distributions/Security/blob/Security-61901.120.67/securityd/src/transition.cpp#L1442-L1460).
+    The MIG routine unpacks the caller's credentials and ACL and forwards them straight
+    to `extractMasterKey`, without authorizing anything itself.\n\nUnlock is automatic:
+    [`belongsToSystem()`]((https://github.com/apple-oss-distributions/Security/blob/Security-61901.120.67/securityd/src/kcdatabase.cpp#L2264-L2269))
+    is a simple `strncmp` of the client-supplied path against `\"/Library/Keychains/\"`,
+    after which securityd unlocks from `/var/db/SystemKey` with no prompt.\n\n    bool
+    KeychainDbCommon::belongsToSystem() const\n    {\n        if (const char *name
+    = this->dbName())\n            return !strncmp(name, \"/Library/Keychains/\",
+    19); // name from the client\n        return false;\n    }\n\n### Security Impact\n\nAn
+    attacker who can run code as a local user can obtain the System keychain's master
+    key without the credentials normally expected for that operation.\n\nThe key enables
+    recovery of password items and private keys from each machine's System keychain
+    such as wifi and VPN passwords, Active Directory binding credentials, MDM enrolment
+    tokens and a device-management private key, Bluetooth pairing secrets, and stored
+    RSA/EC certificate private keys.\n\n### Timeline\n\n- **2026-08-06** : reported
+    as `OE110744443018`\n- **2026-12-14** : fixed in macOS 27.3, credited in [security
+    release notes](https://support.apple.com/en-gb/150143)"
+  error:
+  fetched_at: '2026-12-18T09:15:04Z'
+archived_at: '2026-12-18T09:15:05Z'
