@@ -4,14 +4,14 @@ post:
   title: GCC, Clang and Rust string sorting is quadratically slow
   url: https://github.com/tczajka/slow-sort
   hn_url: https://news.ycombinator.com/item?id=50946046
-  score: 102
+  score: 108
   author: ''
   posted_at: '2026-12-18T02:14:33Z'
-  fetched_at: '2026-12-18T17:29:06Z'
+  fetched_at: '2026-12-18T21:40:48Z'
   article_url: https://github.com/tczajka/slow-sort
   article_fetch_status: success
   article_fetched_at: '2026-12-18T17:29:06Z'
-  raw_comment_count: 48
+  raw_comment_count: 52
 comments:
 - id: '50946154'
   parent_id: '50946046'
@@ -506,9 +506,60 @@ comments:
     beat heapsort and heapsort-based introsorts into quadratic runtime - in terms
     of total input size, not count of strings.<p>Mergesort is immune to this. A mergesort-based
     std::sort() would satisfy the standard too, just at the cost of extra memory that
-    introsort tries hard to avoid.'
+    introsort tries hard to avoid.<p>&gt; I think GP is right that one should use
+    an actual string sort algorithm in this case.<p>That&#x27;s the surprise here.
+    People assume standard library is a good allrounder, std::sort&#x27;s worst case
+    was fixed once and for all by introsort. But turns out it still has sharp edges:
+    it&#x27;s a bad idea to std::sort strings from untrusted source. Oh and there
+    are no string sorting algorithms in STL, just the generic stuff.'
   score: 0
   posted_at: '2026-12-18T17:23:01Z'
+- id: '50955113'
+  parent_id: '50950070'
+  author: ivankra
+  text: But that would only help you in the best case, not against attacker-controlled
+    input. Make a few bytes at the start&#x2F;end of each string unique and all that
+    compaction goes out of the window. Naive trie implementation is woefully memory-inefficient,
+    don&#x27;t roll your own in production. And before you go for fancier ones, suffix
+    trees&#x2F;array, you might just be better served by a simple radix sort.
+  score: 0
+  posted_at: '2026-12-18T18:13:43Z'
+- id: '50957314'
+  parent_id: '50946046'
+  author: koct9i
+  text: That all well known problem, but changing anything is extremely hard because
+    a lot of code is bugged and breaks.<p><a href="https:&#x2F;&#x2F;danlark.org&#x2F;2022&#x2F;04&#x2F;20&#x2F;changing-stdsort-at-googles-scale-and-beyond&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;danlark.org&#x2F;2022&#x2F;04&#x2F;20&#x2F;changing-stdsort-at-googles-s...</a>
+  score: 0
+  posted_at: '2026-12-18T21:08:38Z'
+- id: '50957421'
+  parent_id: '50949487'
+  author: Voultapher
+  text: '&gt; although the fast stable sort does need scratch space and so it allocates<p>FYI
+    there is fast near scratch-less stable sorting see [0]. But the problem is the
+    fallback which can&#x27;t be heapsort, so you&#x27;ll need merging or something
+    else and merging is back to sizable allocation.<p>[0] <a href="https:&#x2F;&#x2F;github.com&#x2F;Voultapher&#x2F;sort-research-rs&#x2F;blob&#x2F;8d3eae46244e527554a302dce8358966d1cf7f22&#x2F;Cargo.toml#L196"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;Voultapher&#x2F;sort-research-rs&#x2F;blob&#x2F;8d3eae46...</a>'
+  score: 0
+  posted_at: '2026-12-18T21:17:47Z'
+- id: '50957649'
+  parent_id: '50952149'
+  author: Voultapher
+  text: Honestly the problem is pretty easy to fix if we give up Determinsim from
+    the design goals [0].<p>Using just `slice::sort` completes in ~1.5s and changing
+    a single constant in the pivot selection breaks the attack and has ipnsort complete
+    in ~1.4s on my M1 Pro Macbook. If we slightly randomize pivot selection this attack
+    becomes much harder, and costs can be kept low by only doing it past a certain
+    point, e.g. 500 elements. Also there is always `slice::sort_by_cached_key` e.g.
+    sort by sha256 which eliminates this problem entirely, ~2.2s in my simple attempt,
+    can likely be optimized more. Also look at how hard the attack has to try to force
+    ipnsort into its fallback in contrast with the less robust pivot selection approaches
+    in the C++ impls [1].<p>[0] <a href="https:&#x2F;&#x2F;github.com&#x2F;Voultapher&#x2F;sort-research-rs&#x2F;blob&#x2F;8d3eae46244e527554a302dce8358966d1cf7f22&#x2F;writeup&#x2F;ipnsort_introduction&#x2F;text.md#design-goals"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;Voultapher&#x2F;sort-research-rs&#x2F;blob&#x2F;8d3eae46...</a><p>[1]
+    <a href="https:&#x2F;&#x2F;github.com&#x2F;tczajka&#x2F;slow-sort&#x2F;blob&#x2F;b787979b67711bb6fbaf827af18c0bb17e7fb36aa2a8dd37f1e50ec31d8317e2&#x2F;src&#x2F;generate.py"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;tczajka&#x2F;slow-sort&#x2F;blob&#x2F;b787979b67711bb6fb...</a>
+  score: 0
+  posted_at: '2026-12-18T21:35:15Z'
 article:
   url: https://github.com/tczajka/slow-sort
   title: 'GitHub - tczajka/slow-sort: Bad inputs to sorting routines · GitHub'
@@ -639,4 +690,4 @@ article:
     ## Languages
   error:
   fetched_at: '2026-12-18T17:29:06Z'
-archived_at: '2026-12-18T17:29:10Z'
+archived_at: '2026-12-18T21:40:50Z'

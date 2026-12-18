@@ -4,14 +4,14 @@ post:
   title: Technical analysis of the November 2026 security incident
   url: https://1password.com/blog/security-incident-technical-analysis-nov-2026
   hn_url: https://news.ycombinator.com/item?id=50939388
-  score: 159
+  score: 175
   author: ''
   posted_at: '2026-12-17T17:40:40Z'
-  fetched_at: '2026-12-18T00:17:09Z'
+  fetched_at: '2026-12-18T21:40:45Z'
   article_url: https://1password.com/blog/security-incident-technical-analysis-nov-2026
-  article_fetch_status: blocked
-  article_fetched_at: '2026-12-18T00:17:09Z'
-  raw_comment_count: 138
+  article_fetch_status: success
+  article_fetched_at: '2026-12-18T21:40:45Z'
+  raw_comment_count: 148
 comments:
 - id: '50939525'
   parent_id: '50939388'
@@ -1179,11 +1179,198 @@ comments:
     never&quot;.
   score: 0
   posted_at: '2026-12-17T22:05:35Z'
+- id: '50945322'
+  parent_id: '50942133'
+  author: commandersaki
+  text: Already built, ChromeOS, but I don&#x27;t really see developers using it.
+  score: 0
+  posted_at: '2026-12-18T00:40:05Z'
+- id: '50945469'
+  parent_id: '50941270'
+  author: lxgr
+  text: "(Sub)network-based security is pretty much over as a security model, and
+    probably for good reason, given how easy it is to create all kinds of tunnels
+    these days."
+  score: 0
+  posted_at: '2026-12-18T00:58:21Z'
+- id: '50945490'
+  parent_id: '50942196'
+  author: lxgr
+  text: That 2FA is ultimately enforced in software though, right? Seems much preferable
+    to not have work secrets on a given computer instead of protecting them behind
+    2FA secrets or gestures shared with personal stuff, and as such prone to desensitization.
+  score: 0
+  posted_at: '2026-12-18T01:00:13Z'
+- id: '50946620'
+  parent_id: '50941289'
+  author: dml2135
+  text: I think you are generalizing your personal experience way too far. I absolutely
+    do not look at my work computer outside working hours and most of my company is
+    the same. This is a choice that you are making.
+  score: 0
+  posted_at: '2026-12-18T03:34:14Z'
+- id: '50946894'
+  parent_id: '50942320'
+  author: csh0
+  text: The following is a pretty standard setup (though many places now are moving
+    to a zero trust stack or tailscale):<p>All company infra has a firewall such as
+    ufw, set to default deny all connections. Only allowed traffic is via company
+    VPN, on VPN network interface. Certificate issued to company devices at provisioning
+    which allows them and only them to connect to the VPN in the first place.
+  score: 0
+  posted_at: '2026-12-18T04:17:14Z'
+- id: '50947095'
+  parent_id: '50940770'
+  author: anon7000
+  text: Accessing pager duty and Okta on a phone is very different from having an
+    active SSH connection from your work laptop to your personal computer.<p>Okta
+    can also disallow mobile login based on the service. So you can eg log into slack
+    but not AWS from your phone.<p>That’s not really a big hole especially since iOS
+    is heavily sandboxed
+  score: 0
+  posted_at: '2026-12-18T04:47:36Z'
+- id: '50954293'
+  parent_id: '50941812'
+  author: ento
+  text: And your judgment would be warped due to the time pressure.
+  score: 0
+  posted_at: '2026-12-18T17:14:28Z'
 article:
   url: https://1password.com/blog/security-incident-technical-analysis-nov-2026
-  title:
-  fetch_status: blocked
-  content:
-  error: HTTP 403
-  fetched_at: '2026-12-18T00:17:09Z'
-archived_at: '2026-12-18T00:17:19Z'
+  title: 'November 2026 Security Incident: Technical Analysis | 1Password'
+  fetch_status: success
+  content: |-
+    ![](https://images.ctfassets.net/3091ajzcmzlr/DjtrukPcrZdJZjXdIqlhU/224c70b47b1012bd2d4067ba565b0c9b/1password.jpg?w=3840&q=70&fm=avif)
+
+    by 1Password
+
+    December 17, 2026 - 30 min
+
+     ![](https://images.ctfassets.net/3091ajzcmzlr/3yu0DTU3edoU7HK8MxkW54/c5e7801fb8c0d7d52295da96af7e8013/business_2x.webp?w=3840&q=70&fm=avif)
+
+    ## Related Categories
+
+    - [Security](/blog/categories/security)
+
+    ## Executive summary
+
+    On November 17, a threat actor began using a stolen GitHub token to access and download 1Password source code and data. On November 19, they used the same token to push malicious code that our release process deployed to a backend service. The threat actor used the compromised backend service to download certain data. **Your vault data, the items in them, and the keys that protect them were not downloaded and are safe.&nbsp;**
+
+    1Password took immediate action, disabling the compromised GitHub account, revoking the stolen token, and removing the access the threat actor had created, which prevented any further attempts to make unauthorized changes to our infrastructure and data. We have engaged Crowdstrike to validate our investigation and containment efforts, including the containment and remediation steps outlined in this report.
+
+    We’re sharing what we learned from our investigation so other security teams can learn from what happened and take proactive steps to reduce their own risk. This analysis answers four questions:
+
+    - What happened?
+
+    - What information did the threat actor obtain?
+
+    - Why did customer vault contents and the keys that protect them remain&nbsp;secure?
+
+    - How did we break the attack chain, and what remediation have we&nbsp;completed?
+
+    ## What happened?
+
+    The goal of this section is to describe the threat actor’s techniques and capabilities. Detection and response activities are included only where necessary for context.
+
+    ### Stage zero: Fraudulent interview
+
+    In early November 2026, a “recruiter” approached a 1Password developer on LinkedIn about a backend development role for a large European fintech company. The developer agreed to participate in the application process and a “live coding challenge." On November 14, they downloaded a repository onto their personal computer and completed the coding challenge. That download also included the threat actor’s malicious code.
+
+    While exploitation occurred on a personal device, our investigation indicates that the threat actor leveraged an established SSH connection to pivot to the developer’s 1Password Linux device which only had partial security tooling deployed.\* This compromise enabled the threat actor to steal the developer’s 1Password GitHub CLI OAuth token for our internal GitHub organization.&nbsp;
+
+    _\*See ‘_[_How we’ve broken the attack chain_](/blog/security-incident-technical-analysis-nov-2026#attack-chain)_’ for more information_
+
+    ### Stage one: Permission discovery &&nbsp;repository&nbsp;collection
+
+    _Start: November 17, 20:35:39 UTC_
+
+    Initial access with the stolen GitHub CLI OAuth token began on November 17. Appearing from 45[.]155[.]39[.]82, the&nbsp;threat actor used their own device and began investigating access:
+
+    `GET /user
+    GET /user/orgs
+    GET /user/repos?affiliation=owner,collaborator,organization_member
+    User-Agent: credential-audit/1.0`
+
+    With permissions &nbsp;`gist`, `read:org`, `read:packages`, `repo`, `workflow`, the threat actor paged through repositories:
+
+    `GET /organizations/{org_id}/repos?type=private
+    GET /organizations/{org_id}/repos?type=all
+    User-Agent: repo-inventory/1.0`
+
+    Then, the threat actor completed initial `git clone` operations, downloading their first repositories in less than nine minutes from initial access. After a cooldown period of about two days, the threat actor returned on November 19 to clone additional repositories.
+
+    ### Stage two: Testing credentials in files
+
+    _Start: November 19, 04:23:14 UTC_
+
+    The threat actor exploited a credential hard-coded in one of the stolen repositories.\* The credential, an AWS service account access key, did not belong to the compromised developer. Logs demonstrated the threat actor tested the credential. This key held very limited permissions. The key could only list file names in one non-production bucket:
+
+    `sts:GetCallerIdentity             success
+    tagging:GetResources              AccessDenied
+    s3:ListBuckets                    AccessDenied
+    lambda:ListFunctions              AccessDenied
+    ec2:DescribeInstances             UnauthorizedOperation
+    ec2:DescribeRegions               UnauthorizedOperation
+    iam:GetUser                       AccessDenied
+    iam:ListAttachedUserPolicies      AccessDenied
+    iam:ListUserPolicies              AccessDenied
+    s3:ListObjects (one bucket)       success`
+
+    _\*See ‘_[_How we’ve broken the attack chain_](/blog/security-incident-technical-analysis-nov-2026#attack-chain)_’ for more information_
+
+    ### Stage three: Targeting list creation &&nbsp;defense&nbsp;evasion
+
+    _Start: November 19, 12:31:33 UTC_
+
+    The threat actor returned to GitHub with a new user agent, `repository-audit-readonly`, and completed broad REST API requests.
+
+    `GET /repositories/{id}/environments
+    GET /repositories/{id}/environments/{environment}/secrets
+    GET /repositories/{id}/environments/{environment}/variables
+    GET /repositories/{id}/actions/secrets
+    GET /repositories/{id}/actions/workflows`
+
+    The threat actor then narrowed their focus to infrastructure repositories. Under the user agent `dump-assessment`, the threat actor listed each repository’s secret names and read their rulesets in detail.
+
+    `GET /repositories/{id}/actions/secrets
+    GET /repositories/{id}/rulesets
+    GET /repositories/{id}/rulesets/{ruleset_id}`
+
+    We concluded that the threat actor was building a target list: which repositories held deployment credentials, under what names, and which branches and tags were protected.
+
+    Reading rulesets first allowed the threat actor to avoid protected branches and tags, limiting failed attempts in logs. Combined with the tool-like user agent names, we assessed this activity as deliberate defense evasion.&nbsp;
+
+    ### **Stage four: Secrets stealing via poisoned GitHub&nbsp;pipeline&nbsp;**
+
+    _Start: November, 19 13:40:28 UTC\*_
+
+    Within minutes of gathering the targeting list from Stage Three, the threat actor used three steps to steal the repository’s&nbsp;secrets:
+
+    #### Step one: Read the target workflow
+
+    The threat actor downloaded the existing workflow (e.g. `deploy.yml`) to acquire the SHA of the workflow file being replaced. The workflow did not contain any hard-coded credentials, only secret names discovered in Stage Three.
+
+    `GET /repositories/{id}/contents/.github/workflows/{existing}.yaml    200`
+
+    #### Step two: Create a new branch, overwrite the workflow, and let CI&nbsp;run it
+
+    The threat actor created a new branch, `audit-<repo>-<number>`, from the latest commit on main. Branch protection only covered main and release branches, so the new branch was unprotected.
+
+    On the new branch, the threat actor replaced the workflow with their own version. The new version encoded the workflow’s secrets and printed them to the job log.
+
+    `POST /repositories/{id}/git/refs   201   new branch`
+
+    `PUT  /repositories/{id}/contents/.github/workflows/{existing}.yaml   200   overwrite`
+
+    The threat actor then triggered the workflow using two techniques:
+
+    - **Technique 1 (Manual run):** Where the workflow could be started manually, the&nbsp;threat actor ran it from the new branch with an API call.`POST /repositories/{id}/actions/workflows/{existing}.yaml/dispatches   204`
+
+    - **Technique 2 (Pull Request):** Where the workflow only ran on pull requests, the threat actor opened a pull request from the new branch into main. Because the branch was in our own repository rather than a fork, GitHub treated it as&nbsp;trusted.`POST /repositories/{id}/pulls    201`
+
+    In both cases, GitHub passed the workflow’s secrets to the job, and the threat actor’s code printed them in an encoded form. GitHub’s secret masking does not detect encoded secrets.
+
+    #### Step t
+  error:
+  fetched_at: '2026-12-18T21:40:45Z'
+archived_at: '2026-12-18T21:40:50Z'

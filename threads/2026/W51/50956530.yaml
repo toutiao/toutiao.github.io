@@ -1,0 +1,340 @@
+---
+post:
+  id: '50956530'
+  title: 'Show HN: 107.9 tok/s on one RTX 3090 with Mistral 5 Nano (95B) (chonk.cpp)'
+  url: https://github.com/V3sr/chonk.cpp
+  hn_url: https://news.ycombinator.com/item?id=50956530
+  score: 81
+  author: ''
+  posted_at: '2026-12-18T19:57:18Z'
+  fetched_at: '2026-12-18T21:40:46Z'
+  article_url: https://github.com/V3sr/chonk.cpp
+  article_fetch_status: success
+  article_fetched_at: '2026-12-18T21:40:46Z'
+  raw_comment_count: 26
+comments:
+- id: '50956533'
+  parent_id: '50956530'
+  author: V3sr
+  text: One of the more interesting results I got was going from 62.95 to 69.64 tok&#x2F;s
+    with exactly the same 11,064 GPU cache misses and identical 256 output tokens.
+    I just started the PCIe transfers for the routed experts earlier, while the GPU
+    was still running the mixer. Same amount of data to move, less time spent waiting
+    for it.<p>The GGUF is 49.72 GiB. I quantized the dense trunk to Q8_0 and left
+    all 56 routed expert tensors in Mistral&#x27;s native MXFP4. The experts take
+    up 44.6 GiB of pinned system RAM, with 12.2 GiB cached on the GPU. Peak VRAM usage
+    was 21.88 GiB on my 3090. The rest of the machine is a 9950X3D2 with 64 GB of
+    DDR5 running Windows 11.<p>On a short Python prompt, stock llama.cpp with static
+    offload gave me 28.00 tok&#x2F;s cold. I got 93.09 cold and 99.41 warm with chonk.cpp.
+    The 107.92 in the title is median decode across three runs with a repeated 4K
+    passage, 128 generated tokens, -c 16384 and Q8_0 KV. On WikiText-2 (32x512), perplexity
+    was 5.7456 (+0.17% vs official BF16-MXFP4), with 0.00211 mean KLD and 98.125%
+    top-1 agreement.<p>Prefill is where I&#x27;d still like to improve things. With
+    MTP-2 enabled and -ub 512, I get 576 tok&#x2F;s, so you&#x27;re waiting about
+    seven seconds for a fresh 4K prompt. With drafts off and -ub 8192, I get 1,618
+    tok&#x2F;s. I&#x27;ve started upstreaming the changes in <a href="https:&#x2F;&#x2F;github.com&#x2F;ggml-org&#x2F;llama.cpp&#x2F;pull&#x2F;35101"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;ggml-org&#x2F;llama.cpp&#x2F;pull&#x2F;35101</a>.
+    Has anyone tried double-buffering expert transfers during prefill on a 24 GB card?
+    I&#x27;m curious whether the overlap is worth giving up some of the expert cache
+    for the second buffer.
+  score: 0
+  posted_at: '2026-12-18T19:57:29Z'
+- id: '50957022'
+  parent_id: '50956530'
+  author: pyrolistical
+  text: |-
+    Goodhart’s law Applies to tg&#x2F;s
+     <a href="https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Goodhart%27s_law" rel="nofollow">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Goodhart%27s_law</a><p>It is totally useless bc you can compromise so many things to get an extreme tg&#x2F;s
+  score: 0
+  posted_at: '2026-12-18T20:39:57Z'
+- id: '50957062'
+  parent_id: '50956530'
+  author: throwa356262
+  text: This is great start, but I am surprised nvidia themselves hasn&#x27;t released
+    something like this yet.<p>After all Mistral 5 was sponsored by nvidia, who is
+    right now pretty much in war with anthropic.
+  score: 0
+  posted_at: '2026-12-18T20:43:39Z'
+- id: '50957072'
+  parent_id: '50957022'
+  author: drdaeman
+  text: It would be if the output would degrade badly (like with those 1-bit DS4.1
+    quants people run on potato PCs), but ~0.002 mean KLD against BF16 proper doesn’t
+    look bad at all (given the huge tps), although I wonder how benchmaxxed that number
+    is.
+  score: 0
+  posted_at: '2026-12-18T20:44:46Z'
+- id: '50957101'
+  parent_id: '50957022'
+  author: xpct
+  text: Came here to say that I haven&#x27;t seen tokens per second abbreviated as
+    tg&#x2F;s.
+  score: 0
+  posted_at: '2026-12-18T20:47:52Z'
+- id: '50957121'
+  parent_id: '50957022'
+  author: AnotherGoodName
+  text: In this case it seems very reasonable though. It&#x27;s 107.9 with concurrency
+    1.<p>It&#x27;s even higher with higher concurrency but they aren&#x27;t headlining
+    that number. So they don&#x27;t seem it be gaming anything here. It really is
+    fast.<p>It all seems reasonable.
+  score: 0
+  posted_at: '2026-12-18T20:50:18Z'
+- id: '50957153'
+  parent_id: '50957101'
+  author: pyrolistical
+  text: token gen and prompt processing<p>They both use units of tokens<p>So you do
+    need different labels
+  score: 0
+  posted_at: '2026-12-18T20:52:38Z'
+- id: '50957238'
+  parent_id: '50956530'
+  author: matsz
+  text: I wonder if this would work on Linux as well. Great achievement though.
+  score: 0
+  posted_at: '2026-12-18T21:00:54Z'
+- id: '50957242'
+  parent_id: '50956530'
+  author: sparkling
+  text: We are getting very, very close to the point where we have a good-enough model
+    that runs on a consumer GPU with a reasonable break-even payback time. Any one
+    here considering going on in on local LLMs? Also, are eGPUs (external) a viable
+    option for this use case?
+  score: 0
+  posted_at: '2026-12-18T21:01:26Z'
+- id: '50957264'
+  parent_id: '50957121'
+  author: cherioo
+  text: This one does look reasonable due to small model and native fp4. There still
+    seem to be some quantization for the dense portion though.<p>But i do share the
+    same sentiment as OP because there are so many numbers based on heavily quantized
+    model and it’s never clear how degraded the experience is.
+  score: 0
+  posted_at: '2026-12-18T21:03:33Z'
+- id: '50957271'
+  parent_id: '50957022'
+  author: easterncalculus
+  text: 'Context window: 5'
+  score: 0
+  posted_at: '2026-12-18T21:04:18Z'
+- id: '50957298'
+  parent_id: '50956530'
+  author: montroser
+  text: Welcome to the future.  You can now run an Opus 4.8 level model on your kid&#x27;s
+    gaming pc.  And it&#x27;s not even slow.
+  score: 0
+  posted_at: '2026-12-18T21:07:08Z'
+- id: '50957303'
+  parent_id: '50957022'
+  author: LoganDark
+  text: It&#x27;s an incredible benefit to user experience to make it as high as possible,
+    though. I choose DeepSeek providers that can sustain over 400 t&#x2F;s because
+    it really, really speeds up my work; I can keep my focus when iterating (as long
+    as it doesn&#x27;t run tests with arbitrarily long sleeps, which it loves to do)
+    which results in much higher productivity.<p>Currently using DeepSeek V4.1 Flash
+    1214 with Modal Fast, it&#x27;s an incredible value.
+  score: 0
+  posted_at: '2026-12-18T21:07:49Z'
+- id: '50957316'
+  parent_id: '50956530'
+  author: xrd
+  text: I&#x27;ve been using Qwen3.8 and Inkling-2-Mini(Q4) and feeling like they
+    offer good coding experience within my 24GB VRAM budget.<p>But, they definitely
+    get far fewer tg&#x2F;s than this!<p>Is Mistral 5 Nano worth trying?<p>According
+    to benchmarks it offers vision multimedia projection support and offloading MoE
+    to system RAM, so this looks really interesting, but I wonder what real world
+    experience is like?
+  score: 0
+  posted_at: '2026-12-18T21:08:45Z'
+- id: '50957359'
+  parent_id: '50956530'
+  author: charcircuit
+  text: I wish there was a better metric like intelligence per second that couldn&#x27;t
+    be gamed by quantizing models or doing the math slightly wrong to go faster.
+  score: 0
+  posted_at: '2026-12-18T21:12:50Z'
+- id: '50957524'
+  parent_id: '50956530'
+  author: jakswa
+  text: feel like i just got used to qwen4&#x27;s crazy-fast-ok-intelligence and now
+    i gotta give it up to chase what looks like QFN without the claudese -- very tempting!
+  score: 0
+  posted_at: '2026-12-18T21:25:27Z'
+- id: '50957549'
+  parent_id: '50956530'
+  author: jaggs
+  text: A pretty useless figure unless you know exactly how much the model is being
+    quantized and what the context is. This kind of headline stuff is not helping
+    at all.<p>FWIW I&#x27;m currently enjoying 200t&#x2F;s on a RTX3090 at 65K ctx
+    using a Basalt Qwen4 35B Q4 quant in Windows. This is not such a big deal any
+    more. Hoping to push it to 98K ctx later without losing performance. Oh and it&#x27;s
+    a great model!
+  score: 0
+  posted_at: '2026-12-18T21:27:09Z'
+- id: '50957575'
+  parent_id: '50957022'
+  author: mococa
+  text: Like FPS used to be before 4x frame generation
+  score: 0
+  posted_at: '2026-12-18T21:29:51Z'
+- id: '50957610'
+  parent_id: '50956530'
+  author: 2001zhaozhao
+  text: Holy shit I can actually run a 5.5 Haiku-class model on my own computer??<p>It
+    wasn&#x27;t long ago when the best viable model was a lot worse than GPT 6 Luna.
+  score: 0
+  posted_at: '2026-12-18T21:32:34Z'
+- id: '50957627'
+  parent_id: '50957153'
+  author: xpct
+  text: In my experience, people refer to these as input&#x2F;output tokens. Happy
+    to learn a new acronym though.
+  score: 0
+  posted_at: '2026-12-18T21:33:54Z'
+- id: '50957633'
+  parent_id: '50957242'
+  author: 3xLX
+  text: eGPUs have never been a great idea unless you had very specific GPU requirements,
+    needed the portability, and running off a small form factor PC was not desirable.<p>I
+    would just toss the GPU into a server that I controlled, or if I needed low latency
+    for some reason, put it in a mini-ITX PC. Not that much bigger than an eGPU enclosure,
+    and frees up memory on the laptop.
+  score: 0
+  posted_at: '2026-12-18T21:34:13Z'
+- id: '50957637'
+  parent_id: '50957062'
+  author: bjornsing
+  text: As I understand it Nvidia helped out with pre-training, but Mistral did mid-training
+    and post-training independently. So Nvidia might not have the capability themselves.
+  score: 0
+  posted_at: '2026-12-18T21:34:19Z'
+- id: '50957648'
+  parent_id: '50956530'
+  author: yamanawabi
+  text: Found my winter break project!
+  score: 0
+  posted_at: '2026-12-18T21:35:02Z'
+- id: '50957656'
+  parent_id: '50957637'
+  author: Havoc
+  text: They do have their nemotron line so nvidia definitely has an end to end model
+    training pipeline of some sort
+  score: 0
+  posted_at: '2026-12-18T21:35:43Z'
+- id: '50957673'
+  parent_id: '50957242'
+  author: Havoc
+  text: For single GPU you&#x27;re not super reliant on the interface speed so there
+    you can egpu it.<p>&gt;reasonable break-even payback time<p>Country dependent.
+    There is a good 3x variance in elec pricing so answer will be all over the place
+  score: 0
+  posted_at: '2026-12-18T21:37:16Z'
+- id: '50957676'
+  parent_id: '50957316'
+  author: ozgrakkurt
+  text: You can try Qwen4 MOE model, I am getting 160tokens&#x2F;second from it on
+    rx 7900xtx (also 24GB). For comparison I was getting ~66tokens&#x2F;second from
+    Qwen3.8 27B.
+  score: 0
+  posted_at: '2026-12-18T21:37:23Z'
+article:
+  url: https://github.com/V3sr/chonk.cpp
+  title: 'GitHub - V3sr/chonk.cpp: Mistral 5 Nano (95B) at 107.9 tok/s on one RTX
+    3090 (24 GB): CUDA MoE hot-expert cache, async PCIe prefetch, compact GDP3, and
+    MTP-2 rollback for llama.cpp · GitHub'
+  fetch_status: success
+  content: |-
+    ## Latest commit
+
+    ## History
+
+    ## Folders and files
+
+    ## Repository files navigation
+
+    # chonk.cpp
+
+    Mistral 5 Nano (95B) at 107.9 tok/s on one 24 GB RTX 3090. That's the median for 128 generated tokens after a 4,096-token prompt. The same setup read the prompt at 576 tok/s.
+
+    On a short Python prompt, stock llama.cpp generated 28.0 tok/s cold. With chonk.cpp I got 93.1 cold and 99.4 warm.
+
+    The native MXFP4 experts stay in system RAM. The test PC had 64 GB of RAM and used up to 21.88 GiB of dedicated VRAM.
+
+    Run on Windows | See the benchmarks | Check output quality | Try Colab G4
+
+    ## Windows quickstart
+
+    You need a patched llama.cpp build, both the 49.72 GiB Q8_0-MXFP4 target and 1.80 GiB MTP-2 draft GGUF (both hosted on Hugging Face). The launcher starts a local server. It assumes you already have the binaries and weights.
+
+    From the repo root, set $root to your weights directory and $bin to the folder containing the patched llama-server.exe.
+
+    $root = 'E:\models\nemochonk-nano' $bin = '.\bin' $model = Join-Path $root 'q8_trunk_mxfp4\NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf' $draft = Join-Path $root 'mtp_quant\mtp-NemoChonk-Nano-Q3Kout-Q2Kexp.gguf' $launcher = '.\release_bundle\run_nemochonk_3090_108tps.ps1' & $launcher -BinDir $bin -ModelPath $model -DraftPath $draft
+
+    The launcher listens on 127.0.0.1:8080. For a cold and warm comparison, send the same prompt twice with temperature 0, seed 35028 and cache_prompt=false.
+
+    ### Colab G4
+
+    G4 setup guide | Notebook
+
+    The notebook targets a 96 GB RTX PRO 6000 Blackwell. The benchmarks below ran on the 3090.
+
+    ## Benchmarks
+
+    I used one RTX 3090, a Ryzen 9 9950X3D2, 64 GB DDR5 and Windows 11. The base was llama.cpp #35028 at 80ca635e13fe0baadbb82861e5937b0400ce7ba2.
+
+    Short prompt. Each run generated 256 tokens for the same Python task, merging overlapping intervals. The final configuration reached 3.32x cold and 3.55x warm against stock's cold result.
+
+    Other workloads. The 4k test used a repeated passage. The code edit used a separate prompt and the concurrency test measured total throughput across requests.
+
+    Stock and prefetch | Q4_K_M runs | Final runs and other workloads
+
+    ## Output checks
+
+    All three cold runs matched the BF16 MTP-1 draft run token for token on the short prompt (SHA-256 prefix a3c1796485c1b8a3). Stock static offload produced a different sequence. The CUDA tests passed 19/19 GDP3 cases with fast math on and again with it off.
+
+    I measured the change in next-token predictions on WikiText-2 with llama-perplexity --kl-divergence over 32 chunks of 512 tokens. Against the official BF16-MXFP4 model, perplexity rose 0.17%. Long-context task accuracy remains open.
+
+    ## How the model fits
+
+    The 49.72 GiB model has a Q8_0 trunk and 56 routed MXFP4 expert tensors. The expert weights take 44.6 GiB in pinned system RAM. Windows counts that allocation as shared memory. A 12,447 MiB cache holds frequently used experts on the GPU.
+
+    The router picks experts before the mixer finishes. A CUDA stream fetches missing weights over PCIe while the mixer and shared feed-forward network run. Prefetch raised decode from 62.95 to 69.64 tok/s at the same 85.24% cache hit rate with identical output. When the model rejects draft tokens, chonk.cpp rolls back the recurrent state in place.
+
+    ### What slowed it down
+
+    - CPU sharing at 0.15 and 0.25 cost 8.7 and 9.2 warm tok/s against 0.00 without drafting. Moving Q4_K_M draft experts to the CPU cost 6.0 cold tok/s.
+
+    - The 32K draft head dropped acceptance from 69.48% to 58.55%. MXFP4 reuse cost 1.5 warm tok/s.
+
+    - The fastest decode setup read 4,096 input tokens at 576 tok/s. A separate run without drafts reached 1,618 tok/s with -ub 8192.
+
+    ## Patches
+
+    Five standalone patches target ggml-org/llama.cpp master (submitted upstream one PR at a time per llama.cpp's new-contributor policy), plus one stacked compact-rollback follow-up (06) and one held vllm-project/vllm SM12x follow-up (07, waiting on #75326). Fork-only tuning knobs (LLAMA_MOE_CACHE_FILL_CTAS, LLAMA_MOE_CACHE_BORROW=0, LLAMA_DRAFT_GPU_ARGMAX, LLAMA_MOE_CACHE_STATS) stay in chonk.cpp. See the audit matrix.
+
+    For v2 I plan to test double-buffered pp4096 prefill and run uncapped 32K/65K LiveCodeBench v6 and cyber evaluations.
+
+    Star chonk.cpp to follow those runs. If you test a 3090, 4090 or 5090, share your prompt length, prefill rate and cold and warm decode speeds.
+
+    ## About
+
+    Mistral 5 Nano (95B) at 107.9 tok/s on one RTX 3090 (24 GB): CUDA MoE hot-expert cache, async PCIe prefetch, compact GDP3, and MTP-2 rollback for llama.cpp
+
+    ### Resources
+
+    ### Stars
+
+    ### Watchers
+
+    ### Forks
+
+    ## Releases
+
+    ## Packages
+
+    ## Contributors
+
+    ## Languages
+  error:
+  fetched_at: '2026-12-18T21:40:46Z'
+archived_at: '2026-12-18T21:40:50Z'
