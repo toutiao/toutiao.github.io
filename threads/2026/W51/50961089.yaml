@@ -4,14 +4,14 @@ post:
   title: Gitlab.com now supports post-quantum SSH keys
   url: https://about.gitlab.com/blog/gitlabcom-now-supports-post-quantum-ssh/
   hn_url: https://news.ycombinator.com/item?id=50961089
-  score: 105
+  score: 230
   author: ''
   posted_at: '2026-12-19T03:32:27Z'
-  fetched_at: '2026-12-19T11:37:20Z'
+  fetched_at: '2026-12-19T16:38:51Z'
   article_url: https://about.gitlab.com/blog/gitlabcom-now-supports-post-quantum-ssh/
   article_fetch_status: success
   article_fetched_at: '2026-12-19T11:37:20Z'
-  raw_comment_count: 10
+  raw_comment_count: 36
 comments:
 - id: '50962273'
   parent_id: '50961089'
@@ -104,10 +104,331 @@ comments:
 - id: '50964006'
   parent_id: '50963986'
   author: stcg
-  text: AFAIK, while yubikey&#x27;s firmware is written once, Nitrokey&#x27;s firmware
+  text: AFAIK, whereas yubikey&#x27;s firmware is written once, Nitrokey&#x27;s firmware
     <i>can</i> be updated
   score: 0
   posted_at: '2026-12-19T11:24:28Z'
+- id: '50964076'
+  parent_id: '50962990'
+  author: N19PEDL2
+  text: 'It is worth noting that the EU Cybersecurity Agency&#x27;s ECCG Agreed Cryptographic
+    Mechanisms document version 3.0, published on December 3, explicitly recommends
+    ML-DSA-87 and ML-DSA-65 for digital signature and omits ML-DSA-44.<p>The document
+    is available here: <a href="https:&#x2F;&#x2F;certification.enisa.europa.eu&#x2F;publications&#x2F;eucc-guidelines-cryptography_en"
+    rel="nofollow">https:&#x2F;&#x2F;certification.enisa.europa.eu&#x2F;publications&#x2F;eucc-guid...</a>'
+  score: 0
+  posted_at: '2026-12-19T11:38:16Z'
+- id: '50964192'
+  parent_id: '50961089'
+  author: rblaubaer
+  text: One thing to distinguish here is supporting post-quantum algorithms versus
+    enforcing them. The recommended SSH configuration still permits classical algorithms
+    as fallbacks. For environments with mandatory PQ requirements, I&#x27;d rather
+    have the connection fail than silently fall back.
+  score: 0
+  posted_at: '2026-12-19T12:00:59Z'
+- id: '50964348'
+  parent_id: '50962990'
+  author: adrian_b
+  text: ML-DSA-44, even when combined with P-256 or Ed25519, is weaker against classic
+    attacks than the 4096-bit RSA keys that have been supported for decades by OpenSSH,
+    so they can be used even with ancient non-updated computers.<p>Thus I do not see
+    any justification whatsoever for the use of ML-DSA-44 host or client keys. It
+    is a bigger, slower and weaker digital signature than what was available even
+    in ancient OpenSSH versions.<p>The next version of OpenSSH will provide ML-DSA-87
+    combined with P-384, which at least is a stronger digital signature, not only
+    a bigger and slower one. The sizes of digital signatures and public keys are somewhat
+    less than double for ML-DSA-87 in comparison with ML-DSA-44, so the difference
+    between them is less than the difference between ML-DSA-44 and ECDSA or EdDSA.<p>Thus
+    in my opinion, the transition to ML-DSA should be done only when the next OpenSSH
+    version arrives, and then to composite signatures including ML-DSA-87. No quantum
+    computers will exist before that.<p>Anyone anxious that host or client keys using
+    P-256 or Ed25519 can already be broken today by someone willing to spend several
+    hundred million $, can regenerate the host and client keys to use 4096-bit RSA
+    keys, which will become vulnerable to quantum computers only in a relatively distant
+    future, some years after the first working quantum computers.<p>To have a preview
+    of how big and slow digital signatures will behave, I have regenerated some host
+    and client SSH keys to use 7680-bit RSA. For interactive SSH use, I see no noticeable
+    effect. The new SSH connections are still established almost instantaneously.<p>Unfortunately,
+    I expect that ML-DSA-87 will be worse than that, but I doubt that it would matter
+    at a human time scale. For SSH scripts that execute remote commands, perhaps there
+    will be a measurable effect when using ML-DSA-87, but there are several methods
+    to avoid executing single commands over SSH and aggregate them to use a single
+    connection.<p>A future generation of Intel CPUs, presumably arriving in 2028,
+    will include a new instruction for computing NTT (number-theoretic transform),
+    which should accelerate both ML-KEM and ML-DSA. Presumably AMD will also add it,
+    if not already in Zen 7 at least in Zen 8. Thus in the future the main disadvantage
+    of ML-KEM and ML-DSA should remain the extra data transferred, and not the CPU
+    execution time.
+  score: 0
+  posted_at: '2026-12-19T12:26:28Z'
+- id: '50964413'
+  parent_id: '50961089'
+  author: bluerooibos
+  text: Nicely done, GitLab!
+  score: 0
+  posted_at: '2026-12-19T12:35:28Z'
+- id: '50964714'
+  parent_id: '50963862'
+  author: adrian_b
+  text: The OpenSSH repository already includes the implementation for &quot;ssh-mldsa87-p384&quot;,
+    so it should be available in the next OpenSSH version.<p>&quot;ssh-mldsa44-ed25519&quot;
+    is weaker than &quot;ssh-rsa&quot; with a 4096-bit size and no better than &quot;ecdsa-sha2-nistp521&quot;
+    or &quot;ssh-rsa&quot; with a size of 3072-bit, even when assuming out of an abundance
+    of caution that NSA, Anthropic and OpenAI know a practical subexponential algorithm
+    for breaking elliptic curve cryptography.<p>Thus generating &quot;ssh-mldsa44-ed25519&quot;
+    host or client keys has no advantages and only disadvantages.<p>When they will
+    be available, in at most a few months, &quot;ssh-mldsa87-p384&quot; keys are the
+    right choice for long-term quantum-resistant host and client SSH keys.<p>It is
+    likely that P-384 digital signatures have become much weaker than ML-DSA-65, not
+    only than ML-DSA-87, but even if that were true, a composite signature guards
+    not only against brute-force attacks, for which P-384 could be weaker than expected,
+    but also against implementation bugs in only one of the signatures, because it
+    is likely that at least some of the early implementations of ML-DSA-87 or ML-DSA-65
+    will be buggy.
+  score: 0
+  posted_at: '2026-12-19T13:19:48Z'
+- id: '50964731'
+  parent_id: '50962273'
+  author: LtWorf
+  text: They don&#x27;t even support sha256 for git…
+  score: 0
+  posted_at: '2026-12-19T13:22:39Z'
+- id: '50964763'
+  parent_id: '50963862'
+  author: throw0101d
+  text: '&gt; <i>So ssh-mldsa44-ed25519 is the only &quot;post-quantum&quot; standard
+    supported at the moment for the SSH keys</i><p>As discussed ~2 weeks ago, the
+    development branch added &quot;ssh-mldsa87-p384&quot;:<p>* <a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50781297">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50781297</a><p>So
+    &quot;10.7&quot; (&quot;11.0&quot;?) will have one more option.'
+  score: 0
+  posted_at: '2026-12-19T13:26:42Z'
+- id: '50964803'
+  parent_id: '50961089'
+  author: layer8
+  text: "&gt; protect Git over SSH from future quantum attacks<p>Yeah, I don’t think
+    that these will be happening within the next couple of years."
+  score: 0
+  posted_at: '2026-12-19T13:32:58Z'
+- id: '50964907'
+  parent_id: '50964731'
+  author: captn3m0
+  text: 'In public preview from 2 weeks ago: <a href="https:&#x2F;&#x2F;blog.github.com&#x2F;changelog&#x2F;2026-12-03-sha-256-git-repositories-are-now-in-public-preview&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;blog.github.com&#x2F;changelog&#x2F;2026-12-03-sha-256-git-rep...</a>'
+  score: 0
+  posted_at: '2026-12-19T13:45:58Z'
+- id: '50964966'
+  parent_id: '50961089'
+  author: plagiarist
+  text: And they won&#x27;t accept attacker-supplied keys for arbitrary accounts,
+    right? Right?<p><a href="https:&#x2F;&#x2F;www.kroll.com&#x2F;en&#x2F;publications&#x2F;cyber&#x2F;two-gitlab-vulnerabilities-impacting-ce-ee"
+    rel="nofollow">https:&#x2F;&#x2F;www.kroll.com&#x2F;en&#x2F;publications&#x2F;cyber&#x2F;two-gitlab-vulne...</a>
+  score: 0
+  posted_at: '2026-12-19T13:52:27Z'
+- id: '50964987'
+  parent_id: '50961089'
+  author: deknos
+  text: Why does no one use SLH-DSA? That would, at least for signing, eliminate the
+    need for anything else (if there&#x27;s no implementation bug, which is the same
+    or more for lattices).<p>Especially for Git or SSH i would have thought, this
+    makes sense.
+  score: 0
+  posted_at: '2026-12-19T13:54:46Z'
+- id: '50965196'
+  parent_id: '50964006'
+  author: bradfa
+  text: |-
+    But is that a good thing?
+    Honest question. I’m not sure what the right answer is and probably it is “it depends.”
+  score: 0
+  posted_at: '2026-12-19T14:17:18Z'
+- id: '50965226'
+  parent_id: '50961089'
+  author: dankobgd
+  text: they will be protected from all the influencer twitter scammers
+  score: 0
+  posted_at: '2026-12-19T14:21:13Z'
+- id: '50965421'
+  parent_id: '50961089'
+  author: nerdypepper
+  text: tangled too! (7th December 2026) <a href="https:&#x2F;&#x2F;tangled.org&#x2F;blog&#x2F;pq-ssh-keys&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;tangled.org&#x2F;blog&#x2F;pq-ssh-keys&#x2F;</a>
+  score: 0
+  posted_at: '2026-12-19T14:41:32Z'
+- id: '50965460'
+  parent_id: '50965421'
+  author: martinjc
+  text: For the hobby developer, would you use forgejo or tangled? And why?
+  score: 0
+  posted_at: '2026-12-19T14:45:52Z'
+- id: '50965545'
+  parent_id: '50964987'
+  author: layer8
+  text: It’s also less likely to be broken than lattice-based PQC.
+  score: 0
+  posted_at: '2026-12-19T14:54:17Z'
+- id: '50965591'
+  parent_id: '50964714'
+  author: Bender
+  text: 'Is ssh-mldsa44-ed25519 weaker than ed25519?<p>Golang&#x27;s crypto will be
+    adding the stronger version soon. [1] <i>if anyone cares.</i><p><i>ssh: add the
+    ssh-mldsa87-p384 composite algorithm</i><p>[1] - <a href="https:&#x2F;&#x2F;go-review.googlesource.com&#x2F;c&#x2F;crypto&#x2F;+&#x2F;868638"
+    rel="nofollow">https:&#x2F;&#x2F;go-review.googlesource.com&#x2F;c&#x2F;crypto&#x2F;+&#x2F;868638</a>'
+  score: 0
+  posted_at: '2026-12-19T14:58:39Z'
+- id: '50965739'
+  parent_id: '50964987'
+  author: gavinhoward
+  text: 'Disclaimer: I am building a VCS, though to compete in a different niche than
+    Git.<p>Disclaimer 2: I&#x27;ve chosen to use SLH-DSA in my VCS. Against all other
+    (excellent) recommendations.<p>SLH-DSA has two HUGE disadvantages compared to
+    ML-DSA: signature sizes and verification times. [1] (Sorry that the best post
+    I could find is AI-generated.)<p>First of all, a signature verification time 40
+    times more than ML-DSA is almost guaranteed to be infeasible; that is nearly DoS
+    territory. Not to mention a signing cost of <i>14,000 times!</i> Both of these
+    put together means that SLH-DSA is at least infeasible for SSH signatures, which
+    happen often and have about equal amounts of signing and verification.<p>Second,
+    signatures are about 3, 5, or 6 times bigger. That is infeasible to store if you
+    are signing every commit (as I do in Git).<p>So yeah, my choice of SLH-DSA makes
+    no sense at first glance, and I highly suggest you don&#x27;t use it.<p>So why
+    am I going to use it?<p>Because I have reason to believe that we live in a Minicrypt
+    world, not a Cryptomania world. [2] And in a Minicrypt world, symmetric encryption
+    is the only thing that works. But my reason to believe is not something I suggest
+    anyone else believe because it is solely based on a gut feeling and some research,
+    and I know I might be crazy.<p>Also, lattice-based crypto is not as well-proven
+    as hash-based crypto. Because code signatures have to be long-lasting, able to
+    provide assurance through decades, I believe SLH-DSA is better for my use case.<p>And
+    finally, code signatures are &quot;sign once, verify many,&quot; reducing the
+    impact of the absolutely ludicrous signing cost.<p>That said, I have had to make
+    some compromises. First, I am waiting for NIST SP 800-230 [3] to be approved because
+    the signatures are smaller and faster, and an individual developer is unlikely
+    to sign more than 2^24 commits in his&#x2F;her lifetime. Second, to reduce that
+    possibility even further, and to reduce storage requirements, my VCS will have
+    developers sign <i>groups</i> of commits instead of every commit. In essence,
+    a whole PR will be signed instead of each individual commit.<p>[1]: <a href="https:&#x2F;&#x2F;hadamard.com&#x2F;c&#x2F;ml-dsa-vs-slh-dsa-signatures-compared&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;hadamard.com&#x2F;c&#x2F;ml-dsa-vs-slh-dsa-signatures-compared...</a><p>[2]:
+    <a href="https:&#x2F;&#x2F;blog.computationalcomplexity.org&#x2F;2004&#x2F;06&#x2F;impagliazzos-five-worlds.html"
+    rel="nofollow">https:&#x2F;&#x2F;blog.computationalcomplexity.org&#x2F;2004&#x2F;06&#x2F;impagliazzo...</a><p>[3]:
+    <a href="https:&#x2F;&#x2F;nvlpubs.nist.gov&#x2F;nistpubs&#x2F;SpecialPublications&#x2F;NIST.SP.800-230.ipd.pdf"
+    rel="nofollow">https:&#x2F;&#x2F;nvlpubs.nist.gov&#x2F;nistpubs&#x2F;SpecialPublications&#x2F;NIST.S...</a>'
+  score: 0
+  posted_at: '2026-12-19T15:11:16Z'
+- id: '50965802'
+  parent_id: '50965460'
+  author: bombcar
+  text: Forgejo “works” as a personal GitHub but I’m not sure it would be “worth”
+    it for a hobby developer unless you like playing around with that kind of thing.<p>For
+    a small group it combines well with wireguard or tail scale for free.
+  score: 0
+  posted_at: '2026-12-19T15:17:36Z'
+- id: '50965842'
+  parent_id: '50961089'
+  author: hojojojo
+  text: I feel like it takes a special form of delusion to watch the last few months
+    of attacks and then worry about a PQC software key instead of asking why you haven&#x27;t
+    switched to actually using the -SK keys (or pkcs11&#x2F;gpg-card) even if you
+    are starting today with EC256 and the most recent revelations about it.
+  score: 0
+  posted_at: '2026-12-19T15:20:31Z'
+- id: '50965870'
+  parent_id: '50961089'
+  author: kerbiq
+  text: Post-quantum SSH on GitLab is interesting to me right now, since I&#x27;m
+    working on post-quantum proofs via Algorand State Proofs myself. I&#x27;d use
+    it once it&#x27;s really stable.
+  score: 0
+  posted_at: '2026-12-19T15:23:17Z'
+- id: '50965942'
+  parent_id: '50965591'
+  author: t9tokenbudget
+  text: 'Not weaker than plain ed25519, no. It&#x27;s a hybrid, both halves have to
+    verify, so a classical attacker still has to break the Ed25519 part. Where adrian_b
+    has a point is the margin: ML-DSA-44 is the smallest parameter set, so if you
+    want PQ cover with real headroom you&#x27;d wait for the 87&#x2F;P-384 version
+    instead of treating this as the end state.'
+  score: 0
+  posted_at: '2026-12-19T15:28:16Z'
+- id: '50966024'
+  parent_id: '50964348'
+  author: thephyber
+  text: "&gt; No quantum computers will exist before that.<p>Quantum computers already
+    exist. The only questions are: how many qubits? and what is the error rate? Then
+    those need to be applied to how they can be used to weaken or attack the various
+    algos.<p>Also, how can you possibly know when quantum computers of sufficient
+    compute will show up? Most of them are owned by companies who selectively report
+    their progress and who are not likely to publicly report anything if there was
+    a breakthrough so massive as to cause national security issues.<p>The problem
+    I have with this comment is that it is so confident about facts it shouldn&#x27;t
+    be confident about."
+  score: 0
+  posted_at: '2026-12-19T15:35:01Z'
+- id: '50966092'
+  parent_id: '50965942'
+  author: Bender
+  text: |-
+    Makes sense.  For my handful of hobby nodes it is trivial to update so for now I moved from ed25519 to:<p>server:<p><pre><code>    HostKey &#x2F;etc&#x2F;ssh&#x2F;ssh_host_mldsa44_ed25519_key
+        HostKeyAlgorithms ssh-mldsa44-ed25519
+        PubkeyAcceptedAlgorithms ssh-mldsa44-ed25519
+        CASignatureAlgorithms ssh-mldsa44-ed25519
+        KexAlgorithms mlkem768x25519-sha256
+        Ciphers chacha20-poly1305@openssh.com
+        MACs hmac-sha2-512-etm@openssh.com
+
+    </code></pre>
+    client:<p><pre><code>    Host *
+        KexAlgorithms mlkem768x25519-sha256
+        HostKeyAlgorithms ssh-mldsa44-ed25519
+        PubkeyAcceptedAlgorithms ssh-mldsa44-ed25519
+        Ciphers chacha20-poly1305@openssh.com
+        MACs hmac-sha2-512-etm@openssh.com
+    </code></pre>
+    And my SSH Chat server supports ssh-mldsa44-ed25519 + ssh-ed25519 until Go completes the support for ssh-mldsa87-p384 composite at which point it will support all 3.
+  score: 0
+  posted_at: '2026-12-19T15:39:45Z'
+- id: '50966148'
+  parent_id: '50966024'
+  author: uobytx2
+  text: They selectively report their progress? I was under the impression that quantum
+    computing has largely sunk so much money and has provided basically zero utility,
+    and they have been desperate to report any tiny increment that might get them
+    press so their funding doesn’t dry up.
+  score: 0
+  posted_at: '2026-12-19T15:44:44Z'
+- id: '50966473'
+  parent_id: '50966024'
+  author: adrian_b
+  text: Nobody has ever shown a quantum computer that can truly solve a practical
+    problem.<p>There have been many claims but they were debunked.<p>The somewhat
+    plausible estimates from IBM and the like are that such quantum computers might
+    exist around 2029, in a couple of years from now. Certainly not in the following
+    3 months.<p>Even when working quantum computers will exist, it is likely that
+    at least several years, if not at least a decade, will be needed until big enough
+    quantum computers will exist to break RSA and Diffie-Hellman with sizes of 3072
+    bits or more, which has been the minimum recommendation for a long time. Elliptic
+    curve cryptography will fall to quantum computers much earlier.<p>As to whether
+    NSA has a secret technology for making quantum computers that is at least 3 years
+    in advance in comparison with publicly known technology, this is of course possible,
+    but very unbelievable.<p>I can easily believe that NSA has known for at least
+    a decade some subexponential algorithm for breaking elliptic curve cryptography,
+    and it was kept secret. Discovering such algorithms is not impossible for the
+    many competent mathematicians employed by NSA, and maintaining the secrecy about
+    them would also not be a problem.<p>On the other hand, no US governmental agency
+    or institution is likely to be able to invent the kind of technologies needed
+    to make better qubits, and also be able to build adequate secret manufacturing
+    facilities for them, in such a manner as to have years of advance over the publicly-known
+    research.<p>In any case, even if some kind of working quantum computer would exist
+    right now, transitioning to weak ML-DSA-44 keys would not be helpful.<p>Up-to-date
+    SSH clients and Internet browsers have already used for some time hybrid key exchange
+    algorithms with ML-KEM-768, whenever the server supports them. So SSH server and
+    Web server software should be updated, and nothing more is needed for quantum-resistant
+    protection against recording communication sessions for later decryption.<p>Even
+    if NSA had a hidden quantum computer, which is already hard to believe, the probability
+    that it already is such an immense quantum computer that could break 4096-bit
+    RSA keys, and it could also do it in less time than it will pass until the next
+    OpenSSH version, i.e. a few months, when OpenSSH will provide for the first time
+    keys with high resistance against both classic and quantum attacks, is truly negligible.
+  score: 0
+  posted_at: '2026-12-19T16:06:59Z'
 article:
   url: https://about.gitlab.com/blog/gitlabcom-now-supports-post-quantum-ssh/
   title: GitLab.com now supports post-quantum SSH keys
@@ -199,4 +520,4 @@ article:
     topics:\n\n- [features](/blog/tags/features/)\n- [product](/blog/tags/product/)"
   error:
   fetched_at: '2026-12-19T11:37:20Z'
-archived_at: '2026-12-19T11:37:23Z'
+archived_at: '2026-12-19T16:39:13Z'

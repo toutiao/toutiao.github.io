@@ -1,0 +1,208 @@
+---
+post:
+  id: '50924597'
+  title: Making Firecracker Deterministic
+  url: https://trigger.dev/blog/deterministic-firecracker-vms
+  hn_url: https://news.ycombinator.com/item?id=50924597
+  score: 86
+  author: ''
+  posted_at: '2026-12-16T19:22:23Z'
+  fetched_at: '2026-12-19T16:38:54Z'
+  article_url: https://trigger.dev/blog/deterministic-firecracker-vms
+  article_fetch_status: success
+  article_fetched_at: '2026-12-19T16:38:54Z'
+  raw_comment_count: 9
+comments:
+- id: '50962958'
+  parent_id: '50924597'
+  author: cors-fls
+  text: 'It reminded me of RewindVM [1] which is a similar project. If I understand
+    correctly, the difference is that RewindVM patches KVM directly instead of Firecracker.<p>I
+    am not knowledgeable enough to compare them but RewindVM seems simpler to use.<p>1:
+    <a href="https:&#x2F;&#x2F;rewindvm.dev&#x2F;" rel="nofollow">https:&#x2F;&#x2F;rewindvm.dev&#x2F;</a>'
+  score: 0
+  posted_at: '2026-12-19T08:28:41Z'
+- id: '50963435'
+  parent_id: '50962958'
+  author: 1stvamp
+  text: |-
+    Hi there.<p>I&#x27;m the author of the DST article and while I&#x27;d say they&#x27;re very similar DST is a technique that you can apply to any software to find bugs that otherwise would only ever appear in the wild, especially when combined with other correctness validation techniques lie property based testing, formal validate (like TLA) and good old fuzzing which is especially useful when it comes to system level components like hypervisors and the kernel.<p>Making Firecracker and the kernel perform repeatedly in the same deterministic way together is a way to avoid situations that would even need a rollback or repeat, especially at the kernel module level like KVM.<p>Rewind is interesting though, I&#x27;ve seen it crop up in the research I regularly do on what everyone is doing across the virtualization and high density compute landscape.<p>Patching KVM is an approach I&#x27;d considered for several situations, but right now KVM and needed virtualization APIs (like Nitro on AWS) are the top target for escapes from microVMs like Firecracker and Cloud Hypervisor, and any extra layer of replaying instructions (which could cause extra faults raised to different underlying virt instructions) is another potential exit.
+    So my approach when there&#x27;s been need to is to small patches against Firecracker and that I work to upstream (one landed last week and I&#x27;m working on a few others as I go), small targeted eBPF filter programs a level above, and and some very light KVM tracepoints were bpf hooks aren&#x27;t available.<p>To be clear the Firecracker patches and kernel patches we built for use with OpenThesis in the post are only ever used when running the DST workflow in CI (and nightlies). The small group of kernel patches are additive and turned by default unless the system is booted with a flag (or kexec&#x27;d), and we don&#x27;t ship the DST patches in our production Firecracker builds.
+  score: 0
+  posted_at: '2026-12-19T09:46:22Z'
+- id: '50963474'
+  parent_id: '50924597'
+  author: mmnfrdmcx
+  text: |-
+    We are using smolVM [1] for our project [2]. I am not afiliated with smolVM apart from using it, but I can very highly recommend it, incredibly stable and deterministic and incredibly fast moving. I reported 2 bugs upstream and both times they got fixed within 48 hours with a release.<p>1: <a href="https:&#x2F;&#x2F;github.com&#x2F;smol-machines&#x2F;smolvm" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;smol-machines&#x2F;smolvm</a>
+    2: <a href="https:&#x2F;&#x2F;github.com&#x2F;causalens-labs&#x2F;computronium" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;causalens-labs&#x2F;computronium</a>
+  score: 0
+  posted_at: '2026-12-19T09:53:44Z'
+- id: '50963729'
+  parent_id: '50963474'
+  author: 1stvamp
+  text: Hi!<p>Yeah smolVM is a great project, makes microVMs, especially cross-platform,
+    incredibly easy to setup and use, and Smol Machines&#x27; declarative machine
+    and network config makes allow you to bring up machines and network configs in
+    a reproducible way, though it&#x27;s not the same &quot;determinism&quot; as the
+    Deterministic Simulation Testing in my post.<p>With DST we&#x27;re ensuring that
+    the software hypervisor managing the microVM (Firecracker) and our dad on (fcrun)
+    are performing correctly in a swathe of situations you wouldn&#x27;t come into
+    contact with except in the wild with actual customer workloads running on it.<p>I
+    don&#x27;t know if Smol Machines do DST with smolVM but if they ever release any
+    details I will consume it like a puppy on a dropped hotdog.<p>I&#x27;ve even cribbed
+    a few ways of harnessing Firecracker in our fcrun daemon that smolVM does, and
+    again I&#x27;m a massive fan of the project and the folks behind it.
+  score: 0
+  posted_at: '2026-12-19T10:39:30Z'
+- id: '50963881'
+  parent_id: '50924597'
+  author: arcza
+  text: Good write up albeit a bit long.<p>We love Firecracker at my startup ( <a
+    href="https:&#x2F;&#x2F;corelatency.com" rel="nofollow">https:&#x2F;&#x2F;corelatency.com</a>
+    ) and use it heavily for our Flash VM cloud.
+  score: 0
+  posted_at: '2026-12-19T11:02:37Z'
+- id: '50963917'
+  parent_id: '50963881'
+  author: 1stvamp
+  text: Thanks for the feedback.<p>Yeah it turned out longer than I initially wanted
+    but I also wanted to give depth and detail to doing the actual testing on real
+    hardware with real bugs rather than it looking like some LLM slop piece cribbed
+    off Wikipedia pages and Antithesis docs.
+  score: 0
+  posted_at: '2026-12-19T11:09:06Z'
+- id: '50964691'
+  parent_id: '50963474'
+  author: chrisweekly
+  text: Yeah smolvm is awesome. Computronium looks like a cool project and a good
+    use case for smolvm.
+  score: 0
+  posted_at: '2026-12-19T13:17:17Z'
+- id: '50965943'
+  parent_id: '50963435'
+  author: otterley
+  text: "&gt; I&#x27;m the author of the DST article<p>This claim troubles me. When
+    I compare the writing in the article and the writing here, they are quite different.
+    Claude’s fingerprints are impossible to hide.<p>From what I can tell, you are
+    already a capable writer. Why have an LLM write for you and then falsely claim
+    authorship? It’s like claiming authorship of someone’s novel when though you’re
+    just the editor."
+  score: 0
+  posted_at: '2026-12-19T15:28:20Z'
+- id: '50965978'
+  parent_id: '50963917'
+  author: otterley
+  text: "“Five ways to drive the virtual clock, and which one won” is a dead giveaway
+    that you did not write it. LLM slop, especially produced by Claude, is inextricably
+    woven throughout the text. It’s not something you can eliminate through light
+    editing, much like you can’t eliminate mold in your house by painting over it."
+  score: 0
+  posted_at: '2026-12-19T15:31:14Z'
+article:
+  url: https://trigger.dev/blog/deterministic-firecracker-vms
+  title: Making Firecracker deterministic | Trigger.dev
+  fetch_status: success
+  content: "Code that runs on Firecracker is tricky to debug.\n\nEvery guest (the
+    system running inside a VM) reads time and randomness from the host, so a timing
+    bug can turn up once in a few thousand runs.\n\nAt Trigger.dev we run tasks in
+    Firecracker microVMs (small, fast-booting virtual machines, or VMs).\n\nOn each
+    machine, a program we wrote called fcrun (Firecracker run, get it?) manages these
+    microVMs: it starts them, snapshots them, pauses them and restores them.\n\nWe
+    wanted to be able to test for these obscure bugs, so we set out to run Firecracker
+    in a deterministic way as part of our testing process.\n\nBefore we did this,
+    if we ran the same binary with the same inputs, two runs could turn out differently
+    because of time and randomness coming from the host.\n\nNow time comes from a
+    virtual clock that ticks the same way on every run, and everything random (including
+    when our tests kill the daemon) comes from a seed: a single number, like 42. If
+    we run the same code with the same inputs and the same seed, on the same host
+    kernel and CPU model, we get byte-for-byte the exact same run: across our five-workload
+    test matrix, every snapshot of guest memory, the serial console and the whole
+    exploration tree came out identical on every run.\n\n(Note: There's still one
+    8-byte mystery in a daemon test outside that matrix. I'll get to that later.)\n\nSo
+    when a test fails, the seed is all we need to reproduce it, as long as the binaries
+    and inputs stay the same. We can replay the failure as many times as we like while
+    we find the bug, then run the same seed against the fix.\n\nTo do this we had
+    to work through 43 sources of nondeterminism, many of them places where host time
+    or host randomness reached the guest.\n\nSo far, this deterministic simulation
+    testing (DST) has helped us find 2 real bugs in our VM runtime that ordinary tests
+    hadn't hit. Here's one of them.\n\n## Killing the daemon mid-create left a 1 GiB
+    disk file behind\n\nIf fcrun's daemon was killed at the wrong moment while creating
+    a VM, it left a sparse 1 GiB overlay file on disk that nothing would ever clean
+    up.\n\nTo create a VM, fcrun's daemon first makes a directory for it on disk,
+    then starts Firecracker. If the daemon is SIGKILLed (the \"die right now\" signal,
+    which leaves no chance to tidy up) between those two steps, the directory is left
+    half set up. When the daemon restarts, it's meant to clean up any half-finished
+    create, and it did, except for the directory. Inside it: a sparse copy of the
+    1 GiB overlay (the VM's writable disk layer; sparse, so far smaller on disk),
+    which nothing would ever come back for.\n\nIn one replay, the daemon was killed
+    just 110 µs of virtual time after the create request went out, and the VM's directory
+    and its 1 GiB disk file stayed on the machine for good.\n\nSeed 49 replay at dfx.kill_pct=20:
+    the create, the SIGKILL 110 virtual µs later, the restart at +37 ms, and a directory
+    nothing listed.\n\nTo find bugs like this, one of our tests (a driver called dfx)
+    deliberately kills the daemon at points picked by the seed, 15 to 40 times per
+    run, 6 to 18 of them while it's creating or deleting a VM. With its default settings,
+    that test never hit this bug. We first saw it by accident, in 3 runs of daemons
+    we'd broken on purpose, with changes nowhere near the code that creates VMs. Changing
+    the binary changes the order things happen in, and the window for this bug is
+    tiny, so those small changes happened to land a kill inside it. Once we knew where
+    to look, we aimed the kills at the intent record, the note the daemon writes during
+    a create before it starts Firecracker:\n\n0 of 52 default runs; 1 of 10 seeds
+    (42 to 51) at dfx.kill_pct=20, about 40 in-flight kills per run; 5 of 6 seeds
+    (42 to 47) with dfx.aim=intent.\n\nEvery replay set (2 runs of the same seed)
+    was identical across every digest the test harness compares (13 hashes, and every
+    gating one must match for a pass; more below), and both runs left the same directory
+    behind at the same point. So DST didn't find this bug on its own. What it gave
+    us was a seed that hits it every time:\n\nOne caveat: in the daemon tests, fcrun
+    runs inside a deterministic VM and talks to a fake Firecracker, instead of starting
+    real VMs of its own. That's enough to catch the leftover directory, because the
+    daemon dies before it would have started Firecracker. What makes the test repeatable
+    is the real Firecracker and KVM running the VM that fcrun sits in.\n\nWe fixed
+    it by making the restarted daemon delete the directory too. Then we ran the same
+    seeds again: the ones that left a directory behind before the fix didn't after
+    it. It isn't a perfect before-and-after, which I'll come back to. First, here's
+    how we made a VM replay like that.\n\n## Why we built DST ourselves\n\nTasks on
+    Trigger.dev can wait for months. When a task waits, our platform can snapshot
+    its microVM and free up the machine. When it's time to carry on, it restores the
+    snapshot, and the task will pick up exactly where it left off. That restore has
+    to be fast, because your task is waiting on it, and it has to be right every time.
+    It's also where the timing bugs are: races between the daemon, the hypervisor
+    (Firecracker, which runs the VM) and the guest.\n\nOrdinary tests struggle with
+    bugs like this. A test fails once in CI, you run it again, it passes, and all
+    you have to go on is the logs from the failed run.\n\nDST fixes that: a failure
+    becomes a seed you can replay as often as you like. You can try the seed against
+    the fix too, but the fixed code might do things in a different order.\n\nFoundationDB
+    made this kind of testing famous: run the whole system inside a simulation that
+    controls every source of time and randomness, so any failure can be replayed exactly.
+    TigerBeetle built their database around it. They could build DST in because they
+    wrote their own databases: their code owns the clock, the network and the scheduler,
+    so tests can swap in predictable versions. We didn't write Firecracker or KVM
+    (the hypervisor built into Linux), and we wanted to test the real stack, not a
+    mock: our guest kernel, our agent running as the guest's first process (PID 1),
+    and Firecracker itself, on hardware KVM with two small host patches. So we had
+    to take that control from the outside. Record-and-replay tools didn't fit either:
+    rr records Linux processes, not VMs, and QEMU's record/replay mode runs on its
+    software emulator, not on hardware virtualization with the real Firecracker binary.\n\nThe
+    stack: lavender host, green Firecracker (with our DST patches), pink guest, yellow
+    harness.\n\n### We use Antithesis elsewhere, but not for the VM layer\n\nAntithesis
+    is a commercial platform for deterministic simulation testing, and we use it to
+    test other parts of our stack. It runs your software inside its own deterministic
+    hypervisor and does the exploration for you, so you get DST without building it
+    yourself. For most systems that's the fastest way to get there. Here, though,
+    the system under test is the virtualization layer. Antithesis's docs say nested
+    hardware virtualization isn't supported, so testing Firecracker on hardware KVM
+    inside it would mean software emulation instead.\n\nSo for this layer we built
+    on OpenThesis, an open source explorer that drives a VM through snapshot-and-branch
+    search (take a snapshot, try one path, jump back, try another), and spent a few
+    weeks patching every layer underneath it until it behaved.\n\nThe host KVM patches,
+    our Firecracker DST patches and the OpenThesis fork are test tooling: they only
+    run on machines testing our own code and Firecracker, and none of them reach production.
+    The guest kernel patches are off unless the host boots the guest with dst=1, which
+    only the test harness does.\n\n## How we check that two runs are identical\n\nTo
+    check a seed, we run it several times (we call that a set) and compare the runs.
+    Our test harness, det.py, takes a fingerprint (a hash) of each part of every run
+    and checks that they match exactly. In the checks that count, a difference of
+    even one byte fails the "
+  error:
+  fetched_at: '2026-12-19T16:38:54Z'
+archived_at: '2026-12-19T16:39:13Z'
