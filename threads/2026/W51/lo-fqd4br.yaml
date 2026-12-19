@@ -1,0 +1,138 @@
+---
+post:
+  id: lo-fqd4br
+  source: lobsters
+  title: 'Shed the Load: How Discord Sheds the Right Traffic When Things Go Wrong'
+  url: https://discord.com/blog/how-discord-sheds-the-right-traffic-when-things-go-wrong
+  hn_url: https://lobste.rs/s/fqd4br
+  score: 10
+  author: eatonphil
+  posted_at: '2026-12-18T13:07:48Z'
+  fetched_at: '2026-12-19T04:16:36Z'
+  article_url: https://discord.com/blog/how-discord-sheds-the-right-traffic-when-things-go-wrong
+  article_fetch_status: success
+  article_fetched_at: '2026-12-19T04:16:39Z'
+  raw_comment_count: 2
+  tags:
+  - distributed
+  - performance
+comments:
+- id: lo-hqzjgz
+  parent_id: '0'
+  author: Garbi
+  text: Wish they defined SEV when they started using it.
+  score: 2
+  posted_at: '2026-12-18T21:10:58Z'
+- id: lo-ajheoh
+  parent_id: '0'
+  author: pert
+  text: This is cool! I feel like see way less of these technical posts from bigger
+    companies than I did a couple years ago, wonder if that’s just me
+  score: 2
+  posted_at: '2026-12-18T22:35:04Z'
+article:
+  url: https://discord.com/blog/how-discord-sheds-the-right-traffic-when-things-go-wrong
+  title: 'Shed the Load: How Discord Sheds the Right Traffic When Things Go Wrong'
+  fetch_status: success
+  content: "# Shed the Load: How Discord Sheds the Right Traffic When Things Go Wrong\n\nDiscord
+    is down. You’ve been paged, it’s 2 am (bummer, it would be really nice to be asleep).
+    It could be many things:\n\n- Continuous deployment rolled out a bad change, and
+    the API pods are melting\n\n- A database operation was running, and now the databases
+    are melting\n\n- Some game is really popping off, and a particular shard is melting\n\n-
+    Maybe the datacenter had a power outage, and the servers are melting\n\nEither
+    way, it’s your job to bring Discord back up.\n\nYou look at graphs (\"Yup, things
+    seem unhappy.\") as your pager continuously beeps next to you.\n\nAvailability
+    is at 80% and dropping. You’re starting to see a thundering herd as traffic gets
+    retried. Most client requests respect backoff headers, but sometimes features
+    are doing something custom that causes millions of Discord clients to retry continuously.
+    Our bot callers (of which we have many) also don't necessarily respect backoffs.
+    Together, this puts more pressure on the system.\n\nYou’ve enabled the fix, but
+    traffic is so unexpectedly wonky (periodic retry storms or one endpoint’s request
+    rate climbing without end) that recovery is taking a while. Services need time
+    to scale up and get healthy, caches need to refill, clients need to start being
+    happy again. But we just have so much traffic that the services keep falling over.\n\n##
+    Let’s Drop Some Traffic\n\nFor years, we’ve had an emergency lever to pull during
+    SEVs (our name for major incidents) that goes like this:\n\nYou load up the edge
+    provider dashboard (panic a bit because you haven’t opened up the dashboard in
+    months unless you’re one of a handful of specific engineers), and you search for
+    a firewall rule to relieve pressure:\n\nYeeeaaah, that looks good. Bye bye, typing
+    events.\n\nThat relieves the pressure, and we can recover.\n\nAs you can imagine,
+    this is a bit of an imperfect system. Each rule you want to implement has to be
+    based on the URL path match. This doesn’t scale as Discord grows. It’s a static
+    solution, and every new feature adds manual work.\n\n## A Better Solution: Feature
+    Groups (and Tiers)\n\nA little over a year ago, we decided to take a more holistic
+    look at our past responses to SEVs, and thought we could do way better. It all
+    came down to one realization:\n\nNot all traffic is equal, and we need to be able
+    to tell it apart.\n\nThat’s it, a basic concept, and we already knew it. A request
+    to send a message is more important than indicating that someone is typing (even
+    though typing indicators are a nice feature), but if we had to choose one, we’d
+    choose to send the message every time.\n\nTo formalize this, we introduced two
+    new concepts:\n\n- Feature Groups: The basic units of how you interact with Discord:Chat,
+    Voice, Typing, Login, Guild Admin, etc.\n\n- Chat, Voice, Typing, Login, Guild
+    Admin, etc.\n\n- Tiers: Each feature group gets one tier that says how important
+    it is, on a scale of S, A, B, C, E (we don't talk about D)\n\nWe instrumented
+    each of Discord’s more than 1,700 endpoints and 700 tasks with the \"feature group\"
+    it's associated with (see more in our cost attribution post). When handling an
+    HTTP request, we determine the feature group of the endpoint (which also indicates
+    the tier), store it in the request context of the service, and convert it to headers
+    whenever crossing boundaries to other services using baggage propagation. So for
+    each request, no matter where you are inside Discord’s systems, you know how important
+    you are.\n\nBut knowing how important a request is only solves half the problem.
+    You also have to be able to act on it, which brings up our second piece: guards.\n\n##
+    Guards: One Wrapper for Every Call\n\nPut simply, guards are wrappers around functions.
+    Usually, these are around the inbound or outbound calls from our API layer. For
+    instance, this is our guard around sending a message to our discord_messages service.\n\nguard
+    = DataServiceGuard(Service.DATA_SERVICES_DISCORD_MESSAGES) @guard.wrap() def insert_message(message:
+    Message): ...\n\nAll guards are structured to have the following breakdown:\n\n-
+    Domain: The overarching tool/idiom/grouping of these guards (e.g., Postgres, Rust
+    Data Services, gRPC Requests, API Endpoints, Tasks, etc.)\n\n- Service: An isolated
+    piece of infrastructure within a domain (e.g., a particular Postgres DB, set of
+    endpoints, etc)\n\n- Method: The specific endpoint or RPC call we’re wrapping
+    around.\n\nIn the above example, we have:\n\n- Domain: data_services\n\n- Service:
+    discord_messages\n\n- Method: insert_message\n\nThese three breakdowns are structured
+    so that anyone can define a new set of guards to wrap calls in a particular domain.
+    Each domain needs custom code to define things like error remapping (what's a
+    5xx vs 4xx) or just how to wrap the method calls (libraries can vary a lot here).
+    Once a domain is defined we can reuse the underlying infrastructure to get:\n\n-
+    Metrics, Tracing & Dashboards for availability/latency/etc.\n\n- Automatic circuit
+    breaking for failures\n\n- Manual load shedding for incident response\n\n## Automatic
+    Circuit Breaking\n\nStarting out, the ideal case was that on-call engineers just
+    never get paged at all. If you have a downstream service struggling for a bit,
+    you start shedding the lower-tier traffic, and it recovers.\n\nFor a little refresher,
+    a traditional circuit breaker has three major states: Open, Closed, and Half-Open.
+    (I find these names confusing, so we’ll refer to them as Allow, Block, and Restrict).\n\nThat
+    works for regular traffic, but we want our circuit breaker to be tier-aware. We
+    want to drop all of our E tier traffic before we even consider dropping C tier
+    traffic or above. Our design for this was simply to give each tier its own circuit
+    breaker state.\n\nIf failures keep crossing the threshold (with some debouncing,
+    so brief error spikes don't trip or reset the breaker), the breaker steps up a
+    tier: E first, then C, then B. Blocking a tier also blocks every tier below it.\n\nEach
+    of our services runs this circuit breaker chain locally, with no central system
+    to fail or lag behind, keeping time-bucketed success and failure counts to make
+    breaker checks quick and reliable. All the configuration for the circuit breaker
+    is managed by a protobuf we store in etcd. Most config is shareable across domains,
+    and the main difference is whether a domain wants to automatically circuit break
+    based on service, service+method, or not at all.\n\nWe explicitly avoid auto-breaking
+    A & S tier traffic, because that’s the most important traffic to protect. In extreme
+    circumstances, we can shed these tiers, but it’s always a manual operation.\n\n##
+    In Action: Manual Breakers, Our Most Powerful Lever in a SEV\n\nInitially, we
+    thought the automatic circuit breakers would be all we needed. They do fire, blocking
+    an average of 4 million low-tier requests per day. But we tune them to be cautious:
+    some domains are too noisy to auto-break without false positives, some of our
+    pods don’t get enough traffic to a method to evaluate effectively, and some incidents
+    move faster than a threshold can react. Manual breakers fill those gaps.\n\nManual
+    breakers use the same breakdown as our guards: domain, service, method, and feature
+    group. So we can be as precise as the incident needs: shed a whole tier, one method,
+    or one method only when a specific feature group calls it. Our API is a monolith
+    where one method can serve many feature groups, so this lets us cut off the noisy
+    caller and leave everyone else alone.\n\nThese days, whenever we're in an \"all-hands-on-deck\"
+    scenario, one of the first things we do is \"hey, can someone just turn off all
+    that E tier traffic, coolthxbye.\" It’s become a critical part of our incident
+    response, all powered by the same configuration used for the automatic circuit
+    breakers.\n\n## Slow is a Failure, Too (The Squeeze Test)\n\nNow, how do you test
+    a change like this?\n\nYou cause a SEV.\n\nNot really… but sort of… but you’re
+    watching so you can fix it quickly.\n\nIn our case, we chose our channels data
+    service, one "
+  error:
+  fetched_at: '2026-12-19T04:16:39Z'
+archived_at: '2026-12-19T04:16:39Z'
