@@ -1,0 +1,131 @@
+---
+post:
+  id: lo-vvvp9q
+  source: lobsters
+  title: XMPP Channel Binding
+  url: https://blog.prosody.im/channel-binding/
+  hn_url: https://lobste.rs/s/vvvp9q
+  score: 15
+  author: raven
+  posted_at: '2026-12-19T10:50:04Z'
+  fetched_at: '2026-12-19T20:58:02Z'
+  article_url: https://blog.prosody.im/channel-binding/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-19T20:58:04Z'
+  raw_comment_count: 2
+  tags:
+  - security
+comments:
+- id: lo-fhl3gm
+  parent_id: '0'
+  author: raven
+  text: my partner, who is not technically minded, is surprisingly receptive to my
+    uncommon choices of technology, and we've messaged each other over XMPP with little
+    issue. recently, however, she brought conversations over to me and told me it
+    had stopped working. it said nothing but "No channel binding," and I admittedly
+    had no clue what that was supposed to mean. eventually, I found the setting to
+    override this behavior, haha, but it was only later that I read this explanation
+    and understood why it was updated to require it!
+  score: 6
+  posted_at: '2026-12-19T10:57:10Z'
+- id: lo-y84opj
+  parent_id: '0'
+  author: Zash
+  text: |-
+    Re the title: Channel Binding is not unique to XMPP, any protocol that use TLS and SASL for authentication should be able to do it. I believe it is common with LDAP for example.
+    I think it is mainly the dominance of the Web, where just sending passwords with <form> is the standard and SASL never really became adopted, that has made Channel Binding obscure.
+  score: 4
+  posted_at: '2026-12-19T15:47:59Z'
+article:
+  url: https://blog.prosody.im/channel-binding/
+  title: Channel Binding | Prosodical Thoughts
+  fetch_status: success
+  content: |-
+    # [Channel Binding](https://blog.prosody.im/channel-binding/)
+
+    With the latest update to the popular [Conversations](https://conversations.im)app, which requires “channel binding” by default, lots of people are encountering channel binding for the first time. This post aims to answer questions for both Prosody operators and users.
+
+    Channel binding is a security feature which helps to keep your connection secure. We’ll dig into exactly what it is, how it is used, and what (if anything) you need to do.
+
+    ## A brief TLS primer
+
+    When you establish connections on the internet today, they will almost certainly be using **TLS** (on the web, TLS connections are referred to as HTTPS). It is well known that TLS provides **encryption** , but there is no point in encrypting your bytes if you are sending them to an attacker, e.g. someone who can intercept or divert your internet traffic. TLS therefore provides something else - **authentication** , or the ability to cryptographically prove who you are communicating with - using **certificates**.
+
+    Anyone can create a certificate that claims they are anybody. You can trivially use the `openssl` command-line tool to create a certificate for microsoft.com or google.com. But nobody would trust your certificate - you have to have it **signed by a recognised Certificate Authority**. The most well-known CA is Let’s Encrypt, but there are many more. Operating systems and browsers ship a list of trusted certificate authorities, and software automatically trusts certificates that have been signed by one of these CAs.
+
+    ## Flaws in the CA ecosystem
+
+    However, this arrangement has suffered numerous problems. Any trusted CA can issue a certificate for any domain, and in the past, [they have](https://security.googleblog.com/2013/01/enhancing-digital-certificate-security.html). By utilizing Chrome’s pinning and telemetry, Google discovered multiple cases of CAs issuing certificates for domains without permission. This led them to develop Certificate Transparency, a system of public logs that (these days) every CA trusted by browsers is required to submit every single issued certificate to, leading to transparency and accountability.
+
+    Browsers have now started requiring every certificate to include a proof that it has been submitted to a Certificate Transparency log. This is known as a Signed Certificate Timestamp (SCT).
+
+    SCTs solve the problem of CAs **silently** misissuing certificates - via CT logs every certificate can now be tracked and audited. CAs found to have incorrectly issued certificates can be investigated and potentially distrusted by browsers and operating systems.
+
+    But the CT/SCT solution isn’t perfect. It provides a record _after_ the attack has already happened, and this record can assist with remediation. But it does not prevent the attack in the first place.
+
+    It also does not protect against:
+
+    - Certificates that have been correctly issued by the CA, but have been compromised
+    - Self-signed or private CA certificates (CT logs typically only track certificates issued by mainstream CAs).
+    - Compromised CAs
+
+    ## Real attacks
+
+    A case of a compromised CA happened just a couple of weeks ago. The [eMudhra CA](https://en.wikipedia.org/wiki/EMudhra)incident found that this CA’s keys were extremely weak and guessable, meaning anyone could generate a certificate that looked like it was officially signed by eMudhra. Although CT helped to determine the impact after the compromise was discovered, during the period between the discovery of the weak keys and the CA being distrusted by systems, anyone could forge a valid-looking certificate, submit it to CT logs, and obtain SCTs for the forged certificates. The attack was not prevented by CTs/SCTs, they only made things auditable after the compromise became known.
+
+    In another kind of incident in 2023, a public XMPP server was found to have had its TLS connections intercepted. Because the intercepting machine had access to the legitimate server’s traffic, it was also able to intercept the “challenge” requests from Let’s Encrypt, and obtain a valid certificate. This certificate was published in CT logs, while the attack lasted for months.
+
+    From the perspective of Let’s Encrypt, this was not a misissued certificate. They performed the expected checks before issuing the certificate. Unfortunately the victim domain did not have a CAA record with a pinned`accounturi`. This was a mechanism introduced in 2019 to prevent this kind of attack.
+
+    However, even with CAA records, it is not that hard to imagine situations where a CA could be tricked or compelled into issuing certificates.
+
+    Another mechanism - you guessed it, channel binding - would have made both these attacks immediately detectable by XMPP clients.
+
+    ## Channel binding
+
+    Enough of the problems. What can we do? Well, XMPP has for some time supported a technique known as _channel binding_. This is actually part of the authentication layer - the layer that verifies your password/token - and all it does is cryptographically “bind” that authentication to the encrypted data channel (your TLS connection).
+
+    To work, channel binding requires a few things:
+
+    - **A shared secret** - this is typically your account password, or an auth token. It doesn’t actually have to be known to the server, it can be hashed.
+    - **Mutual authentication** - this is a feature of some authentication mechanisms.
+
+    In a non-mutual authentication mechanism, the client might send the password to the server and the server says “Correct password! You’re now authenticated.” But with mutual authentication, the client submits proof that it has the password/token, and the server _also_ returns a proof that it has the password/token (or a hash of it) to the client. This allows the client to ensure it is logging in to the legitimate server.
+
+        Client Attacker Server
+                                    (MITM)
+            | | |
+            | == TLS connection A ==> | === TLS connection B ===> |
+            | attacker's valid cert | attacker poses as client |
+            | | |
+            |-- password proof ------->|-- relayed as-is ---------->| proof OK
+            |<---------- server proof -|<----------- relayed as-is -|
+            | | |
+          Logged in! Attacker sees and can modify Logged in!
+                             everything in both directions
+
+    SCRAM is a widely used authentication mechanism which supports mutual authentication and channel binding (SCRAM “PLUS”), and allows the client and the server to store a hashed version of the credentials.
+
+    Channel binding extends mutual authentication to include unique per-connection data from the TLS layer. This means that the entity you are authenticating with **must** now also be the entity that is decrypting your TLS connection. If you have a malicious machine in the middle, decrypting the client’s TLS and then encrypting it again and sending it onwards to the real server, this would now be detected - because the client’s connection to the MITM is not the same connection as the one between the MITM and the server.
+
+        Client Attacker Server
+                                    (MITM)
+            | | |
+            | == TLS connection A ==> | === TLS connection B ===> |
+            | | |
+            |-- proof bound to A ----->|-- relayed as-is ---------->| I'm on B, but
+            | | | this proof is
+            | | | for A: REJECT
+            | |<----------------- failure -|
+            | | |
+            The attacker can't generate a correct proof for connection B
+            because it needs knowledge of the password. For the same reason,
+            it also can't fake a proof from the server and trick the client
+            into believing that authentication succeeded.
+
+    Channel binding seems rather magical. It doesn’t depend on the CA ecosystem at all, and works with any certificate, including self-signed. It doesn’t matter if the CA has been compromised - if your mutual authentication with channel binding passes, your connection is being handled by the same server that you are authenticating to.
+
+    It prevent
+  error:
+  fetched_at: '2026-12-19T20:58:04Z'
+archived_at: '2026-12-19T20:58:05Z'

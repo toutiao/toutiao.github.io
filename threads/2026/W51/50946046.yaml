@@ -4,14 +4,14 @@ post:
   title: GCC, Clang and Rust string sorting is quadratically slow
   url: https://github.com/tczajka/slow-sort
   hn_url: https://news.ycombinator.com/item?id=50946046
-  score: 108
+  score: 116
   author: ''
   posted_at: '2026-12-18T02:14:33Z'
-  fetched_at: '2026-12-18T21:40:48Z'
+  fetched_at: '2026-12-19T20:57:46Z'
   article_url: https://github.com/tczajka/slow-sort
   article_fetch_status: success
   article_fetched_at: '2026-12-18T17:29:06Z'
-  raw_comment_count: 52
+  raw_comment_count: 64
 comments:
 - id: '50946154'
   parent_id: '50946046'
@@ -383,6 +383,18 @@ comments:
     topic can get all excited and all. It gets clicks for someone.'
   score: 0
   posted_at: '2026-12-18T12:26:42Z'
+- id: '50950591'
+  parent_id: '50946046'
+  author: yinyang1021
+  text: The practical takeaway for me is that element-count limits are the wrong unit
+    here. A service that accepts, say, 10k user-supplied strings sounds bounded, but
+    if a few of them are megabytes long and equal, the heapsort fallback can spend
+    its time re-scanning the same bytes over and over. Capping total input bytes and
+    per-item length before sorting matters as much as capping n. It also suggests
+    sort benchmarks should include a case with a handful of very long duplicate strings,
+    since random and already-sorted inputs would never surface this.
+  score: 0
+  posted_at: '2026-12-18T12:38:19Z'
 - id: '50950920'
   parent_id: '50950304'
   author: tialaramex
@@ -545,7 +557,7 @@ comments:
 - id: '50957649'
   parent_id: '50952149'
   author: Voultapher
-  text: Honestly the problem is pretty easy to fix if we give up Determinsim from
+  text: Honestly the problem is pretty easy to fix if we give up determinsim from
     the design goals [0].<p>Using just `slice::sort` completes in ~1.5s and changing
     a single constant in the pivot selection breaks the attack and has ipnsort complete
     in ~1.4s on my M1 Pro Macbook. If we slightly randomize pivot selection this attack
@@ -560,6 +572,138 @@ comments:
     rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;tczajka&#x2F;slow-sort&#x2F;blob&#x2F;b787979b67711bb6fb...</a>
   score: 0
   posted_at: '2026-12-18T21:35:15Z'
+- id: '50958377'
+  parent_id: '50954430'
+  author: blueperry
+  text: Yeah it goes to show that you can only get so far with generic STL abstractions.
+    Ultimately programmers still have to care about the details of their specific
+    data structures. The STL won&#x27;t hand us efficient string sorting algorithms,
+    we have to seek them out ourselves in libraries or implement them. We have to
+    recognize that std::sort actually takes O(C*N log N) time when O(C) is the time
+    complexity of a single comparison, and make different design decisions at that
+    point.<p>&gt;Mergesort is immune to this.<p>I personally don&#x27;t see how mergesort
+    would be immune to this specific problem, it still has to make string comparisons,
+    including during each merge. Are you thinking of something else like radix sort?
+  score: 0
+  posted_at: '2026-12-18T22:35:24Z'
+- id: '50958515'
+  parent_id: '50958377'
+  author: ivankra
+  text: 'Every time you compare two bytes inside a comparator inside merge(), you&#x27;re
+    not gonna see one of them again during the same merge() - it&#x27;ll skip one
+    of the two strings after comparison finishes. Each step thus eliminates one byte
+    from consideration and so merging stays linear in input size no matter what. And
+    the whole thing O(n log n): log n levels of recursion x O(n) work each.'
+  score: 0
+  posted_at: '2026-12-18T22:48:02Z'
+- id: '50959536'
+  parent_id: '50952904'
+  author: ncruces
+  text: 'A comparison between strings of lengths k1 and k2 is O(min(k1, k2)).<p>To
+    create quadratic time, this needs to force O(n) of the O(n log n) comparisons
+    to be between (almost) equal large strings, k1≈k2.<p>And as your parent said,
+    if b is the number of bytes in the file, to be O(n log n) in strings&#x2F;lines
+    but O(b²) in bytes, the large string comparisons really need to be the same few
+    strings getting compared over and over.<p>Because b=k⋅n, you can either have lots
+    of small strings, or a few big ones; to have many strings, <i>and</i> large strings,
+    <i>and</i> compare the large ones many times, you really must be comparing a few
+    large ones repeatedly.<p>Also, I&#x27;m convinced my <i>deterministic</i> quick
+    sort can not be coaxed into comparing the same pair of strings over and over and
+    over, so would not fall to this: <a href="https:&#x2F;&#x2F;github.com&#x2F;ncruces&#x2F;sort"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;ncruces&#x2F;sort</a><p>In quick
+    sort, a pair of strings is only compared O(1) times per recursion level; so the
+    number of times any pair is compared is bounded by recursion depth. Since my fallback
+    limits recursion depth to O(log n), I&#x27;m reasonably sure this wouldn&#x27;t
+    work. And neither would merge sort. This seems to be an unfortunate property of
+    heap sort.'
+  score: 0
+  posted_at: '2026-12-19T00:17:02Z'
+- id: '50959872'
+  parent_id: '50959536'
+  author: kccqzy
+  text: "&gt; To create quadratic time, this needs to force O(n) of the O(n log n)
+    comparisons to be between (almost) equal large strings, k1≈k2.<p>This is not what
+    GP is talking about though. GP is talking about bounding by O(k log k). I crafted
+    an example with O(k^2). It’s quadratic in k but not in n. And remember in GP’s
+    definition k is defined as the number of long strings, not the length of long
+    strings."
+  score: 0
+  posted_at: '2026-12-19T00:51:03Z'
+- id: '50960251'
+  parent_id: '50959872'
+  author: ncruces
+  text: OK, you&#x27;re right; in GP, k is the number of long strings.<p>Still, your
+    example does not have O(k²) comparisons where <i>two long strings are compared</i>.<p>You
+    seem to be counting comparisons between short and long strings; the strings can&#x27;t
+    <i>all</i> be large.<p>This doesn&#x27;t affect merge sort because it doesn&#x27;t
+    repeatedly compare the same few elements; heap sort does.
+  score: 0
+  posted_at: '2026-12-19T01:37:48Z'
+- id: '50960289'
+  parent_id: '50960251'
+  author: kccqzy
+  text: In my example the large strings are elements 1,2,4,8,16… Element 1 is compared
+    with element 2. Element 4 is compared with elements 1 and 2. Element 8 is compared
+    with elements 1, 2, 4. Element 16 is compared with elements 1, 2, 4, 8.<p>There
+    are a total of 5 large strings. There are 10 comparisons amongst large strings.
+    It’s clearly k(k-1)&#x2F;2.
+  score: 0
+  posted_at: '2026-12-19T01:43:07Z'
+- id: '50960391'
+  parent_id: '50958515'
+  author: blueperry
+  text: 'Could you clarify with some example code?<p>There are log N levels of recursion
+    where N is the number of strings. Then are you saying that a merge() pass stays
+    linear in the length of the longest string? If we call that L, that surely makes
+    the time complexity O(L log N) not O(N log N)?<p>On the other hand I&#x27;m glaring
+    at some reference code for merge sort[0] and I can&#x27;t see how a single topDownMerge()
+    call can guarantee a faster runtime than O(N items) * O(L bytes per comparison)
+    = O(NL) in the worst case. (Consider that all the strings could be of the same
+    length L). So it seems a typical merge sort implementation has a worst-case time
+    O(NL log N) with strings. Although I could still be making a mistake reasoning
+    here - I would be happy to be corrected.<p>It seems like this thread has reached
+    its maximum depth and you can&#x27;t reply to this comment, so maybe you could
+    reply to one of my earlier comments?<p>[0]: <a href="https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Merge_sort#Top-down_implementation"
+    rel="nofollow">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;Merge_sort#Top-down_implementa...</a>'
+  score: 0
+  posted_at: '2026-12-19T01:57:25Z'
+- id: '50960753'
+  parent_id: '50960391'
+  author: ivankra
+  text: "&gt; Then are you saying that a merge() pass stays linear in the length of
+    the longest string?<p>Linear in the total size of input = sum of lengths of strings.
+    With N strings of L length each, yes, merge takes O(NL) time. Which is linear
+    time, because the input is that big. Mergesort only adds a logarithmic factor
+    on top, and even a mere log N, rather than log LN here."
+  score: 0
+  posted_at: '2026-12-19T02:41:17Z'
+- id: '50961742'
+  parent_id: '50960251'
+  author: lukasgelbmann
+  text: kccqzy is right, I think, about the k² comparisons of two long strings (the
+    first question from my opening comment).<p>But asymptotic runtime in the number
+    of bytes is still O(b log b) for merge sort (the second question). This works
+    because in kccqzy’s example, k is log₂ n. Long strings have a length bounded by
+    b&#x2F;k. So the overall time spent comparing the long strings is O(b&#x2F;k *
+    k²) = O(b * log n).
+  score: 0
+  posted_at: '2026-12-19T05:17:08Z'
+- id: '50964080'
+  parent_id: '50961742'
+  author: ncruces
+  text: You&#x27;re right, I agree, on both counts.
+  score: 0
+  posted_at: '2026-12-19T11:38:49Z'
+- id: '50964186'
+  parent_id: '50947858'
+  author: FartyMcFarter
+  text: "&gt; even if strings were reallocated (they&#x27;re not)<p>Yeah, they&#x27;ll
+    just be move-constructed, in which case the pointer to the characters can just
+    stay unchanged.<p>The std::vector storage gets reallocated a few times (a logarithmic
+    number of times, since vector storage grows exponentially), but that hardly matters
+    with &quot;hours&quot; of runtime for the rest of the program."
+  score: 0
+  posted_at: '2026-12-19T12:00:13Z'
 article:
   url: https://github.com/tczajka/slow-sort
   title: 'GitHub - tczajka/slow-sort: Bad inputs to sorting routines · GitHub'
@@ -690,4 +834,4 @@ article:
     ## Languages
   error:
   fetched_at: '2026-12-18T17:29:06Z'
-archived_at: '2026-12-18T21:40:50Z'
+archived_at: '2026-12-19T20:58:02Z'
