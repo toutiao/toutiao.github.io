@@ -1,0 +1,310 @@
+---
+post:
+  id: '50970919'
+  title: SSHush – a policy-aware SSH agent
+  url: https://sshu.sh/
+  hn_url: https://news.ycombinator.com/item?id=50970919
+  score: 88
+  author: ''
+  posted_at: '2026-12-19T22:27:57Z'
+  fetched_at: '2026-12-20T16:58:14Z'
+  article_url: https://sshu.sh/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-20T16:58:14Z'
+  raw_comment_count: 22
+comments:
+- id: '50971566'
+  parent_id: '50970919'
+  author: pratyahava
+  text: you really think anyone sane would use an ai-generated app for managing their
+    ssh keys hahaha
+  score: 0
+  posted_at: '2026-12-19T23:38:58Z'
+- id: '50971626'
+  parent_id: '50971566'
+  author: riedel
+  text: 'Particularly if you can reach most of it with proven tools: just spawn separate
+    agents for processes and use -t and -h with ssh-add.'
+  score: 0
+  posted_at: '2026-12-19T23:45:28Z'
+- id: '50971691'
+  parent_id: '50970919'
+  author: 9dev
+  text: You can get the same value with a tool like Secretive, which stores SSH keys
+    in the Secure Enclave on a Mac and can be set up to request a Touch ID prompt
+    before authorising a connection, or at least pushing a notification, to make sure
+    nothing can open an SSH connection unprompted.<p>That’s not just useful with agents,
+    but also for exploits that try to connect to remote servers and compromise them
+    instead of your local machine, which can go completely silent with normal, passwordless
+    keys.<p>You can even take that a step further and configure your servers to forward
+    sudo prompts to your ssh agent, to get Touch ID confirmation for remote sudo.
+    Quite nice, and an effective stopgap.
+  score: 0
+  posted_at: '2026-12-19T23:52:24Z'
+- id: '50971738'
+  parent_id: '50971691'
+  author: variety8675
+  text: Setting up secretive made me realize how many tools constantly try to access
+    my keys - it was eye opening
+  score: 0
+  posted_at: '2026-12-19T23:57:36Z'
+- id: '50971828'
+  parent_id: '50971566'
+  author: esseph
+  text: I would imagine the vast majority are all &quot;AI generated&quot; at this
+    point.
+  score: 0
+  posted_at: '2026-12-20T00:07:39Z'
+- id: '50971871'
+  parent_id: '50971691'
+  author: rlt
+  text: I&#x27;ve set that up with Secretive and it&#x27;s nice, but out of the box
+    it doesn&#x27;t give you all the metadata about what the request is for and who
+    it&#x27;s from like this does.
+  score: 0
+  posted_at: '2026-12-20T00:12:08Z'
+- id: '50971884'
+  parent_id: '50970919'
+  author: eximius
+  text: If anyone at 1password is reading, this is basically what I want from the
+    1P ssh agent.
+  score: 0
+  posted_at: '2026-12-20T00:13:05Z'
+- id: '50972173'
+  parent_id: '50970919'
+  author: rlt
+  text: There&#x27;s a ton of space for innovation in access controls for agents.
+    This is a nice example of what can be done. It would be great to extend it to
+    other things like API tokens, which can be hidden from agents and injected by
+    intercepting HTTP requests, like Docker sbx does.<p>However, I run most of my
+    (coding) agents in VMs and&#x2F;or on remote hosts. I&#x27;m not sure how well
+    this works with SSH agent forwarding. Unless there&#x27;s a similar agent running
+    on the remote host I don&#x27;t think it will get the provenance metadata.<p>I&#x27;ve
+    also run into issues with tools like herdr, especially when switching between
+    machines. I&#x27;ve actually implemented an SSH agent proxy that detects which
+    machine I&#x27;m currently using and routes requests to that machine.<p>Finally,
+    I&#x27;m curious how hardened against spoofing the provenance data it is. It looks
+    like it can show the whole process chain and code signers, so maybe pretty good,
+    assuming users look carefully. But for the base case of an incompetent but not
+    malicious coding agent this should be fine.
+  score: 0
+  posted_at: '2026-12-20T00:53:55Z'
+- id: '50972780'
+  parent_id: '50971691'
+  author: toddmorey
+  text: There is a useful comparison to Secretive right on the landing page
+  score: 0
+  posted_at: '2026-12-20T02:31:53Z'
+- id: '50973027'
+  parent_id: '50971884'
+  author: iririririr
+  text: they are too busy installing windows 11 everywhere
+  score: 0
+  posted_at: '2026-12-20T03:10:24Z'
+- id: '50973045'
+  parent_id: '50970919'
+  author: iririririr
+  text: we went from time-share, to personal computer, to personal-time-share.<p>(not
+    to mention the personal-mainframe in our pockets, which we just rent)
+  score: 0
+  posted_at: '2026-12-20T03:14:19Z'
+- id: '50973321'
+  parent_id: '50971828'
+  author: bigstrat2003
+  text: Then the vast majority are not worth using.
+  score: 0
+  posted_at: '2026-12-20T04:05:14Z'
+- id: '50973357'
+  parent_id: '50972173'
+  author: francisling
+  text: 'There&#x27;s an important split between what the SSH agent protocol can cryptographically
+    verify and what has to be inferred out-of-band.<p>On the destination side, OpenSSH
+    8.9+ supports `session-bind@openssh.com`, where the `ssh` client sends the session
+    identifier and a host-key signature proving which server (and forwarding chain)
+    the auth request is bound to. That lets a policy-aware agent cryptographically
+    enforce host pinning—so a key scoped to `github.com` won&#x27;t sign for an arbitrary
+    host, and forwarded&#x2F;remote hops are explicitly marked as such even without
+    a helper on the remote box.<p>On the caller&#x2F;repo side, though, the agent
+    protocol carries none of `git push origin main` or `acme&#x2F;api`. The agent
+    has to inspect the connecting Unix socket peer (`LOCAL_PEERPID` &#x2F; audit token
+    on macOS) and walk the parent process tree, `argv`, and working directory. That
+    works great as a guardrail against an overeager coding agent or an accidental
+    push, because normal tools aren&#x27;t trying to hide their ancestry. Against
+    a genuinely malicious same-UID process, it&#x27;s much softer: a compromised process
+    can invoke `ssh` directly, spoof argv&#x2F;cwd or remote URLs, or piggyback on
+    an already-open `ControlMaster` multiplexed connection without hitting the agent
+    again.<p>So the cleanest mental model is: host-key scoping is a hard cryptographic
+    boundary (assuming the local `ssh` client isn&#x27;t compromised), while process-chain
+    and repo provenance are strong human-in-the-loop guardrails for non-adversarial
+    agents rather than an isolation boundary against local malware.'
+  score: 0
+  posted_at: '2026-12-20T04:10:59Z'
+- id: '50973442'
+  parent_id: '50972173'
+  author: thayne
+  text: I really wish it was possible to control which keys were forwarded with agent
+    forwarding. Typically when I use agent forwarding, there is only a single key
+    I want forwarded, but with OpenSSH at least, it just forwards all of them.<p>Likewise,
+    I would like to bind keys to specific identities&#x2F;configurations, so it only
+    uses certain key with specific hosts. But OpenSSH just tries using all keys in
+    the agent.
+  score: 0
+  posted_at: '2026-12-20T04:27:08Z'
+- id: '50973675'
+  parent_id: '50970919'
+  author: antoniomika
+  text: I built lend [0] to do the same thing, using a JSON policy instead. How are
+    you ensuring process information is accurate in the request view? Also, what happens
+    when forwarding the agent to a new host?<p>[0] <a href="https:&#x2F;&#x2F;lend.antonio.cx&#x2F;ssh-keys.html"
+    rel="nofollow">https:&#x2F;&#x2F;lend.antonio.cx&#x2F;ssh-keys.html</a>
+  score: 0
+  posted_at: '2026-12-20T05:09:12Z'
+- id: '50973748'
+  parent_id: '50973442'
+  author: rlt
+  text: That’s one reason I wrote an SSH agent proxy. It can filter which keys are
+    forwarded.<p>Mine also detects which Herdr client I’m actively using and forwards
+    only to that host.
+  score: 0
+  posted_at: '2026-12-20T05:24:41Z'
+- id: '50973795'
+  parent_id: '50973442'
+  author: mmnfrdmcx
+  text: 'We solved this with having notion of &quot;escalation profiles&quot;, agent
+    can request the SSH key, otherwise it doesn&#x27;t have access to it (the key
+    lives outside of the sandbox, the agent inside the sandbox only gets to sign if
+    it has a valid escalation profile). Cool bit is that it&#x27;s also paired with
+    egress &#x2F; firewall changes. For reference here it&#x27;s free [1]<p>1: <a
+    href="https:&#x2F;&#x2F;computronium.causalens.com&#x2F;docs&#x2F;security#escalation-profiles"
+    rel="nofollow">https:&#x2F;&#x2F;computronium.causalens.com&#x2F;docs&#x2F;security#escalation-...</a>'
+  score: 0
+  posted_at: '2026-12-20T05:37:03Z'
+- id: '50973906'
+  parent_id: '50970919'
+  author: amluto
+  text: This does not, and cannot, actually do what it says on the tin with strong
+    security.<p>(It’s an ssh agent.  Think for moment about what an ssh agent does.
+    How does it know what git repo is being accessed?   How can it enforce it?  If
+    you ask a current AI agent to write one that does it, it will do as it was trained
+    to do and “succeed”, and the result won’t be pretty.)
+  score: 0
+  posted_at: '2026-12-20T06:06:12Z'
+- id: '50973954'
+  parent_id: '50973906'
+  author: alexeiz
+  text: It&#x27;s a vibecoded piece of sshit, what did you expect?
+  score: 0
+  posted_at: '2026-12-20T06:15:48Z'
+- id: '50974691'
+  parent_id: '50970919'
+  author: Daviey
+  text: I built something in a similar space recently for kerberos&#x2F;ADFS&#x2F;SAML,
+    to give AI agents in a sandbox access to the hosts users identity - subject to
+    user consent and approval policy.  My next goal is to stop the agent having access
+    to the real tickets (they see dummy data) and inject it at a L7 proxy, subject
+    to the same policy.<p>I think having an ssh broker doing something similar with
+    keys would also be a good idea?
+  score: 0
+  posted_at: '2026-12-20T08:32:13Z'
+- id: '50974985'
+  parent_id: '50970919'
+  author: cadamsdotcom
+  text: Some good innovation here.<p>If this project is still around in 10 years it
+    might maybe get a shot at read access to my private keys<p>For years 0-9 I remain
+    susshpicious.
+  score: 0
+  posted_at: '2026-12-20T09:23:12Z'
+- id: '50975297'
+  parent_id: '50973357'
+  author: rblaubaer
+  text: For actual repository-level isolation, I&#x27;d enforce the authorization
+    on the server side. The SSH server receives the actual exec request, whereas the
+    SSH agent only sees the authentication signature request. Repository-specific
+    deploy keys are already one way to enforce such boundaries.
+  score: 0
+  posted_at: '2026-12-20T10:20:36Z'
+article:
+  url: https://sshu.sh/
+  title: SSHush — a policy-aware SSH agent
+  fetch_status: success
+  content: |-
+    ## Approve every action, or approve blind
+
+    Anything running as you can ask your SSH agent to sign: a coding agent, an editor extension, the install script of a package you just added. Most agents leave you a bad choice.
+
+    ## It knows who is asking
+
+    Every request shows the app, the full process chain with code signers, the server (checked against its pinned host key) and the repository. You see exactly what you’re approving.
+
+    ## You approve once, for the right scope
+
+    One Touch ID covers a terminal session or an app until you lock your Mac, optionally for one repository only. Anything running in a VM or container always asks.
+
+    ## Agent-native
+
+    Claude Code, Codex and Cursor Agent are recognized by name, even when they run git through a shell, and can be set to ask every time. Agents can set SSHush up for you, but every change waits for your Touch ID.
+
+    ## Already use a YubiKey? It still helps.
+
+    Hardware keeps the key from being copied. It doesn’t decide who gets to use it.
+
+    ### A blinking key doesn’t say who’s asking
+
+    When it flashes, is that your git push, your agent’s, or a package’s install script? SSHush shows the caller, the server and the repo first, and puts what the touch is for on screen while it waits.
+
+    ### A touch proves you’re there, not what you meant
+
+    After the tenth touch of the day, you touch without looking. SSHush holds the key to the servers you assigned: requests for anything else are refused before the key even blinks.
+
+    ### Keep the key you have
+
+    Use a PIV key already on your YubiKey, or make one. Touch and PIN still apply; keep the PIN in the Secure Enclave or type it each time. SSHush adds the rules around it.
+
+    ### Hardware-protected keys
+
+    Ed25519 keys encrypted to the Secure Enclave, Secure Enclave keys that can never leave the Mac, or YubiKey PIV keys with PIN and touch.
+
+    ### Only the servers you assign
+
+    One Include line in ~/.ssh/config. SSHush handles the hosts you give each key; everything else keeps the agent it has now.
+
+    ### Works with any Git host
+
+    The standard agent protocol and ordinary public keys. SSH sign-in and commit signing, with nothing new on the server.
+
+    ### Commit signing in one click
+
+    Sets up SSH commit signing through a single [include] in ~/.gitconfig, safe to keep in dotfiles shared with other Macs.
+
+    ### Bring your keys
+
+    Import key files from ~/.ssh, or straight from 1Password. Keep using them while you rotate to new ones.
+
+    ### Move to another Mac
+
+    Keys and their settings go in one file encrypted to the other Mac. Hardware keys bring their settings and get a fresh key.
+
+    ### Post-quantum where it counts
+
+    Everything SSHush encrypts uses hybrid ML-KEM-768 + P-256, with the Secure Enclave holding the private half.
+
+    ### A native menu bar app
+
+    Lock state, active sessions, recent requests and approval prompts, in the menu bar. No account, no cloud.
+
+    ## Install
+
+    There are no prebuilt downloads yet. You build it on your Mac, which takes a couple of minutes and means you (or your coding agent) can read every line first.
+
+    git clone https://github.com/theoephraim/sshush.git cd sshush scripts/build-app.sh --install
+
+    Needs an Apple silicon Mac on macOS 26 or later, Xcode 26 or the Command Line Tools, and Rust. SSHush appears in the menu bar: create or import a key, add your servers, then turn on SSH in Setup. Full instructions are in the README.
+
+    Early preview: SSHush hasn’t had a security audit yet. Keep your old key as a fallback until you trust it.
+
+    ## Why not Secretive, the macOS Keychain or 1Password?
+
+    Secure Enclave–only agents make you approve every signature and only do P-256. 1Password approves once per app, with little context, keeps keys in its cloud vault and can’t limit which servers a key is for. None of them can tell an AI agent from you. SSHush gives you hardware protection, approval once per session, and per-key rules, with ordinary keys every Git host accepts. It runs alongside whatever agent you have now.
+  error:
+  fetched_at: '2026-12-20T16:58:14Z'
+archived_at: '2026-12-20T16:58:28Z'

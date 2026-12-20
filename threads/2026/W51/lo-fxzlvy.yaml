@@ -1,0 +1,124 @@
+---
+post:
+  id: lo-fxzlvy
+  source: lobsters
+  title: 'Pwning the Wii: Contentbomb'
+  url: https://layle.me/posts/contentbomb/
+  hn_url: https://lobste.rs/s/fxzlvy
+  score: 14
+  author: timschumi
+  posted_at: '2026-12-20T08:49:29Z'
+  fetched_at: '2026-12-20T16:58:29Z'
+  article_url: https://layle.me/posts/contentbomb/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-20T16:58:31Z'
+  raw_comment_count: 0
+  tags:
+  - assembly
+  - hardware
+  - security
+comments: []
+article:
+  url: https://layle.me/posts/contentbomb/
+  title: 'Pwning the Wii: Contentbomb - Layle''s Lair'
+  fetch_status: success
+  content: "# Pwning the Wii: Contentbomb\n \n\nWhen I started writing [Gecko](https://github.com/ioncodes/gecko),
+    my GameCube and Wii emulator, I set myself a goal: find vulnerabilities in Wii
+    games and system software. I began with a game of my choosing in [Another Pwn](/posts/another-code-r/),
+    then pwned my favorite game in [The Haxx Bearers](/posts/ffcc-crystal-bearers/).
+    That left 1 target: the Wii System Menu itself.\n\nI called this one **Contentbomb**!
+    The exploit can be triggered on the SD Card page under **Wii Options** , **Data
+    Management** and **Channels**. Simply opening that page and then backing out through
+    the previous screens to the Wii Menu launches `boot.elf` straight from the same
+    SD card. There’s no game or save import needed. It works on every Wii System Menu
+    from **2.0** through **4.3** in every region it shipped in ( **U** , **E** , **J**
+    and **K** ) and even on the Wii U’s vWii menus from system versions **1.0.0**
+    , **4.0.0** and **5.2.0** ( **U** , **E** and **J** )!\n\n_Opening the SD Card
+    page and backing out to the Wii Menu starts HackMii Installer._\n\n## Looking
+    behind the SD Card page[#](#looking-behind-the-sd-card-page)\n\n![The SD Card
+    tab of the Wii Menu's Channels page under Data Management, filled with 15 Contentbomb
+    channel icons.](/images/contentbomb/sd-card.png)\n_All 15 Contentbomb titles on
+    the SD Card tab, where the malformed icons enter the System Menu._\n\nWhen you
+    copy a channel to an SD card, the Wii stores it as an encrypted `content.bin`
+    file. Its header holds the title metadata, while the encrypted payload holds the
+    banner and icon that the System Menu renders. That icon can be compressed with
+    Yaz0, Nintendo’s simple compression scheme built out of literal bytes and backreferences.\n\nOpening
+    the System Menu image in IDA (addresses in this post are from 4.2J unless I say
+    otherwise), I followed the SD title loader straight to its decompression wrapper
+    at `0x813518A8`. Before decompressing anything, the wrapper checks the uncompressed
+    size declared in the stream header and rejects anything over `0x19000`:\n\n    decoded_length
+    = get_decoded_size(source);\n    if (decoded_length > 0x19000)\n        return
+    -2;\n    \n    decode_compressed_payload(destination, source);\n\nSince the caller
+    allocates exactly `0x19000` bytes in MEM2, that check looks completely safe at
+    first glance. The catch is that the actual decoder at `0x813317C0` doesn’t stop
+    once it hits the declared size.\n\nTo see why, it helps to look at how Yaz0 works.
+    A Yaz0 stream is a sequence of tokens, each preceded by a control bit that says
+    whether it’s a literal or a backreference. A literal copies the next byte straight
+    from the input stream, while a backreference copies anywhere from 3 to 273 bytes
+    it has already decoded (and since its source can overlap its destination, a short
+    pattern can expand into a much longer run).\n\nHere is the relevant part of the
+    decompiled decoder, with the uncompressed, ASH and ASR paths stripped out:\n\n
+    \   remaining = yaz0->decoded_size; // at most 0x19000\n    input = yaz0->data;\n
+    \   \n    do {\n        if (next_control_bit()) {\n            *destination++
+    = *input++;\n    \n            if (--remaining == 0) // checked after every literal
+    byte\n                return yaz0->decoded_size;\n        } else {\n            distance
+    = ((input[0] & 0x0f) << 8) | input[1];\n            length = input[0] >> 4;\n
+    \           input += 2;\n    \n            if (length == 0)\n                length
+    = *input++ + 18; // up to 273 bytes\n            else\n                length
+    += 2;\n    \n            backreference = destination - distance - 1;\n            remaining
+    -= length; // can drop below 0\n    \n            do {\n                *destination++
+    = *backreference++;\n            } while (--length != 0);\n        }\n    } while
+    (remaining > 0); // checked only after the whole copy\n\nThe literal path checks
+    how many bytes are left after every single write. The backreference path doesn’t:
+    it subtracts the full token length from `remaining`, copies all of those bytes
+    blindly and only checks whether `remaining` is still positive afterward. Once
+    a backreference begins, nothing stops it from writing right past the declared
+    output size!\n\n## 273 bytes into 1 byte of space[#](#273-bytes-into-1-byte-of-space)\n\nTurning
+    that into an overflow is straightforward: I make the stream decode `0x18FFF` bytes
+    so there’s just 1 byte of room left in the buffer, then cap it off with the longest
+    possible backreference. Its first byte fills that last spot inside the allocation,
+    while the other 272 spill straight past the end.\n\nYou can switch between the
+    presets or drag the slider below to see how the same 273 byte token behaves as
+    the remaining space shrinks:\n\nTo control what gets written out of bounds, the
+    exploit builder emits the exact 273 bytes I want as literals right before the
+    final token, then points the backreference 273 bytes back with a length of 273.
+    That gives me a clean, repeatable 272 byte heap overflow while keeping the declared
+    size in the Yaz0 header at `0x19000`:\n\n    tokens.extend(literal(byte) for byte
+    in desired)\n    tokens.append(backref(distance=273, length=273))\n\nBecause that
+    last token begins at decoded offset `0x18FFF`, `desired[0]` lands on the final
+    byte of the icon and `desired[1]` becomes the first byte past the end of its allocation.\n\n##
+    Turning SD titles into a heap layout[#](#turning-sd-titles-into-a-heap-layout)\n\nHaving
+    a 272 byte overflow is only half of what we need tho: we still need something
+    useful sitting right past the icon buffer. Fortunately, the SD Card page has a
+    very predictable layout! It owns 15 reusable icon slots and its first page fills
+    them in the order the titles appear on the card. Later pages reuse those same
+    buffers (and any channel listed before ours would shift things around), which
+    is why I package exactly these 15 titles on page 1.\n\nThe first 13 just carry
+    a normal icon to fill the earlier slots, pushing `A013` and `A014` (the 2 titles
+    that actually end with the overflowing token) into the exact positions I need.
+    Only the last slot has an object worth corrupting right behind it, so `A014` has
+    to land in slot 14 with `A013` directly in front of it.\n\nSince the first buffer
+    starts at `0x921E0660` and each slot sits `0x19020` bytes after the last, slot
+    14 lands at `0x921E0660 + 14 * 0x19020 = 0x9233E820`. Knowing those addresses
+    ahead of time lets the builder relocate pointers inside the carrier icon for each
+    slot before adding the payload.\n\nAll of these buffers come from a shared expandable
+    heap, where each allocated block has a 16 byte header sitting right before the
+    pointer returned to the caller. Among other fields, that header holds links to
+    the previous and next allocated blocks. The 272 bytes that overflow the icon cross
+    right over that next header and keep going into its allocation:\n\nIcon dataHeap
+    headerFollowing objectOther Overwritten word\n\nThat gives us a way to tamper
+    with the heap itself. You can see the exact addresses and replacements in [`patch_sd.py`](https://github.com/ioncodes/wii-exploits/blob/25aba18eb1bd2445d0000ff36a08372b4fce409a/contentbomb/patch_sd.py).
+    When the System Menu frees a block, its free path (which also appears in the [Wii
+    Menu decompilation](https://github.com/koopthekoopa/wii-ipl)) unlinks it like
+    this:\n\n    header = allocation - 0x10;\n    previous = header->previous;\n    next
+    = header->next;\n    \n    if (previous != NULL)\n        previous->next = next;\n
+    \   else\n        heap->first_allocated = next;\n    \n    if (next != NULL)\n
+    \       next->previous = previous;\n    else\n        heap->last_allocated = previous;\n\nBecause
+    `A013`’s overflow reaches into the header of the following allocated block, I
+    can replace both of its links before the System Menu frees it, turning cleanup
+    into 2 controlled pointer writes. By pointing `previous` at `0x920764F8` (12 bytes
+    before the shared heap’s pointer to its first block) and `next` at `0x92357830`,
+    the first assignment writes straight into the heap head:\n\n    *(uint32_t*)0x920765"
+  error:
+  fetched_at: '2026-12-20T16:58:31Z'
+archived_at: '2026-12-20T16:58:31Z'

@@ -1,0 +1,387 @@
+---
+post:
+  id: '50973175'
+  title: 'AMD''s Venice SoC: Navigating the Data Canals'
+  url: https://chipsandcheese.com/p/amds-venice-soc-navigating-the-data
+  hn_url: https://news.ycombinator.com/item?id=50973175
+  score: 91
+  author: ''
+  posted_at: '2026-12-20T03:36:13Z'
+  fetched_at: '2026-12-20T16:58:13Z'
+  article_url: https://chipsandcheese.com/p/amds-venice-soc-navigating-the-data
+  article_fetch_status: success
+  article_fetched_at: '2026-12-20T16:58:13Z'
+  raw_comment_count: 28
+comments:
+- id: '50974040'
+  parent_id: '50973175'
+  author: cmovq
+  text: 512 threads and 1,600GB&#x2F;s of memory bandwidth, sounds like it would get
+    close to GPU territory for inference?
+  score: 0
+  posted_at: '2026-12-20T06:30:44Z'
+- id: '50974077'
+  parent_id: '50973175'
+  author: forrestthewoods
+  text: lord how I lust after the 9996 and 256 threads.
+  score: 0
+  posted_at: '2026-12-20T06:41:16Z'
+- id: '50974113'
+  parent_id: '50974040'
+  author: eldenring
+  text: probably not, iirc for the highest end zen 5 cpus (192c) for ai inference
+    they are behind even the rtx pro 6000 by a lot. On top of that getting to that
+    max performance with AVX-512 is very difficult.<p>Compared to B300 its not even
+    close.
+  score: 0
+  posted_at: '2026-12-20T06:50:54Z'
+- id: '50974115'
+  parent_id: '50974113'
+  author: eldenring
+  text: And with nvfp4 the gap is greater
+  score: 0
+  posted_at: '2026-12-20T06:51:16Z'
+- id: '50974196'
+  parent_id: '50974040'
+  author: jedbrooke
+  text: |-
+    On paper it’s actually surprisingly close to a Nvidia A100<p><pre><code>        EPYC 9996       NVIDIA A100 40GB
+        FP32              ~41.8 TFLOPS    19.5 TFLOPS
+        Memory bandwidth  1,638 GB&#x2F;s      1,555 GB&#x2F;s
+    </code></pre>
+    but that’s excluding the A100’s tensor cores, with tensor cores the A100 is more like 150 Tflops for fp32, plus no one does inference in fp32
+  score: 0
+  posted_at: '2026-12-20T07:06:44Z'
+- id: '50974298'
+  parent_id: '50974113'
+  author: forrestthewoods
+  text: the real questions are price-per-dollar and price-per-watt. Although I still
+    think it is likely not favorable.
+  score: 0
+  posted_at: '2026-12-20T07:22:55Z'
+- id: '50974364'
+  parent_id: '50974196'
+  author: ahartmetz
+  text: Do the TFLOPS even matter that much given typical memory access patterns?
+    AFAIK, for machine learning they are typically multiplications of very large matrices,
+    bigger than any typical caches, so the RAM &#x2F; VRAM needs to feed the ALUs
+    more or less directly and the ALUs spend most of their time waiting for memory.
+  score: 0
+  posted_at: '2026-12-20T07:33:51Z'
+- id: '50974520'
+  parent_id: '50974364'
+  author: phdelightful
+  text: Multiplication of very large matrices is actually one of the cases least limited
+    by memory  bandwidth. A single value brought “on-chip” can be re-used many times
+    via what is called “tiling” in caches and vector registers (or shared memory and
+    tensor cores on GPUs). If you’re curious about this specifically this is an intro
+    level GPGPU programming topic, so lectures, blogs, videos etc. are plentiful!
+  score: 0
+  posted_at: '2026-12-20T08:00:55Z'
+- id: '50974529'
+  parent_id: '50973175'
+  author: sinoevnet
+  text: 'The split to two I&#x2F;O dies in Venice also means NPS2 vs NPS1 matters
+    a lot more than on Turin: crossing the inter-IOD link in NPS1 adds roughly 17
+    to 18 ns of latency. On the 9686F, having 3 links per CCD at 1800 MHz FCLK also
+    caps socket read bandwidth around 1.25 TB&#x2F;s before the 16 MRDIMM-12800 channels
+    top out.'
+  score: 0
+  posted_at: '2026-12-20T08:03:07Z'
+- id: '50974672'
+  parent_id: '50974364'
+  author: yaantc
+  text: 'Yes they do, for prefill at least.<p>Arithmetic intensity is the ratio of
+    FLOPs to I&#x2F;O. At high intensity one is limited by compute, at low intensity
+    by I&#x2F;O. The switch point will depend on the architecture.<p>A matrix multiplication
+    arithmetic intensity grows linearly with the matrix size: the compute is in N^3
+    (taking a square matrix of size N for simplicity), the I&#x2F;O in N^2, so the
+    ratio grows linearly with N.<p>So with big enough matrices you get high arithmetic
+    intensity, and the workload is compute bound. With small enough matrices it&#x27;s
+    the other way around, you&#x27;re I&#x2F;O bound and limited by memory throughput.<p>Prefill
+    (the initial context processing) deals with large matrices, and is normally compute
+    bound. FLOPs matter.<p>Decode (or token generation) for one user is vector*matrix,
+    so low arithmetic intensity. One can raise the intensity by batching several users:
+    a batch of vectors gives a matrix, turning &quot;batch of vectors * matrix&quot;
+    into matrix*matrix, and higher arithmetic intensity. The larger the batch size,
+    the higher the arithmetic intensity, and the better the performance on a chip
+    with lots of FLOPs but limited I&#x2F;Os. That&#x27;s why GPGPU tend to prefer
+    benchmarks with large batches.<p>The problem is that agentic use is very latency
+    sensitive. To get low latency, one has to have small batches, so low arithmetic
+    intensity. And then one can easily be I&#x2F;O bound. Also, a single user system
+    will be I&#x2F;O bound for generation for sure.*'
+  score: 0
+  posted_at: '2026-12-20T08:29:08Z'
+- id: '50974793'
+  parent_id: '50974196'
+  author: adrian_b
+  text: The EPYC can do inference in BF16 or in INT8, with a throughput multiplied
+    accordingly.<p>Only Zen 7 will have the equivalent of tensor cores (i.e. the AI
+    Compute Extension). Granite Rapids already has the equivalent of tensor cores,
+    i.e. AMX, but it is a much weaker CPU and its variant of AMX still does not support
+    more recent numeric formats, like FP8 or FP4.
+  score: 0
+  posted_at: '2026-12-20T08:51:50Z'
+- id: '50975112'
+  parent_id: '50974040'
+  author: moffkalast
+  text: All the bandwidth and none of the compute to utilize it. Say, why don&#x27;t
+    they put some tensor cores alongside the usual AVX SIMD these days anyway, instead
+    of the usual ultra limited NPUs that can never utilize any real bandwidth?
+  score: 0
+  posted_at: '2026-12-20T09:46:56Z'
+- id: '50975697'
+  parent_id: '50973175'
+  author: LoganDark
+  text: I hope AMD continues to release chips that don&#x27;t have multiple CCDs.
+    It sucks to have groups of cores with huge communication bottlenecks.
+  score: 0
+  posted_at: '2026-12-20T11:24:01Z'
+- id: '50975766'
+  parent_id: '50974298'
+  author: aurareturn
+  text: That&#x27;s not the real question. The real question is what model do you
+    want to run?<p>Anything that fits into the 40GB of A100 and it likely blows away
+    the Epyc in every single inference scenario. Anything above, the Epyc likely wins
+    in all.
+  score: 0
+  posted_at: '2026-12-20T11:34:16Z'
+- id: '50975973'
+  parent_id: '50974672'
+  author: justincormack
+  text: A small GPU for prefill and then CPU for the IO bound parts with this type
+    of memory bandwidth could work? Although the cost of 16 channel MR-DIMM is probably
+    going to make this uneconomic vs GPU anyway.
+  score: 0
+  posted_at: '2026-12-20T12:03:19Z'
+- id: '50976021'
+  parent_id: '50975697'
+  author: rbanffy
+  text: Making them monolithic would make the chip a lot more expensive though, and
+    could price AMD out of the competition.
+  score: 0
+  posted_at: '2026-12-20T12:09:57Z'
+- id: '50976028'
+  parent_id: '50974077'
+  author: rbanffy
+  text: Same here. Make it a small workstation made of heat exchangium so I can have
+    it under my desk.
+  score: 0
+  posted_at: '2026-12-20T12:10:51Z'
+- id: '50976031'
+  parent_id: '50973175'
+  author: rbanffy
+  text: "+1 for the nautical jokes."
+  score: 0
+  posted_at: '2026-12-20T12:11:14Z'
+- id: '50976117'
+  parent_id: '50973175'
+  author: trebligdivad
+  text: |-
+    MRDIMMs are big!  <a href="https:&#x2F;&#x2F;www.micron.com&#x2F;products&#x2F;memory&#x2F;dram-modules&#x2F;mrdimm" rel="nofollow">https:&#x2F;&#x2F;www.micron.com&#x2F;products&#x2F;memory&#x2F;dram-modules&#x2F;mrdimm</a>
+    First time I&#x27;d come across them.
+  score: 0
+  posted_at: '2026-12-20T12:21:36Z'
+- id: '50976355'
+  parent_id: '50974196'
+  author: samuelknight
+  text: 4TB per socket vs 40GB.
+  score: 0
+  posted_at: '2026-12-20T12:50:38Z'
+- id: '50977258'
+  parent_id: '50975973'
+  author: Gracana
+  text: Yes! This is what llama.cpp&#x27;s op-offload (&quot;offload host tensor operations
+    to device &quot;) does. By raising ubatch you can increase the GPU&#x27;s work
+    unit size, which can help to balance bus traffic with available compute. It makes
+    a big difference for prefill performance on split CPU&#x2F;GPU inference with
+    large models.<p>You don&#x27;t need 16 channels of MR-DIMMs to benefit from this.
+    I do it on an 8 channel threadripper, and it&#x27;s still worth doing on smaller
+    machines.
+  score: 0
+  posted_at: '2026-12-20T14:25:58Z'
+- id: '50977315'
+  parent_id: '50976117'
+  author: formerly_proven
+  text: Take a look at CDIMMs :)
+  score: 0
+  posted_at: '2026-12-20T14:33:15Z'
+- id: '50977522'
+  parent_id: '50974077'
+  author: adrian_b
+  text: I would like that too, but nowadays the performance per dollar of server CPUs
+    has become much lower than for desktop CPUs. Hopefully their performances per
+    dollar will not become again similar as a consequence of a future increase in
+    price for desktop CPUs. For now, buying multiple desktop PCs is many times cheaper
+    than a server computer with the same number of cores and threads.<p>In the second
+    half of next year Zen 6 should finally also be available for PCs, not only for
+    servers, so at least 48 threads will become available in desktops.<p>Earlier than
+    AMD, Intel is expected to launch Nova Lake S, which should include a dual-chiplet
+    variant with 48 + 4 threads. (48 = 16 P-cores + 32 E-cores; 4 extra low-power
+    cores are on the I&#x2F;O die).<p>Unless Intel botches something, Nova Lake should
+    be competitive, by supporting again AVX-512, while also introducing APX (though
+    the leaks about benchmarks of engineering samples were not impressive).
+  score: 0
+  posted_at: '2026-12-20T14:55:45Z'
+- id: '50977969'
+  parent_id: '50974077'
+  author: nbf_1995
+  text: '256 _cores_, 512 threads.<p>Zen 6c has hyperthreading: <a href="https:&#x2F;&#x2F;www.amd.com&#x2F;en&#x2F;products&#x2F;processors&#x2F;server&#x2F;epyc&#x2F;9006-series&#x2F;amd-epyc-9996.html"
+    rel="nofollow">https:&#x2F;&#x2F;www.amd.com&#x2F;en&#x2F;products&#x2F;processors&#x2F;server&#x2F;epyc&#x2F;9006-...</a>'
+  score: 0
+  posted_at: '2026-12-20T15:34:28Z'
+- id: '50978302'
+  parent_id: '50975697'
+  author: AnotherGoodName
+  text: Won’t happen for large cpus but at least I have had great results with asking
+    ai to ‘recompile for my cpu and also multithread with core affinity taking into
+    account the ccd layout’.
+  score: 0
+  posted_at: '2026-12-20T16:06:19Z'
+- id: '50978509'
+  parent_id: '50974196'
+  author: gessha
+  text: 'Homer to Bart: No one does inference in fp32 <i>yet</i><p>Jokes aside, now
+    that we have rapid experimentation machines, I wonder what the hardware lottery
+    will bring us. I feel like as long as you have enough electricity, any compute
+    is useful.'
+  score: 0
+  posted_at: '2026-12-20T16:28:45Z'
+- id: '50978704'
+  parent_id: '50973175'
+  author: znpy
+  text: 'crazy times: 256c&#x2F;512t ... a whole rack of those is essentially what
+    a whole datacenter used to be 25 years ago.<p>looking forward to buy those CPUs
+    for like 50 euros in ten years :)'
+  score: 0
+  posted_at: '2026-12-20T16:47:52Z'
+- id: '50978783'
+  parent_id: '50977969'
+  author: znpy
+  text: I always wondered why Intel or AMD don&#x27;t push wider hyper-threading.<p>Sparc
+    had 8-way SMT, meaning a 32-cores machine had 256 threads at 5.0 GHz ( <a href="https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;SPARC_T_series#SPARC_M8"
+    rel="nofollow">https:&#x2F;&#x2F;en.wikipedia.org&#x2F;wiki&#x2F;SPARC_T_series#SPARC_M8</a>
+    ) and that was as early as 2017.<p>256 cores at 8-way smt would be 2048 threads.
+  score: 0
+  posted_at: '2026-12-20T16:55:44Z'
+article:
+  url: https://chipsandcheese.com/p/amds-venice-soc-navigating-the-data
+  title: 'AMD’s Venice SoC: Navigating the Data Canals'
+  fetch_status: success
+  content: |-
+    # AMD’s Venice SoC: Navigating the Data Canals
+
+    [
+
+    ](https://substack.com/@cheesecake16)
+
+    [George Cozma](https://substack.com/@cheesecake16)
+
+    Hello you fine Internet folks,
+
+    We previously looked inside AMD’s[Zen 6 and Zen 6c cores](https://chipsandcheese.com/p/amds-zen-6-family-feeding-the-beast) where we discovered that Zen 6 and Zen 6c are not quite the same microarchitecture and we see a similar picture with the SoC design where Zen 6 CCDs aren’t quite the same as the Zen 6c CCDs when it comes to attaching to the IO dies.
+
+    Hope y’all enjoy!
+
+    ## Charting the Waters
+
+    Starting out with what our SP7 systems were equipped with, both the 9996 and the 9686F systems were equipped with 16 channels of 64 GB of MRDIMM-12800 for a theoretical memory bandwidth of 1,638 GB/s per socket which is about 2.67 times what Turin topped out at with DDR5-6400.
+
+    [
+
+    ](https://substackcdn.com/image/fetch/$s_!9qMB!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F2b630c06-1ed4-47f0-835a-f58a8fd90e68_2048x835.png)
+
+    ## Starting at the CCD Conduit
+
+    Looking at the CCD level between the 9996 and the 9686F we see that beyond the cache differences, the 12 core CCD has 3 links to the IO die whereas the 32 core CCD has 4 links.
+
+    [
+
+    ](https://substackcdn.com/image/fetch/$s_!YA3C!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F2e34c941-709e-463b-89ae-ca11300548f8_1299x738.png)
+
+    Each of the links are capable of 32 Byte Reads plus 16 Byte Writes per cycle running at a FCLK of 1800 MHz. This is very similar to Turin but Venice has added more of these links. Venice has also brought forward the ability of having dual purpose wires to allow for writes to be over 25 Bytes per cycle which you can see in the write bandwidth being approximately 26 Byte Writes per cycle per link.
+
+    ## Crossing the IO Die Aqueduct
+
+    One of the big changes is that Venice now has two IO dies instead of the single IO die that all EPYCs from Rome to Turin used.
+
+    [
+
+    ](https://substackcdn.com/image/fetch/$s_!XN7i!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fdf9a4272-ead7-40ce-8252-8c0eb052f0f8_1419x769.png)
+
+    With Venice maxing out at approximately 1.6 TB/s, this means that each of the IO dies handles approximately 800 GB/s of memory bandwidth. When in NPS1 mode, the memory controllers on the two IO dies are stripped together so half of the bandwidth from an IO die (~400 GB/s) has to go through the IO die interconnect. And we see that the IO die interconnect can move that 400GB/s in each direction which does suggest that at the FCLK of 1800 MHz the die to die is most likely 256 Bytes per direction.
+
+    [
+
+    ](https://substackcdn.com/image/fetch/$s_!JfgX!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Ffeaa9d3d-d18a-4093-8453-79fcfcfc1484_1417x767.png)
+
+    Looking at the memory latency of NPS1 versus NPS2 and we can see that NPS1 adds approximately 17 to 18 nanoseconds to the memory latency compared to the memory latency of accessing memory on the same IO die.
+
+    ## Traveling the Waterways of the SoC
+
+    Looking at the whole Venice SoC, we see that Venice well more than doubles the socket level memory read and add bandwidth compared to Turin.
+
+    [
+
+    ](https://substackcdn.com/image/fetch/$s_!xi70!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fc21d403f-7715-4147-aadc-cdb154327094_1535x767.png)
+
+    The 9996 reads approximately 1.42 TB/s from a single socket, which is 86% of the theoretical bandwidth and about 2.5 times what the 9575F managed, whereas the 9686F tops out at approximately 1.25 TB/s. The reason the 9686F has lower read bandwidth compared to the 9996 is in due to the 3 links per CCD with 8 CCDs and an FCLK of 1800 MHz works out to approximately 1.38 TB/s at the very most, so the 9686F runs out of links before it runs out of memory. However, write and add bandwidth are within approximately 2% of each other on the two Venice parts which suggests that neither is being limited by the CCD links when not solely reading from DRAM.
+
+    [
+
+    ](https://substackcdn.com/image/fetch/$s_!_nC8!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Ff813896b-8a6f-499d-9951-9ba2477c2763_975x523.png)
+
+    Comparing Venice to the other server CPUs we have tested, we see that NVIDIA’s Vera, Intel’s Xeon 6975P-C, and AWS’s Graviton5 all get over 90% of their theoretical bandwidth, whereas the 9996 gets 86% and the 9686F gets 76%. Even so, Venice still tops the charts in terms of measured memory bandwidth.
+
+    Moving to loaded latency, we see that once Venice leaves the CCD the loaded latency stays pretty flat until the 9996 starts to run out of memory bandwidth.
+
+    [
+
+    ](https://substackcdn.com/image/fetch/$s_!bf1N!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fff422eaf-a729-4a99-8d9a-caa672df51be_975x524.png)
+
+    ## Ferrying Cache Lines Between Cores
+
+    Looking at the core to core latency, we see a regression compared to Turin.
+
+    [
+
+    ](https://substackcdn.com/image/fetch/$s_!oqxi!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F7789a85c-cbd6-4ea1-9b50-e3952a5c72b2_1445x530.png)
+
+    [
+
+    ](https://substackcdn.com/image/fetch/$s_!-9Im!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fafc8ebcb-27c2-43ca-a0c6-f53fd844e669_1445x530.png)
+
+    Compared to Venice’s 180-265 ns for CCD to CCD cache line transfers within the same CPU, Turin has approximately 150 ns of latency between CCDs and between sockets we see about 290 ns for Turin versus Venice’s 450-480 ns.
+
+    However, the positive here for Venice is that the CCDs are 50% (12 cores versus 8 cores) and 100% (32 cores versus 16 cores) larger than their respective Turin counterparts which means that workloads should spill out of the CCDs less often.
+
+    ## Racing in the SPEC Regatta
+
+    Moving to performance in SPEC 2026, the first question that has to be asked is NPS1 or, AMD’s Default, NPS2?
+
+    ### How Many Pools, One or Two?
+
+    [
+
+    ](https://substackcdn.com/image/fetch/$s_!s11z!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F4c0b58f0-8613-4d2b-a198-78606cabe9f7_975x522.png)
+
+    We see that NPS2 does improve the average performance of the 9996 by 7% on the Integer side and 14% on the floating point side. The 9686F doesn’t see quite the same performance uplift of 4.5% and 7% on the integer and floating point side respectively.
+
+    Diving into the subtests, we see that while the integer subtests are spread pretty evenly, the floating point test deltas are centered around two subtests, 722.palm and 736.ocio.
+
+    [
+
+    ](https://substackcdn.com/image/fetch/$s_!OPPy!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fb7a5373a-3b9d-4169-9d45-530384c1844b_975x523.png)
+
+    [
+
+    ](https://substackcdn.com/image/fetch/$s_!7J6C!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Ff0eebda2-1b2a-474d-95be-babe90fe3f36_975x523.png)
+
+    722.palm\_r nearly doubles on the 9996 going from 414 to 806 and gains 45% on the 9686F, while 736.ocio\_r gains 42% and 28%. Why these two subtests specifically gain so much from NPS2, I don’t know. Perhaps the IO die interconnect doesn’t have enough bandwidth for these two subtests, or maybe it is the added memory latency, I can only guess at this point.
+
+    ### Venice Versus Turin, Vera, and Graviton5
+
+    Comparing Venice to Turin and to the Arm competition, we see that the 9996 has the highest scores of the group with the 9686F’s high clock speed managing to grab second place in the FP tests despite having half the c
+  error:
+  fetched_at: '2026-12-20T16:58:13Z'
+archived_at: '2026-12-20T16:58:28Z'
