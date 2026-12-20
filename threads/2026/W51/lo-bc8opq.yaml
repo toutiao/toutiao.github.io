@@ -1,0 +1,136 @@
+---
+post:
+  id: lo-bc8opq
+  source: lobsters
+  title: Linear scan register allocation in Datalog
+  url: https://bernsteinbear.com/blog/lsra-datalog/
+  hn_url: https://lobste.rs/s/bc8opq
+  score: 11
+  author: russel
+  posted_at: '2026-12-19T17:59:56Z'
+  fetched_at: '2026-12-20T03:58:51Z'
+  article_url: https://bernsteinbear.com/blog/lsra-datalog/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-20T03:58:53Z'
+  raw_comment_count: 1
+  tags:
+  - compilers
+  - logiclangs
+comments:
+- id: lo-5vjk28
+  parent_id: '0'
+  author: chc4
+  text: I used datalog (through https://s-arash.github.io/ascent/) for prototyping
+    register allocation in my compiler recently and it worked pretty well! I got frustrated
+    writing a bunch of code just to try out various ideas, and writing declarative
+    rules that describe "what" you want without caring much about "how", and then
+    optimizing them or porting slow pieces to normal Rust after, was convenient.
+  score: 2
+  posted_at: '2026-12-19T23:27:07Z'
+article:
+  url: https://bernsteinbear.com/blog/lsra-datalog/
+  title: Linear scan register allocation in Datalog | Max Bernstein
+  fetch_status: success
+  content: "[home](/)[blog](/blog/)[microblog](/microblog/)[favorites](/favorites/)[pl
+    resources](/pl-resources/)[bread](/bread/)[recipes](/recipes/)[rss](/feed.xml)\n\n#
+    Linear scan register allocation in Datalog\n\n_November 21, 2026_\n\n With co-author
+    _Yannis Smaragdakis_! \n\n_Note: This was supposed to be published basically immediately
+    after PLDI 2026 but I got hung up on posting it because I am not a Datalog native
+    like Yannis is and I like understanding everything I post. But I guess that’s
+    what expert co-authors are for, right? It’s a little rough but it’s been so long
+    that the editing is holding up the posting. Happy reading._\n\nLast year I wrote
+    [my first register allocator](/blog/linear-scan): a small linear scan implementation
+    in Ruby on SSA. Immediately after publishing the post, I had a call with [Waleed
+    Khan](https://waleedkhan.name) where he walked me through implementing the liveness
+    fixpoint algorithm in Datalog. We talked about doing the whole register allocator
+    in Datalog—how hard could it be?—but it never materialized.\n\nThis year, though,
+    I met [Yannis Smaragdakis](https://yanniss.github.io/) at PLDI. I did my usual
+    thing, which is to nerd snipe other people into doing interesting projects: in
+    this case, full linear scan in Datalog. Several short hours and several beers
+    later, we have an implementation that I only mostly understand.\n\nOverall this
+    is an excellent demonstration of programming in Datalog. It shows tasks that Datalog
+    handles very elegantly, such as the basic block computation and the liveness analysis,
+    which are just a handful of lines.\n\nAt the same time, it shows how to do things
+    that are complex to do in Datalog, namely the linear scan algorithm. The algorithm
+    is very sequential, imperative-style. It has steps such as “remove an interval
+    that expires”, “update the stack of intervals to evict the one ending last”, etc.
+    All of these operations have to be simulated declaratively.\n\nThe final result
+    contains perhaps the most advanced Datalog programming pattern, a forall emulation:
+    iterating declaratively over a pre-determined set (in this case, to select the
+    interval corresponding to the variable to spill).\n\nLet’s get into program representation.\n\n##
+    Encoding\n\nAs with Waleed, we started off with the Wimmer2010 CFG example from
+    the last two posts.\n\n_The graph from Wimmer2010 has come back! Again! Remember,
+    we’re using block\narguments instead of phis, so B1(R10, R11) defines R10 and
+    R11 before the\nfirst instruction in B1.\n\n    Additionally, we have numbered
+    the instructions in the graph. For each\ninstruction that defines a value, we
+    have also given it two separate numbers:\none number N at which it uses its inputs
+    and one number N+1 at which it defines\nits output.\n\n    We do this so that
+    the logic can process one event at a time: the end of a\nliveness interval happens
+    before the need to possibly allocate a register\nbecause a variable gets assigned.
+    This is visible in labels 8 and 9 as well as\n14 and 15.\n\n    We have similarly
+    modified block parameters: we sequentialize assignment by\npicking different instruction
+    indices for each block parameter in a block. This\nis visible in labels 0 and
+    1._\n\nThis time, however, we encoded the program in terms of instructions instead
+    of in terms of blocks: we modeled which instructions used which registers and
+    def-ed which registers.\n\n    .type Block <: number\n    .type Var <: symbol\n
+    \   .type Instruction <: number\n    \n    // Input\n    .decl var_use(insn:Instruction,
+    var:Var)\n    .decl var_def(insn:Instruction, var:Var)\n    \n    .decl jump(insn:Instruction,
+    next:Instruction)\n    .decl jumpi(insn:Instruction, next:Instruction, otherNext:Instruction)\n
+    \   .decl ret(insn:Instruction)\n    \n    #define NUM_REGS 2\n    \n    // Facts:
+    maintain the property that defs use a unique instruction so that\n    // liveness
+    intervals end before the def\n    var_def(0, \"R10\").\n    var_def(1, \"R11\").\n
+    \   \n    var_use(2, \"R11\").\n    \n    var_def(3, \"R12\").\n    var_def(4,
+    \"R13\").\n    \n    var_use(5, \"R13\").\n    \n    var_use(8, \"R12\").\n    var_use(8,
+    \"R13\").\n    var_def(9, \"R14\").\n    \n    var_use(10, \"R13\").\n    var_def(11,
+    \"R15\").\n    \n    var_use(12, \"R14\").\n    var_use(12, \"R15\").\n    \n
+    \   var_use(14, \"R10\").\n    var_use(14, \"R12\").\n    var_def(15, \"R16\").\n
+    \   \n    var_use(16, \"R16\").\n    \n    .decl min_instruction(insn:Instruction)\n
+    \   min_instruction(-1).\n    \n    .decl max_instruction(insn:Instruction)\n
+    \   max_instruction(16).\n    \n    jump(2, 3).\n    jumpi(6, 7, 13).\n    jump(12,
+    3).\n    ret(16).\n\nWe also model the control-flow in terms of instructions:
+    we have jumps between instructions from which we (in Datalog!) recover the basic
+    block boundaries and control-flow graph (omitted for brevity). This is why we
+    have `jump(2, 3)`(which means `jump` at instruction `2` targeting instruction
+    `3`), `ret(16)`(`ret` at instruction `16`), etc.\n\nNow that we have our program
+    represented in Datalog, we can begin to compute what we need from it… like liveness
+    information.\n\n## Liveness\n\nSince we complicated our input data a bit (variables
+    are no longer def-ed in blocks but instead def-ed in their own instruction indices),
+    we had to expand out liveness from the last post. Now we do a lot more in Datalog:\n\n-
+    compute block boundaries (omitted for brevity)\n- compute what instructions are
+    in what block (omitted for brevity)\n- compute the control-flow graph structure
+    (omitted for brevity)\n- compute live-in and live-out for each instruction (not
+    block!)\n- and finally, compute liveness intervals\n\nStill, liveness is the most
+    straightforward part of the implementation. There are 4 rules defining `live_out`
+    and `live_in` in mutual recursion. These correspond to the standard data-flow
+    equations in textbook definitions of liveness. (The transfer function is encoded
+    as two rules for explicitness, to capture that a variable is live-in if it is
+    used by the instruction, or if it was live-out and is not def-ed.)\n\n    live_out(insn,
+    var) :-\n      block_succ(prev, succ),\n      block_head(succ, headinsn),\n      live_in(headinsn,
+    var),\n      block_tail(prev, insn).\n    \n    live_in(insn, var) :-\n      var_use(insn,
+    var).\n    \n    live_in(insn, var) :-\n      live_out(insn, var),\n      !var_def(insn,
+    var).\n    \n    live_out(insn, var) :-\n      live_in(next, var),\n      next_in_block(insn,
+    next).\n\nThis looks similar enough to the liveness implementation that Waleed
+    and I did, but (as mentioned) handles instructions, not just blocks.\n\nThis only
+    gives us the per-instruction sets, so to get the intervals, we need to extract
+    the full extents of the interval for every variable: the earliest place it was
+    known live and the latest place it was known live. We can use a`max` and `min`
+    here because we compute this _only after_ the mutually recursive dataflow has
+    settled.\n\n    // Liveness starts right after start, ends right before end\n
+    \   .decl liveness_interval(start:Instruction, end:Instruction, var:Var)\n    \n
+    \   liveness_interval(start, end, var) :-\n      live_out(_, var),\n      start
+    = min b : { live_out(b, var) },\n      end = max b : { live_in(b, var) }.\n\nOnce
+    we have intervals, we need to assign physical registers to the variables.\n\n##
+    Register assignment\n\nThe difficult part of the computation is the linear scan
+    register allocation itself. We encode this using a predicate `reg_assignment`
+    which simulates what the algorithm does at every step, with a linear scan of instructions.\n\n
+    \   // after instruction, this is the register assignment. Var = \"none\" is a
+    possibility\n    .decl reg_assignment(insn:Instruction, reg:Register, var:Var)\n\nAt
+    every instruction, the algorithm keeps the current contents of registers that
+    we are allocating. Registers that are not currently encoding a variable are instead
+    holding a pseudo-variable that corresponds to the register’s name. E.g., when
+    register 0 is empty, it contains variable `none_0`. This encoding lets us phrase
+    every decision as a comparison between variables. The actual choice of variable
+    to spill, for instance, always prefe"
+  error:
+  fetched_at: '2026-12-20T03:58:53Z'
+archived_at: '2026-12-20T03:58:53Z'
