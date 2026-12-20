@@ -1,0 +1,139 @@
+---
+post:
+  id: '50979750'
+  title: A 17 year old macOS bug
+  url: https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug
+  hn_url: https://news.ycombinator.com/item?id=50979750
+  score: 82
+  author: ''
+  posted_at: '2026-12-20T18:11:16Z'
+  fetched_at: '2026-12-20T21:12:12Z'
+  article_url: https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug
+  article_fetch_status: success
+  article_fetched_at: '2026-12-20T21:12:12Z'
+  raw_comment_count: 9
+comments:
+- id: '50980464'
+  parent_id: '50979750'
+  author: lysium
+  text: This was an interesting read, down to the internals of MacOS&#x27; file system.<p>I
+    think the bug is not so much in install(1) that tries to set the flag of an unmodified
+    file, but the file system, that allows clearing the &#x27;compressed&#x27; flag
+    without decompressing the file (or refusing to clear the flag).
+  score: 0
+  posted_at: '2026-12-20T19:13:30Z'
+- id: '50980543'
+  parent_id: '50980464'
+  author: woodruffw
+  text: Yeah, I think it could go either way. When I started writing this post I was
+    convinced it was a bug in just `install(1)`, but at the end I noted that it could
+    be a larger macOS bug with how flag changes do&#x2F;don&#x27;t affect other states
+    like compression. Someone who knows much more about HFS&#x2F;APFS is probably
+    better equipped to have an opinion there :-)
+  score: 0
+  posted_at: '2026-12-20T19:21:27Z'
+- id: '50981009'
+  parent_id: '50979750'
+  author: dutchvanderlind
+  text: The sad part here is that Apple has left the resource-fork style HFS Compression
+    method intact during the transition to APFS. Why they didn&#x27;t make it fully
+    transparent is beyond me, especially when they went out of the way to make clonefiles
+    (which do not play nicely with inline compression, as far as I&#x27;m aware).
+  score: 0
+  posted_at: '2026-12-20T20:04:36Z'
+- id: '50981013'
+  parent_id: '50979750'
+  author: 12_throw_away
+  text: Wait, macos still has data forks and resource forks? Like, the things I messed
+    with using ResEdit in System 7 like 30 years ago? What?
+  score: 0
+  posted_at: '2026-12-20T20:04:55Z'
+- id: '50981418'
+  parent_id: '50979750'
+  author: brynet
+  text: '&gt; Apple also ships a certificate bundle as &#x2F;etc&#x2F;ssl&#x2F;cert.pem.
+    This store gets used in much of Apple’s command-line userspace, including (inter
+    alia) curl and git. Based on this file’s header, it appears to come from OpenBSD
+    originally.<p>OpenBSD&#x27;s &#x2F;etc&#x2F;ssl&#x2F;cert.pem is based on the
+    Mozilla CA root store and gets synced with it periodically.<p>It recently got
+    a new utility to update it from cron. It was backported to the 7.9&#x2F;8.0 releases.
+    It will happen automatically in 8.1.<p><a href="https:&#x2F;&#x2F;man.openbsd.org&#x2F;dbupdate"
+    rel="nofollow">https:&#x2F;&#x2F;man.openbsd.org&#x2F;dbupdate</a>'
+  score: 0
+  posted_at: '2026-12-20T20:38:34Z'
+- id: '50981482'
+  parent_id: '50981418'
+  author: woodruffw
+  text: 'Yeah, I should have been more precise: most of the free-floating CA bundles
+    out there ultimately derive from Mozilla&#x27;s root program, it&#x27;s just that
+    Apple pulls their copy of it from OpenBSD rather than directly from Mozilla. I&#x27;d
+    be curious if anybody knows why that is.<p>(This is true for certifi and cURL&#x27;s
+    cacert as well.)'
+  score: 0
+  posted_at: '2026-12-20T20:44:56Z'
+- id: '50981497'
+  parent_id: '50980543'
+  author: LewisOrton
+  text: it&#x27;s actually a backdoor for debugging purpose by apple. In hfs_vnops.c
+    (<a href="https:&#x2F;&#x2F;github.com&#x2F;apple-oss-distributions&#x2F;hfs&#x2F;blob&#x2F;main&#x2F;core&#x2F;hfs_vnops.c#L1318-L1325"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;apple-oss-distributions&#x2F;hfs&#x2F;blob&#x2F;main&#x2F;cor...</a>)
+    the comment literally said clearing UF_COMPRESSED skips decompression so you can
+    inspect the raw file
+  score: 0
+  posted_at: '2026-12-20T20:47:07Z'
+- id: '50981566'
+  parent_id: '50981482'
+  author: brynet
+  text: Yeah no idea why Apple cribbed OpenBSD&#x27;s, my guess is because they also
+    use LibreSSL.
+  score: 0
+  posted_at: '2026-12-20T20:53:22Z'
+- id: '50981709'
+  parent_id: '50981013'
+  author: sitharus
+  text: When using HFS+ yes, as it’s the same HFS+ used on MacOS 8 and above.<p>IIRC
+    APFS supports alternate data streams and uses them to store resource forks for
+    compatibility, and for data compression still for whatever reason.
+  score: 0
+  posted_at: '2026-12-20T21:05:24Z'
+article:
+  url: https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug
+  title: A 17 year old macOS bug
+  fetch_status: success
+  content: |-
+    1. Putting it nicely.&nbsp;[↩](#fnref:nice)
+
+    2. The “how” of the eMudhra CA compromise is not particularly relevant to this post, and is covered in admirable detail elsewhere. Suffice it to say: you should not be able to count a private key on one hand.&nbsp;[↩](#fnref:how)
+
+    3. A “root program” in the concept of a PKI like the Web PKI is a governance body that manages the root of trust for its larger organization or corporation. Mozilla, Google, Apple, Microsoft, &c. all run their own root programs, with a degree of collaboration through the [Common CA Database](https://www.ccadb.org).&nbsp;[↩](#fnref:rp)
+
+    4. This latter group is a source of considerable pain, as developers often embed these bundles directly into their applications. This means that any root or intermediate compromise can’t be addressed by an OS update alone, and is why the eMudhra compromise is going to be troublesome for years to come.&nbsp;[↩](#fnref:pain)
+
+    5. Meaning either the OS-supplied root program, or an externally managed bundle that’s been patched. The latter is what [Homebrew](https://brew.sh) does: the [ca-certificates](https://formulae.brew.sh/formula/ca-certificates) formula provides a CA bundle, and other formulae can depend on it to get an up-to-date set of trusted CAs.&nbsp;[↩](#fnref:emb)
+
+    6. Or at least, all CA bundles that we believe are reachable through normal CI/CD activity, like building and running tests.&nbsp;[↩](#fnref:reachable)
+
+    7. On my machine: `# $OpenBSD: cert.pem,v 1.22.2.1 2021/09/30 18:28:20 deraadt Exp $`. Apple has definitely patched it more recently than 2021.&nbsp;[↩](#fnref:hdr)
+
+    8. Why? It’s not entirely clear, but one of the explanations I’ve seen floated is that Apple considers the entire command-line userspace of macOS to be unsupported for end-user purposes and thus has never really prioritized this weird little corner of it. I don’t know whether or not to believe this, given (1) how much of Apple’s business is developer machines, and (2) the fact that the XCode CLT _explicitly_ distributes `curl`, `git`, and so forth. It’s clearly an supported part of their userspace to _some_ degree.&nbsp;[↩](#fnref:why)
+
+    9. Ideally, GitHub Actions would have mitigated this for us by patching `/etc/ssl/cert.pem` directly in their own macOS base images. Unfortunately, this [took them a while to do](https://github.com/actions/runner-images/issues/15228), while also not carrying Homebrew’s own mitigations.&nbsp;[↩](#fnref:gha)
+
+    10. Defensive in the sense that, on a mostly updated runner, only a subset (or none) of these patches would actually be needed. But Astral relies on both GitHub and third-party runner services to keep the macOS images properly patched, so we want additional guarantees.&nbsp;[↩](#fnref:def)
+
+    11. Recall that the eMudhra incident involves compromised _intermediates_, not roots. But when all you have is a trusted CA store without any ability to distrust intermediates, you need to apply the nuclear option of distrusting the parent CA certificates that the intermediates chain to. This does, of course, break real, legitimate chains that would not have required the compromised intermediates.&nbsp;[↩](#fnref:root)
+
+    12. The macOS manpages explicitly state that `install -C` does not modify the target if it’s identical to the source, not even for mtime, if the two are identical.&nbsp;[↩](#fnref:noop)
+
+    13. It’s worth remembering that macOS is _really_ weird under the hood, thanks to Darwin’s unique genealogy.&nbsp;[↩](#fnref:xnu)
+
+    14. Despite its name, HFS compression works on both HPS+ and APFS, but appears to never have worked on the much older HFS.&nbsp;[↩](#fnref:apfs)
+
+    15. To my understanding, resource forks are just a flavor of xattr on modern macOS. So the difference here is less “xattr or not” and more “where the data is actually stored,” with the deciding factor perhaps being that `com.apple.decmpfs` is typically small and therefore embedded directly in the file’s B-tree record per `XATTR_DATA_EMBEDDED`.&nbsp;[↩](#fnref:rf)
+
+    16. This works fine in this case because `cert.pem` is large enough that the resource fork contains the compressed data. If it was smaller, the fork’s payload would be empty.&nbsp;[↩](#fnref:works)
+
+    17. I suspect this non-idempotency also results in a leak of the original compressed data, since nothing (?) ever garbage collects the `com.apple.decmpfs` and `com.apple.ResourceFork` xattrs. In effect this means the file ends up carrying two copies of its data, one potentially stale. I imagine this could be useful to people doing digital forensics.&nbsp;[↩](#fnref:orphan)
+  error:
+  fetched_at: '2026-12-20T21:12:12Z'
+archived_at: '2026-12-20T21:12:28Z'
