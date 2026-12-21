@@ -1,0 +1,128 @@
+---
+post:
+  id: lo-cjqfr9
+  source: lobsters
+  title: 'Temporal v1.0: temporal_rs is now temporal'
+  url: https://boajs.dev/blog/2026/12/21/temporal-release-1-0
+  hn_url: https://lobste.rs/s/cjqfr9
+  score: 11
+  author: JaseW
+  posted_at: '2026-12-21T12:20:06Z'
+  fetched_at: '2026-12-21T22:25:45Z'
+  article_url: https://boajs.dev/blog/2026/12/21/temporal-release-1-0
+  article_fetch_status: success
+  article_fetched_at: '2026-12-21T22:25:51Z'
+  raw_comment_count: 2
+  tags:
+  - compilers
+  - javascript
+comments:
+- id: lo-mz4psb
+  parent_id: '0'
+  author: ibotty
+  text: What's the difference to jiff?
+  score: 2
+  posted_at: '2026-12-21T14:18:44Z'
+- id: lo-ter0zt
+  parent_id: '0'
+  author: tsion
+  text: 'This doc explains it a bit: https://github.com/boa-dev/temporal/blob/main/docs/FAQ.md'
+  score: 5
+  posted_at: '2026-12-21T15:33:16Z'
+article:
+  url: https://boajs.dev/blog/2026/12/21/temporal-release-1-0
+  title: 'Temporal v1.0: temporal_rs is now temporal | Boa JS'
+  fetch_status: success
+  content: "Version 1.0 of our Temporal library is out, and it has a new name: `temporal_rs`
+    is now[`temporal`](https://crates.io/crates/temporal). The release also adds UTF-16
+    parsing, makes reading fields from a`ZonedDateTime` faster, and fixes a number
+    of time zone bugs.\n\nIf you're new here, `temporal` is a calendar and time zone
+    aware date/time library for Rust, based on ECMAScript's [Temporal API](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal).
+    It can be used from Rust directly, or embedded in a JavaScript engine through
+    its C and C++ bindings. Today it powers Temporal in Chrome, Node.js, Boa and Kiesel,
+    plus many other projects. Our [first release post](/blog/2025/09/24/temporal-release)covers
+    the background and design.\n\nIn that post, we said we would release 1.0 once
+    Temporal was finished. The [proposal](https://github.com/tc39/proposal-temporal)
+    is now complete and is due to be part of ECMAScript 2027. The library is also
+    already used in production, and we're happy with the shape of its API. From now
+    on, breaking changes to `temporal` will only come with a new major version.\n\nThis
+    post covers what has changed since v0.2.6. You can also read the [full list of
+    changes](https://github.com/boa-dev/temporal/compare/v0.2.6...v1.0.0).\n\n## `temporal_rs`
+    is now `temporal`[​](#temporal_rs-is-now-temporal \"Direct link to temporal\\_rs-is-now-temporal\")\n\nTo
+    upgrade, change the dependency in your `Cargo.toml`:\n\n    - temporal_rs = \"0.2\"\n
+    \   \n    \n    + temporal = \"1.0\"\n\nThen replace `temporal_rs::` with `temporal::`
+    in your code. The feature names are the same.\n\nIf you aren't ready to rename,
+    we have also published `temporal_rs` 1.0. It re-exports everything from `temporal`
+    and has the same features, but it is deprecated, so we recommend moving over when
+    you can.\n\nThe C and C++ bindings are still published as `temporal_capi`, but
+    the names inside them have changed:\n\n| | v0.2.6 | v1.0 |\n| --- | --- | ---
+    |\n| C symbols | `temporal_rs_PlainDate_*` | `temporal_PlainDate_*` |\n| C++ namespace
+    | `temporal_rs::` | `temporal::` |\n| C++ includes | `temporal_rs/PlainDate.hpp`
+    | `temporal/PlainDate.hpp` |\n\nA special thank you to [@morugetsm](https://github.com/morugetsm),
+    who donated the `temporal` name on crates.io and made the rename possible.\n\n##
+    API changes[​](#api-changes \"Direct link to API changes\")\n\n### Parsing UTF-16[​](#parsing-utf-16
+    \"Direct link to Parsing UTF-16\")\n\nJavaScript strings are often stored as UTF-16,
+    which previously meant converting them before parsing. The main types now have
+    a `from_utf16` method next to `from_utf8`:\n\n    use temporal::PlainDate;\n    \n
+    \   \n    \n    \n    \n    let source: Vec<u16> = \"2026-12-19[u-ca=hebrew]\".encode_utf16().collect();\n
+    \   \n    \n    let date = PlainDate::from_utf16(&source).unwrap();\n\n`TimeZone`
+    and `Calendar` have `try_from_utf16`.\n\n### `TemporalParser`[​](#temporalparser
+    \"Direct link to temporalparser\")\n\nThe specification lets a JavaScript engine
+    run user code between parsing a string and creating the final value, so engines
+    need those to be separate steps. The new `TemporalParser` does this for both UTF-8
+    and UTF-16:\n\n    use temporal::{parsers::TemporalParser, PlainDate};\n    \n
+    \   \n    \n    \n    \n    let parsed = TemporalParser::from_utf8(b\"2026-12-19[u-ca=hebrew]\")\n
+    \   \n    \n        .parse_date()\n    \n    \n        .unwrap();\n    \n    \n
+    \   // An engine would read its options here.\n    \n    \n    let date = PlainDate::from_parsed(parsed).unwrap();\n\n###
+    Time zone names from ICU4X[​](#time-zone-names-from-icu4x \"Direct link to Time
+    zone names from ICU4X\")\n\n`timezone_provider` has a new `icu4x_normalizer` feature,
+    which looks up time zone names using[ICU4X](https://github.com/unicode-org/icu4x)
+    data instead of the data built into our crate. Engines that already ship ICU4X
+    can then update their time zone data without waiting for a release from us. In
+    `temporal_capi`, the feature is called `zoneinfo64_with_icu4x_normalizer`.\n\n###
+    Other changes to know about[​](#other-changes-to-know-about \"Direct link to Other
+    changes to know about\")\n\n- The minimum supported Rust version is now 1.95 (previously
+    1.86).\n- `parsed_intermediates` is deprecated. Its types are now in `parsers::intermediates`.\n-
+    `parsers::parse_allowed_calendar_formats` has been removed. `TemporalParser::parse_calendar_identifier`is
+    the closest replacement.\n- The date calculations shared by our crates now live
+    in a new crate, `temporal_utils`.\n\n## Performance[​](#performance \"Direct link
+    to Performance\")\n\nReading a field such as `hour` or `year` from a `ZonedDateTime`
+    used to work out the local date and time from scratch on every call. That value
+    is now calculated once, when the `ZonedDateTime` is created.\n\nThe trade-off
+    is that creating a `ZonedDateTime` now does that work up front, so parsing, adding
+    a duration and changing time zone are slower. Formatting as a string is also slower
+    in this release.\n\nCode that reads several fields from each value should be faster
+    overall. Code that mostly creates values and reads few fields may be slower.\n\n##
+    Closer to the specification[​](#closer-to-the-specification \"Direct link to Closer
+    to the specification\")\n\nSome inputs now give a different result:\n\n- **Changing
+    a field on a `ZonedDateTime`:** `with` now defaults to `prefer` for the offset,
+    as the specification requires. Changing `2024-03-01T12:00:00-05:00[America/New_York]`
+    to June used to return an error, and now gives `2024-06-01T12:00:00-04:00[America/New_York]`.\n-
+    **Very large durations:** `PT18446744073709551615S` used to overflow and parse
+    as minus one second. It is now an error.\n- **The `islamic` calendar:** strings
+    with `[u-ca=islamic]` are now rejected. Use a specific calendar, such as `islamic-civil`.\n-
+    **Time zone strings:** `12:00Z` is no longer accepted as a time zone, and neither
+    is a date-time string with more than nine fractional second digits.\n\nWe also
+    fixed rounding in non-ISO calendars near the edge of the supported date range,
+    and`epoch_ms_for_utc` in the C API being a millisecond late for some dates before
+    1970.\n\n## Time zones[​](#time-zones \"Direct link to Time zones\")\n\nThe built-in
+    time zone data moves from the 2025c release of the IANA database to 2026e, the
+    same version used by ICU4X 2.4.\n\nWe also fixed several bugs in how daylight
+    saving rules are applied to dates beyond the transitions listed in the data. These
+    affected weeks when the clocks change, and zones that change at or around midnight,
+    such as `Africa/Cairo` and `America/Santiago`.\n\nnote\n\nWith the default `compiled_data`
+    feature, transitions come from the `jiff-tzdb` crate, and Cargo may pick a version
+    with newer data than 2026e. If you need time zone data that matches ICU4X 2.4
+    exactly, run:\n\n    cargo update -p jiff-tzdb --precise 0.1.9\n\n## Thank you[​](#thank-you
+    \"Direct link to Thank you\")\n\nThank you to everyone who contributed code to
+    this release:\n\n- [@Manishearth](https://github.com/Manishearth)\n- [@nekevss](https://github.com/nekevss)\n-
+    [@jasonwilliams](https://github.com/jasonwilliams)\n- [@jedel1043](https://github.com/jedel1043)\n-
+    [@riya-amemiya](https://github.com/riya-amemiya) (first contribution!)\n- [@conao3](https://github.com/conao3)
+    (first contribution!)\n\nThanks as well to everyone who reported issues and reviewed
+    changes, and to the ICU4X and[Diplomat](https://github.com/rust-diplomat/diplomat)
+    projects, which we build on.\n\nIf you'd like to get involved, take a look at
+    our [open issues](https://github.com/boa-dev/temporal/issues) or come and say
+    hello on[Matrix](https://matrix.to/#/#boa:matrix.org)."
+  error:
+  fetched_at: '2026-12-21T22:25:51Z'
+archived_at: '2026-12-21T22:25:51Z'

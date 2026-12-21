@@ -1,0 +1,161 @@
+---
+post:
+  id: lo-vcymlg
+  source: lobsters
+  title: 'Migrating from HCP Terraform to OpenTofu: What We Learned'
+  url: https://blog.dnsimple.com/2026/12/hcp-terraform-to-opentofu-migration/
+  hn_url: https://lobste.rs/s/vcymlg
+  score: 17
+  author: caius
+  posted_at: '2026-12-21T09:56:42Z'
+  fetched_at: '2026-12-21T22:25:45Z'
+  article_url: https://blog.dnsimple.com/2026/12/hcp-terraform-to-opentofu-migration/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-21T22:25:51Z'
+  raw_comment_count: 4
+  tags:
+  - devops
+comments:
+- id: lo-oalxyr
+  parent_id: '0'
+  author: Wilfred
+  text: Whilst there's some interesting details here, it's clearly generated in part
+    by an LLM.
+  score: 2
+  posted_at: '2026-12-21T19:37:31Z'
+- id: lo-giq663
+  parent_id: '0'
+  author: colonelpanic
+  text: 'I like OpenTofu, but let''s be clear about this: you don''t even need to
+    migrate to it in order to control your own statefile. Honestly I didn''t know
+    not managing your own statefile was a thing until this outage.'
+  score: 2
+  posted_at: '2026-12-21T20:42:10Z'
+- id: lo-h3yqfz
+  parent_id: '0'
+  author: rfmoz
+  text: I’ve seen Infrastructure as Intent (IaI) as the next paradigm in infra management.
+    Just as Puppet had its time, probably this new tooling around IaC is the next
+    evolution, describing the desired scenario and letting AI agents figure out how
+    reach that.
+  score: 1
+  posted_at: '2026-12-21T21:17:36Z'
+- id: lo-tstuux
+  parent_id: '0'
+  author: zknd
+  text: Comment removed by its author
+  score: 1
+  posted_at: '2026-12-21T21:31:25Z'
+- id: lo-wheum6
+  parent_id: '0'
+  author: asenchi
+  text: |-
+    My guess is you aren't on the end of a pager? :)
+    Never in a million years would I allow an agent to run my infrastructure. We already have IaI, that's what terraform is, you describe your intent, it keeps track of that intent along with the reality of the apply, while provider remains the source of truth.
+  score: 2
+  posted_at: '2026-12-21T22:09:20Z'
+article:
+  url: https://blog.dnsimple.com/2026/12/hcp-terraform-to-opentofu-migration/
+  title: 'Migrating from HCP Terraform to OpenTofu: What We Learned - DNSimple Blog'
+  fetch_status: success
+  content: "Engineering\n# Migrating from HCP Terraform to OpenTofu: What We Learned\n\n
+    ![Stephen Nelson's profile picture](https://s.gravatar.com/avatar/2c01aa31c7fad043f05f0cb17b6613f5?s=180
+    \"Stephen Nelson\")Stephen Nelsonon \n\nThis is how we migrated our infrastructure
+    as code from HCP Terraform to OpenTofu, and what we learned along the way.\n\nDNSimple
+    and Terraform go back a long way. In 2017, the DNSimple provider that shipped
+    with [Terraform 0.9](/2017/04/terraform-0-9-dnsimple-api/) moved to [version 2
+    of our API](/2016/12/api-v2-stable/) and to the official Go client our team maintains.
+    In 2021, as part of [our partnership with HashiCorp](https://dnsimple.com/hashicorp),
+    we [launched our own Terraform provider](/2021/12/introducing-dnsimple-terraform-provider/),
+    and we kept extending it: a [Consul integration](/2022/05/consul-integration/),
+    [domain registration through Terraform](/2023/06/terraform-domain-registrations/),
+    [Sentinel policies](/2023/05/policy-as-code/), [transfer locking and contact management](/2024/04/terraform-updates/),
+    and version 2 of the provider in December 2025. We also relied on Terraform ourselves,
+    to manage [our domains and DNS zones](/2025/11/managing-domains-terraform-dnsimple/),
+    [our GitHub repositories](/2025/11/managing-repositories-terraform-github/), the
+    access policies in our Nomad clusters, our servers, and more. Every one of those
+    repositories ran its plans and applies through HCP Terraform and kept its state
+    there.\n\nFrom December 9 to December 15, 2026, HashiCorp suspended HCP Terraform
+    for about five and a half days while it [investigated unauthorized access to the
+    service](https://status.hashicorp.com/incidents/01M9DS6RZCX399J3JDHHHVJ65W). HashiCorp
+    contacted the customers it found to be affected directly, and DNSimple was not
+    among them.\n\nOur services stayed up, and no DNSimple customers were affected.
+    What we lost was the ability to change any of our infrastructure through our normal,
+    reviewed workflow. And because our state files lived only in HCP Terraform, we
+    couldn't move them anywhere else either.\n\nWe decided not to wait. We had already
+    been considering a move from Terraform to [OpenTofu](https://opentofu.org/) for
+    some time, and the length of the suspension, with little detail about when we
+    could expect to recover, is what made us start the migration. Over the following
+    days, we moved all of our infrastructure as code repositories, more than 3,000
+    managed resources between them, to OpenTofu, with state in our own storage and
+    runs in our own tooling. Without access to the state files, the first repositories
+    we migrated had to rebuild their state from scratch by importing every resource
+    again. Once we regained access to our HCP Terraform account, we used its state
+    files to migrate the remaining repositories without any re-import. This post covers
+    both paths, the pitfalls we ran into, and one thing to know before you delete
+    an HCP Terraform workspace.\n\n## Our OpenTofu setup: S3 state, KMS encryption
+    and Semaphore UI\n\nWe kept each repository as it was (one repository per provider)
+    and changed what runs it:\n\n- **OpenTofu instead of Terraform.** OpenTofu reads
+    the same configuration language and uses the same providers, so most of our code
+    didn't change.\n- **State in Amazon S3.** One bucket holds the state for every
+    repository, each under its own key. Locking uses OpenTofu's native S3 lock files,
+    so there is no DynamoDB table to manage.\n- **State encrypted twice.** S3 encrypts
+    objects at rest with a KMS key, and OpenTofu's [state and plan encryption](https://opentofu.org/docs/language/state/encryption/)
+    encrypts the state before it ever leaves the runner, using the same key. We set
+    it to `enforced`, so OpenTofu refuses to write an unencrypted state or plan.\n-
+    **Plans and applies in [Semaphore UI](https://semaphoreui.com).** We already run
+    Semaphore UI for other automation. For now, someone starts every plan and apply
+    there by hand.\n- **GitHub Actions for static checks only.** Format, validate
+    and lint run on every pull request without any credentials, state, or provider
+    tokens.\n\nHere is the shape of the backend and encryption configuration:\n\n
+    \   terraform {\n      backend \"s3\" {\n        bucket = \"example-opentofu-state\"\n
+    \       key = \"my-repository/terraform.tfstate\"\n        region = \"us-east-1\"\n
+    \       encrypt = true\n        kms_key_id = \"alias/example-state\"\n        use_lockfile
+    = true\n      }\n    \n      encryption {\n        key_provider \"aws_kms\" \"state\"
+    {\n          kms_key_id = \"alias/example-state\"\n          region = \"us-east-1\"\n
+    \         key_spec = \"AES_256\"\n        }\n    \n        method \"aes_gcm\"
+    \"state\" {\n          keys = key_provider.aws_kms.state\n        }\n    \n        state
+    {\n          method = method.aes_gcm.state\n          enforced = true\n        }\n
+    \   \n        plan {\n          method = method.aes_gcm.state\n          enforced
+    = true\n        }\n      }\n    }\n\nThe runner uses a dedicated identity with
+    narrow permissions. It can read and write state objects and use the KMS key, but
+    it can only delete lock files, so a bad run can't remove a state file.\n\nThat
+    leaves a chicken-and-egg question: who manages the bucket that holds everyone's
+    state? We created the bucket, the KMS key and the runner's identity by hand to
+    get started. Once our AWS repository had moved, we imported all three into it
+    and added `prevent_destroy`, so changes to the state storage are reviewed like
+    any other change.\n\nThat changes our process, at least for now: merging a pull
+    request no longer applies it. The author runs a plan in Semaphore UI on their
+    branch and links the result in the pull request. After the merge, they run the
+    apply on `main`, check that its plan matches the one that was reviewed, and confirm
+    it. It's an extra step, and getting rid of it is the first item on our list of
+    what's left, below.\n\nIf your runner plans branches, remember that a branch can
+    change what runs, so treat permission to run a plan like access to production
+    secrets.\n\n## Rebuilding Terraform state with import blocks\n\nNote\n\nThis only
+    applied to the first repositories we migrated, while HCP Terraform was down and
+    its state files were out of reach. The repositories we migrated after it came
+    back didn't need any of it. See [Migrating HCP Terraform state to OpenTofu](#migrating-hcp-terraform-state-to-opentofu).\n\nWithout
+    the old state, OpenTofu would believe nothing existed and try to create everything
+    again. For DNS records, that means duplicates. For servers, it means new machines.
+    The fix is to tell OpenTofu which real object each resource in the configuration
+    corresponds to, using [`import` blocks](https://opentofu.org/docs/language/import/):\n\n
+    \   import {\n      to = dnsimple_zone_record.www_example_com\n      id = \"example.com_12345678\"\n
+    \   }\n\nOur DNS repository alone needed 1,724 of these. We generated them with
+    a script that ran a plan against an empty state, read the planned resources from
+    its JSON output, and matched each one to a live object through the [DNSimple API](https://developer.dnsimple.com/v2/).
+    Most resources carry their ID in their name or attributes. The rest we matched
+    by content: same zone, name, type, and value.\n\nEvery migration followed the
+    same steps:\n\n1. Open a pull request with the configuration changes and the generated
+    `import` blocks.\n2. Run the plan in Semaphore UI. The goal is a plan that only
+    imports: **N to import, 0 to add, 0 to change, 0 to destroy.** Anything else is
+    a mismatch to understand before going further.\n3. Merge and apply.\n4. Confirm
+    that a plan on `main` shows \"No changes.\"\n5. Open a cleanup pull request that
+    removes the `import` blocks, which are no-ops once applied.\n\nWhere we had staging
+    and production, we moved staging first and only started on production once staging
+    had applied cleanly.\n\n## Pitfalls when migrating to OpenTofu\n\n### Our configuration
+    didn't say what the API says\n\nThe first full import plan for our DNS records
+    wasn't clean. A handful of records would have been updated, even though nothing
+    had"
+  error:
+  fetched_at: '2026-12-21T22:25:51Z'
+archived_at: '2026-12-21T22:25:51Z'

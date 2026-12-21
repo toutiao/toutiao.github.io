@@ -1,0 +1,73 @@
+---
+post:
+  id: lo-fi3g6k
+  source: lobsters
+  title: How well does your favorite database simplify a WHERE filter?
+  url: https://theconsensus.dev/p/2026/12/13/databases-dont-simplify-where-filters.html?focus=1
+  hn_url: https://lobste.rs/s/fi3g6k
+  score: 16
+  author: eatonphil
+  posted_at: '2026-12-21T14:10:09Z'
+  fetched_at: '2026-12-21T22:25:45Z'
+  article_url: https://theconsensus.dev/p/2026/12/13/databases-dont-simplify-where-filters.html?focus=1
+  article_fetch_status: success
+  article_fetched_at: '2026-12-21T22:25:47Z'
+  raw_comment_count: 2
+  tags:
+  - databases
+comments:
+- id: lo-lbw79j
+  parent_id: '0'
+  author: olegkovalov
+  text: |-
+    Well, probably to get the real understanding of a query it’s logic should be validated with Z3 or similar but on the other hand..why not to cover 90% of the cases for a smaller CPU price? Trade offs all the way down.
+    Cool to see such projects that does this for most od the DBs!
+  score: 3
+  posted_at: '2026-12-21T15:11:56Z'
+- id: lo-nisttu
+  parent_id: '0'
+  author: 5d22b
+  text: If you see a blank page, try your browser's Reading Mode/Reader Mode.
+  score: 1
+  posted_at: '2026-12-21T20:32:59Z'
+article:
+  url: https://theconsensus.dev/p/2026/12/13/databases-dont-simplify-where-filters.html?focus=1
+  title: How well does your favorite database simplify a WHERE filter? - The Consensus
+  fetch_status: success
+  content: |-
+    # How well does your favorite database simplify a WHERE filter?
+
+    We test how well major databases simplify WHERE filters. Even the most popular databases miss the easy cases, and the ones that don't miss the easy cases choke when cases compose.
+
+    You are getting early access to this article as a subscriber. Your support makes articles like this possible. Thank you.
+
+    Databases don't do a good job statically simplifying WHERE filters. For example, a human might read a filter like x > 5 AND x > 3 and see that this can be simplified to x > 5. PostgreSQL 19, SQLite 3.55, and MySQL 26.10 don't spot that. Simplification is advantageous because it means less work; (barring short-circuit logic) every boolean operation must be evaluated. We can answer queries more quickly if a filter can be simplified. But not every filter is easy to simplify. Indeed (as Buchfuhrer and Umans 2007 showed) finding the minimal equivalent of a boolean formula is Σ2P-complete (considered harder than NP-complete).
+
+    To be fair to databases, they deal with the cost of not statically simplifying WHERE filters by telling you to use an index. But surely we can do better than that. And in some cases (like the above redundant filter), some databases actually do better (e.g. ClickHouse, DuckDB, and DataFusion remove the redundant bits).
+
+    But it's not just that databases don't simplify complex WHERE filters, they often don't even simplify obvious ones. Without an index, PostgreSQL 19 (by default) and MySQL 26.10 and SQLite 3.55 will all do a full table scan for a query like SELECT x FROM t WHERE x > 5 AND x < 3. While PostgreSQL (with constraint_exclusion on), DuckDB, ClickHouse, DataFusion, and CockroachDB notice the contradiction and skip the scan completely.
+
+    Notably, it's the analytics databases that tended to do the better job, covering more scenarios, in my tests. Likely since good query execution is their entire purpose, while good query execution is only one part of the job of traditional databases. But analytics databases are not always strictly better than traditional databases. DuckDB 2.0.1 and ClickHouse 26.11 do not recognize WHERE p AND NOT p as an impossibility, while MySQL does.
+
+    Here is how many unique rules (among 57 rules at most tried, not every database had an equivalent syntax for each rule tried) each database tested planned optimally.
+
+    Yet even when databases have ample rules (CockroachDB was one of the most complete in my tests) for rewrites, they fall apart when rules need to compose. For example, it was the only database to notice s LIKE '1%' AND s LIKE '2%' is impossible. But put the same contradiction beside OR id = 7 (where the whole filter means just id = 7) and CockroachDB does a full table scan.
+
+    In another scenario, DataFusion plans x = 1 AND x <> 1 as matching nothing, but it misses when you alias the constant: (w = 1) AND x = w AND x <> 1. Or in the aforementioned contradiction, x > 5 AND x < 3, DuckDB and ClickHouse catch it. But if you split it up into (x > 5 OR id = 7) AND (x < 3 OR id = 7), they both scan the entire table.
+
+    CockroachDB led the group in tests when planning around composite rules.
+
+    This lack of composition is because most databases do simple rewrites based on patterns they've programmed up front.
+
+    There are alternatives to syntax rewrites though. DPLL(T): Fast Decision Procedures 2004 introduced DPLL(T), which decides whether a boolean formula can ever be true by guessing conditions and backtracking whenever one of the "theories" we provide reports a contradiction. We can also use DPLL(T) to simplify a filter by asking questions like "can the filter ever match", "can it ever fail to match", and "would replacing each condition with TRUE or FALSE change the answer"?
+
+    In SQL land, a theory can be something like that string prefixes must agree. e.g. s LIKE '1%' AND s LIKE '2%' is impossible. This search allows us to compose theories in a way pure syntax rewrites cannot do. And when we combine it with a work budget it can be made to do no worse than pure syntax rewrites on adversarial input.
+
+    You can find the whole set of probes against a few major databases (including PostgreSQL, MySQL, SQLite, DuckDB, DataFusion, ClickHouse, etc.) in the Delphi repository, which also contains a reference implementation of the DPLL(T) algorithm for simplifying SQL WHERE filters. This is also the simplification layer used on The Consensus every time you search for jobs or run a code search.
+
+    Delphi found (unnecessary!) quadratic plan behavior in DuckDB and SQLite (closed as not a bug), a crash in DataFusion, and found two already-known planner bugs in ClickHouse.
+
+    Noticed a mistake? Have a question or comment? Write to the editor.
+  error:
+  fetched_at: '2026-12-21T22:25:47Z'
+archived_at: '2026-12-21T22:25:47Z'
