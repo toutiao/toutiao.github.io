@@ -1,0 +1,72 @@
+---
+post:
+  id: lo-prxzq7
+  source: lobsters
+  title: A 17 year old macOS bug
+  url: https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug
+  hn_url: https://lobste.rs/s/prxzq7
+  score: 15
+  author: yossarian
+  posted_at: '2026-12-20T17:59:44Z'
+  fetched_at: '2026-12-21T04:28:20Z'
+  article_url: https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug
+  article_fetch_status: success
+  article_fetched_at: '2026-12-21T04:28:23Z'
+  raw_comment_count: 1
+  tags:
+  - c
+  - osdev
+comments:
+- id: lo-xh4nfc
+  parent_id: '0'
+  author: brynet
+  text: |-
+    Apple also ships a certificate bundle as /etc/ssl/cert.pem. This store gets used in much of Apple’s command-line userspace, including (inter alia) curl and git. Based on this file’s header, it appears to come from OpenBSD originally.
+
+    OpenBSD's /etc/ssl/cert.pem is based on the Mozilla CA root store and gets synced with it periodically.
+    It recently got a new utility to update it from cron. It was backported to the 7.9/8.0 releases. It will happen automatically in 8.1.
+    https://man.openbsd.org/dbupdate
+    https://undeadly.org/cgi?action=article;sid=20261207064011
+  score: 6
+  posted_at: '2026-12-20T20:41:58Z'
+article:
+  url: https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug
+  title: A 17 year old macOS bug
+  fetch_status: success
+  content: |-
+    1. Putting it nicely.&nbsp;[↩](#fnref:nice)
+
+    2. The “how” of the eMudhra CA compromise is not particularly relevant to this post, and is covered in admirable detail elsewhere. Suffice it to say: you should not be able to count a private key on one hand.&nbsp;[↩](#fnref:how)
+
+    3. A “root program” in the concept of a PKI like the Web PKI is a governance body that manages the root of trust for its larger organization or corporation. Mozilla, Google, Apple, Microsoft, &c. all run their own root programs, with a degree of collaboration through the [Common CA Database](https://www.ccadb.org).&nbsp;[↩](#fnref:rp)
+
+    4. This latter group is a source of considerable pain, as developers often embed these bundles directly into their applications. This means that any root or intermediate compromise can’t be addressed by an OS update alone, and is why the eMudhra compromise is going to be troublesome for years to come.&nbsp;[↩](#fnref:pain)
+
+    5. Meaning either the OS-supplied root program, or an externally managed bundle that’s been patched. The latter is what [Homebrew](https://brew.sh) does: the [ca-certificates](https://formulae.brew.sh/formula/ca-certificates) formula provides a CA bundle, and other formulae can depend on it to get an up-to-date set of trusted CAs.&nbsp;[↩](#fnref:emb)
+
+    6. Or at least, all CA bundles that we believe are reachable through normal CI/CD activity, like building and running tests.&nbsp;[↩](#fnref:reachable)
+
+    7. On my machine: `# $OpenBSD: cert.pem,v 1.22.2.1 2021/09/30 18:28:20 deraadt Exp $`. Apple has definitely patched it more recently than 2021.&nbsp;[↩](#fnref:hdr)
+
+    8. Why? It’s not entirely clear, but one of the explanations I’ve seen floated is that Apple considers the entire command-line userspace of macOS to be unsupported for end-user purposes and thus has never really prioritized this weird little corner of it. I don’t know whether or not to believe this, given (1) how much of Apple’s business is developer machines, and (2) the fact that the XCode CLT _explicitly_ distributes `curl`, `git`, and so forth. It’s clearly an supported part of their userspace to _some_ degree.&nbsp;[↩](#fnref:why)
+
+    9. Ideally, GitHub Actions would have mitigated this for us by patching `/etc/ssl/cert.pem` directly in their own macOS base images. Unfortunately, this [took them a while to do](https://github.com/actions/runner-images/issues/15228), while also not carrying Homebrew’s own mitigations.&nbsp;[↩](#fnref:gha)
+
+    10. Defensive in the sense that, on a mostly updated runner, only a subset (or none) of these patches would actually be needed. But Astral relies on both GitHub and third-party runner services to keep the macOS images properly patched, so we want additional guarantees.&nbsp;[↩](#fnref:def)
+
+    11. Recall that the eMudhra incident involves compromised _intermediates_, not roots. But when all you have is a trusted CA store without any ability to distrust intermediates, you need to apply the nuclear option of distrusting the parent CA certificates that the intermediates chain to. This does, of course, break real, legitimate chains that would not have required the compromised intermediates.&nbsp;[↩](#fnref:root)
+
+    12. The macOS manpages explicitly state that `install -C` does not modify the target if it’s identical to the source, not even for mtime, if the two are identical.&nbsp;[↩](#fnref:noop)
+
+    13. It’s worth remembering that macOS is _really_ weird under the hood, thanks to Darwin’s unique genealogy.&nbsp;[↩](#fnref:xnu)
+
+    14. Despite its name, HFS compression works on both HFS+ and APFS, but appears to never have worked on the much older HFS.&nbsp;[↩](#fnref:apfs)
+
+    15. To my understanding, resource forks are just a flavor of xattr on modern macOS. So the difference here is less “xattr or not” and more “where the data is actually stored,” with the deciding factor perhaps being that `com.apple.decmpfs` is typically small and therefore embedded directly in the file’s B-tree record per `XATTR_DATA_EMBEDDED`.&nbsp;[↩](#fnref:rf)
+
+    16. This works fine in this case because `cert.pem` is large enough that the resource fork contains the compressed data. If it was smaller, the fork’s payload would be empty.&nbsp;[↩](#fnref:works)
+
+    17. I suspect this non-idempotency also results in a leak of the original compressed data, since nothing (?) ever garbage collects the `com.apple.decmpfs` and `com.apple.ResourceFork` xattrs. In effect this means the file ends up carrying two copies of its data, one potentially stale. I imagine this could be useful to people doing digital forensics.&nbsp;[↩](#fnref:orphan)
+  error:
+  fetched_at: '2026-12-21T04:28:23Z'
+archived_at: '2026-12-21T04:28:23Z'

@@ -1,0 +1,156 @@
+---
+post:
+  id: lo-ahbqfs
+  source: lobsters
+  title: We have protobuf at home
+  url: https://linkdd.github.io/blog/posts/2026-12-20-we-have-protobuf-at-home/
+  hn_url: https://lobste.rs/s/ahbqfs
+  score: 19
+  author: linkdd
+  posted_at: '2026-12-20T21:15:44Z'
+  fetched_at: '2026-12-21T04:28:20Z'
+  article_url: https://linkdd.github.io/blog/posts/2026-12-20-we-have-protobuf-at-home/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-21T04:28:21Z'
+  raw_comment_count: 3
+  tags:
+  - c
+  - programming
+comments:
+- id: lo-t4f8ae
+  parent_id: '0'
+  author: Levitating
+  text: |-
+    This is super cool! I like that you stuck with the SDL3 naming convention.
+    I am confused why you modeled simplepack after messagepack though. Messagepack is self-describing but you don't need that, because you generate the deserializer anyway.
+    And did you also explore the idea of just utilizing C23's in-memory structure directly?
+  score: 1
+  posted_at: '2026-12-20T22:41:34Z'
+- id: lo-2vfxeu
+  parent_id: '0'
+  author: linkdd
+  text: |-
+    This is super cool! I like that you stuck with the SDL3 naming convention.
+
+    Thanks :) And yes, it actually makes reading the code easier, because the "look and feel" is consistent.
+
+    I am confused why you modeled simplepack after messagepack though. Messagepack is self-describing but you don't need that, because you generate the deserializer anyway.
+
+    I'm simply playing legos. Building a block, then reusing it somewhere else. The simplepack (de)serializer could be used for binary file formats, network protocols, etc... It's not coupled to the network code at all. At first, I just wanted to write a proper MessagePack (de)serializer library, but then i dropped the features I did not want/need, hence the name "simplepack".
+
+    And did you also explore the idea of just utilizing C23's in-memory structure directly?
+
+    You mean using memcpy ? That does not work for pointer fields (like for arrays or strings).
+    EDIT: 1h later, I see I wrote memcmp instead of memcpy. Oh well.
+  score: 1
+  posted_at: '2026-12-20T22:57:54Z'
+- id: lo-c4nnma
+  parent_id: '0'
+  author: zesterer
+  text: Very cool!
+  score: 1
+  posted_at: '2026-12-21T00:14:12Z'
+article:
+  url: https://linkdd.github.io/blog/posts/2026-12-20-we-have-protobuf-at-home/
+  title: "~linkdd | We have protobuf at home"
+  fetch_status: success
+  content: "# We have protobuf at home\n\n* * *\n\n> Mom, can we have **protobuf**?\n>
+    \n> No. There is protobuf at home.\n> \n> protobuf at home:\n\n    1typedef struct
+    [[proto::request(\"lobby.create\")]] {\n     2 STR_Owned display_name;\n     3
+    STR_Owned password;\n     4 Uint8 max_players;\n     5} PROTO_LobbyCreateClientRequest;\n
+    \    6\n     7typedef struct [[proto::response(\"lobby.create\")]] {\n     8 Uint64
+    lobby_id;\n     9} PROTO_LobbyCreateServerResponse;\n    10\n    11typedef struct
+    [[proto::request(\"lobby.list\")]] {\n    12 STR_Owned filter;\n    13} PROTO_LobbyListClientRequest;\n
+    \   14\n    15typedef struct [[proto::response(\"lobby.list\")]] {\n    16 struct
+    [[proto::array]] {\n    17 [[proto::items]] struct {\n    18 Uint64 id;\n    19
+    STR_Owned display_name;\n    20 Uint8 max_players;\n    21 } *items;\n    22\n
+    \   23 [[proto::count]] Uint32 count;\n    24 } lobbies;\n    25} PROTO_LobbyListServerResponse;\n
+    \   26\n    27typedef struct [[proto::request(\"lobby.join\")]] {\n    28 Uint64
+    lobby_id;\n    29 STR_Owned password;\n    30} PROTO_LobbyJoinClientRequest;\n
+    \   31\n    32typedef struct [[proto::response(\"lobby.join\")]] {\n    33 bool
+    success;\n    34} PROTO_LobbyJoinServerResponse;\n    35\n    36typedef struct
+    [[proto::request(\"lobby.leave\")]] {\n    37 Uint64 lobby_id;\n    38} PROTO_LobbyLeaveClientRequest;\n
+    \   39\n    40typedef struct [[proto::response(\"lobby.leave\")]] {\n    41 bool
+    success;\n    42} PROTO_LobbyLeaveServerResponse;\n\n* * *\n\n## A project resurrected
+    from the dead\n\nRemember [Warmonger Dynasty](/blog/lists/warmonger-dynasty/)?
+    No? That’s normal, I haven’t worked on it in years.\n\nLong story short, I love
+    Sid Meier’s Civilization, I love Age of Empires, and I love the Total War series
+    (especially their Warhammer opus). And I wanted to make my own.\n\nI started working
+    with Unity, then got down the usual rabbit hole:\n\n![I wanna make my own engine](/blog/img/image-b8j6qe.jpg)\n\nAt
+    the time, my choice fell on C++ and SDL.\n\nI then experimented with map generation:
+    Perlin Noise, Voronoi, Wave Function Collapse, Cellular Automatons, etc. All of
+    them led to unsatisfying results, so I ended up just playing **one more turn**
+    of Civ6, aaaaand we’re 3 years later.\n\nThe game was supposed to be multiplayer,
+    and I did wrote some naive network code, using `nlohmann::json` as the (de)serializer
+    for the network messages.\n\nFew weeks ago, I was once again experimenting with
+    map generation, I’ll keep the details for a future article (seeing how active
+    I am on my blog, see you in a decade), and got to this nice result:\n\n![Sample
+    map generation result](/blog/img/image-bf647f0d5d10ac5b11dc5a3cf95920840e3ce9df.png)\n\nPerfect
+    occasion to resurrect this project from the dead, right?\n\n* * *\n\n## We need
+    to go deeper\n\nObviously, in the meantime, I got C++ fatigue, and rewrote my
+    engine “Trollworks” in **C23**. The rabbit hole is never deep enough.\n\nIt’s
+    based on SDL3, and its ecosystem. Its design is inspired by the lessons of[nullprogram.com](https://nullprogram.com),
+    which means:\n\n- an allocator interface to make my code generic over the allocation
+    strategy\n- arenas to make lifetime management easier\n- owned strings (both `NUL`
+    terminated and sized) and string views\n- delegate memory management and allocations
+    to the caller\n\nTo keep codestyle consistent, I decided to follow the naming
+    conventions of SDL3 and its ecosystem: `NS_PascalCase(...)`. Ugly, verbose, but
+    greppable.\n\nI was also trying to avoid dependencies beyond SDL and ImGui as
+    much as possible. This means:\n\n- i wrote my own JSON parser\n- i wrote my own
+    Math library\n- i wrote my own WaveFront (OBJ/MTL) parser\n- &mldr;\n\nFor the
+    network code, I wrote a simplified version of **msgpack** that I call **simplepack**
+    (it’s mostly the same but with no extension support, only 64 bits integer and
+    float sizes, strings and binaries are the same thing).\n\nThe idea was then to
+    define structures in C for the network messages, and write the (de)serialization
+    code, and then send this over the wire. Simple, easy, job done.\n\n![Or is it?](/blog/img/image-nwm3kzzp1og51.jpg)\n\n*
+    * *\n\n## Mom, can we have protobuf?\n\nFor those who don’t know, **Protocol Buffers**
+    is a data specification language that can be used to generate (de)serialization
+    code in many languages (C++, Go, Python, &mldr;).\n\nBut I already have C data
+    structures that represent my network messages, surely I don’t need yet another
+    language to describe what I already have? Can’t I just parse my C header file
+    and generate the code myself?\n\nOf course I can!\n\nOn the wire, each messages
+    is laid out like this:\n\n    1[uint32: total message size]\n    2[uint64: message
+    unique type id]\n    3[uint8[]: ... message payload encoded with simplepack ...]\n\nOn
+    the receiving end:\n\n- read 4 bytes, this is the allocation size for the whole
+    message\n- read message into newly allocated buffer\n- 8 first bytes of the buffer
+    are the message unique type id\n- call the corresponding deserializer function\n-
+    call the message handler\n\n**NB:** For security reasons, client messages are
+    capped at 256 bytes, and server messages at 16MB (I will probably lower that number
+    once I know how much space a map actually takes). The server is capped at 10k
+    clients maximum, that’s 2.5MB maximum allocated if all 10k clients are malicious
+    and try to DDoS me.\n\n**NB2:** Why 10k clients max? Age of Empires 2 has around
+    20k concurrent players. If I’m half as successful as Age of Empires 2, I’m happy.
+    That is, if I every finish and release this game, of course (I’ll probably be
+    dead before).\n\nSo now, all I need is the actual (de)serialization code. And
+    I’m lazy, I don’t want to write it myself. I’ll generate it.\n\n* * *\n\n## We
+    have protobuf at home\n\n_It’s the title of the article!_\n\nEach message must
+    be uniquely identified by a 64 bits identifier. A simple[FNV-1a](https://en.wikipedia.org/wiki/Fowler%E2%80%93Noll%E2%80%93Vo_hash_function)hash
+    function can do the trick, but the generator has to check that there is no collisions.\n\nEach
+    message structure will be annotated with a name, the generator will hash it and
+    generate the constant for it.\n\nC23 introduced a new syntax for[attributes](https://en.cppreference.com/c/language/attributes):\n\n
+    \   1// before\n    2struct foo __attribute__ (/* ... */) { /* ... */ };\n    3\n
+    \   4// after\n    5struct foo [[/* ... */]] { /* ... */ };\n\nThe difference
+    is not only syntactic, the standard defines 2 types of attributes:\n\n- **standard
+    attributes:** `maybe_unused`, `noreturn`, &mldr;\n- **implementation defined attributes:**
+    `prefix::name`, like `gnu::hot`, `gnu::const`, &mldr;\n\nWithout `prefix::`? This
+    is reserved by the standard. With `prefix::`, this is defined by the implementation.
+    And the standard mandates that unknown attributes are to be ignored without causing
+    an error.\n\n**PERFECT!** This means I can introduce my own attributes (I’ll just
+    have to turn off warnings with `-Wno-unknown-attributes`).\n\nI’ll have an attribute
+    to define a request, and one to define a response:\n\n    1typedef struct [[proto::request(\"mymessage\")]]
+    {\n    2 // ...\n    3} MyRequest;\n    4\n    5typedef struct [[proto::response(\"mymessage\")]]
+    {\n    6 // ...\n    7} MyResponse;\n\nThe generator will check that for every
+    request, there is a response with the same type identifier.\n\nStructures are
+    serialized as maps within **simplepack**. For arrays, I need more attributes:\n\n
+    \   1// this structure will be serialized as an array\n     2struct [[proto::array]]
+    {\n     3 // this field determines the size of the array\n     4 // it MUST be
+    Uint32, otherwise the generator rejects it\n     5 // simplepack uses Uint32 to
+    encode array length\n     6 [[proto::count]] Uint32 length;\n     7\n     8 //
+    this field contains the items to serialize in the array\n     9 [[proto::items]]
+    T *items;\n    10};\n\nThe generator is written in Python, it uses[Tree Sitter](https://tree-sitter.github.io/tree-sitter/)
+    to parse the header and extract the annotated structures.\n\n**NB:** I first have
+    to use a regex to turn the `[[...]]` syntax back to` __attribute__ (...)` because
+    Tree Sitter is not "
+  error:
+  fetched_at: '2026-12-21T04:28:21Z'
+archived_at: '2026-12-21T04:28:21Z'

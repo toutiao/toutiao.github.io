@@ -4,14 +4,14 @@ post:
   title: A 17 year old macOS bug
   url: https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug
   hn_url: https://news.ycombinator.com/item?id=50979750
-  score: 82
+  score: 177
   author: ''
   posted_at: '2026-12-20T18:11:16Z'
-  fetched_at: '2026-12-20T21:12:12Z'
+  fetched_at: '2026-12-21T04:28:03Z'
   article_url: https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug
   article_fetch_status: success
   article_fetched_at: '2026-12-20T21:12:12Z'
-  raw_comment_count: 9
+  raw_comment_count: 19
 comments:
 - id: '50980464'
   parent_id: '50979750'
@@ -96,6 +96,116 @@ comments:
     compatibility, and for data compression still for whatever reason.
   score: 0
   posted_at: '2026-12-20T21:05:24Z'
+- id: '50981772'
+  parent_id: '50981013'
+  author: duskwuff
+  text: Sort of, but not really. For some time now, resource forks have been represented
+    as extended attributes (com.apple.ResourceFork). On APFS volumes, I believe they&#x27;re
+    actually stored as extended attributes; on HFS+, the attribute maps to the resource
+    fork on disk. There are a few bits of the operating system that still read them
+    - mostly for backwards compatibility, e.g. to display icons for old files - but,
+    as far as I know, they aren&#x27;t used for any modern content.<p>(One residual
+    oddity is that resource forks are also accessible through the magic path &lt;file&gt;&#x2F;..namedfork&#x2F;rsrc
+    - this was how resource forks were accessed on early versions of Mac OS X, and
+    has been retained.)
+  score: 0
+  posted_at: '2026-12-20T21:11:29Z'
+- id: '50981790'
+  parent_id: '50981497'
+  author: woodruffw
+  text: 'Thanks for finding that. It makes sense they&#x27;d want to keep it around
+    for debugging, although in principle Apple can have it both ways here: clearing
+    `UF_COMPRESSED` could trigger decompression without collecting&#x2F;GCing the
+    compression xattrs, which would leave them for inspection.<p>(That&#x27;s assuming
+    they still need this for live debugging at all, given that it&#x27;s been a production
+    part of their OS for nearly two decades.)'
+  score: 0
+  posted_at: '2026-12-20T21:12:44Z'
+- id: '50981827'
+  parent_id: '50981772'
+  author: woodruffw
+  text: Yep, my understanding is that resource forks are now just a special treatment
+    of xattrs on APFS.<p>(I didn&#x27;t spend much time looking into this part of
+    it because it wasn&#x27;t related to the bug itself, but IIUC there&#x27;s no
+    real reason for decmpfs to use `com.apple.ResourceFork` anymore -- everything
+    <i>could</i> go in `com.apple.decmpfs` regardless of the compressed size. I suspect
+    the split is purely for legacy reasons&#x2F;because it wasn&#x27;t worth anybody&#x27;s
+    time to unify the two.)
+  score: 0
+  posted_at: '2026-12-20T21:16:03Z'
+- id: '50982589'
+  parent_id: '50981482'
+  author: xp84
+  text: I’d be curious how hard it would be to script exporting the system ca bundle
+    (that Apple actually maintains) and overwriting the &#x2F;etc one with that. And
+    then to set up a cron to do that regularly.
+  score: 0
+  posted_at: '2026-12-20T22:30:12Z'
+- id: '50982786'
+  parent_id: '50979750'
+  author: jonhohle
+  text: I may be able to post later, but I found similar bugs with HFS compressed
+    files a few years ago and was told it was working the way it was supposed to,
+    and if you mess with flags basically you need to do it in a compatible way. Effectively
+    it wasn’t transparent if you used certain POSIX file APIs. I added tests and mostly
+    forgot about it. Not surprising that there are bugs there.
+  score: 0
+  posted_at: '2026-12-20T22:52:48Z'
+- id: '50982804'
+  parent_id: '50981772'
+  author: jonhohle
+  text: The issue with APFS is that they are metadata and therefore don’t get to take
+    advantage of block features like deduplication.
+  score: 0
+  posted_at: '2026-12-20T22:54:58Z'
+- id: '50983192'
+  parent_id: '50981013'
+  author: igregoryca
+  text: When I was messing with creating AppleScript extensions between ~2016-2019,
+    I had to invoke the resource compiler (`Rez`) as part of the build process. It
+    turned out that Xcode even had a dedicated type of build phase for this, &quot;Build
+    Carbon Resources&quot;.<p>(The whole project was a uniquely fun puzzle, because
+    much of the documentation I needed was written for Pascal programmers working
+    with System 7 and Mac OS 8, and interpreting the relatively sparse documentation
+    about how it all mapped onto the modern OS X context was very much an exercise
+    for the reader.)<p>I just googled for fun, and according to people on some forum
+    trying to compile an audio unit extension (one of the few other uses of the format
+    in the modern OS), that build phase type is now gone, but you can just throw Rez
+    `.r` sources into your regular Copy Bundle Resources build phase instead. It would
+    seem that the zombie of Rez lives on.<p>For these modern uses, though, you have
+    to pass `-useDF` to `Rez` so that it compiles to the resource fork format, but
+    places the result in the data fork.
+  score: 0
+  posted_at: '2026-12-20T23:49:02Z'
+- id: '50983507'
+  parent_id: '50979750'
+  author: andai
+  text: That&#x27;s like<p>Slightly younger than the 40 year old Unix bugs I have
+    been seeing lately
+  score: 0
+  posted_at: '2026-12-21T00:25:48Z'
+- id: '50983563'
+  parent_id: '50979750'
+  author: kccqzy
+  text: I remember this filesystem compression! Take a disk containing a Snow Leopard
+    compressed file, plug in to a Leopard system. It shows zero size rather than garbage.
+    It may be an intentional decision back then to reuse resource forks instead of
+    introducing a completely new filesystem feature to achieve fully transparent compression
+    but completely break compatibility with Leopard. (With the current design only
+    compressed files break compatibility but compressed files come from the OS.)
+  score: 0
+  posted_at: '2026-12-21T00:30:20Z'
+- id: '50983793'
+  parent_id: '50982804'
+  author: duskwuff
+  text: It hardly matters. It&#x27;s very unlikely that two files of nontrivial size
+    would have the exact same data in their resource fork; even if they did, the absolute
+    maximum size of a resource fork is 16 MB, so it&#x27;s not like you&#x27;d be
+    saving a lot of space.<p>(Re. same data - the resource fork is practically a dump
+    of an in-memory representation - the layout of data isn&#x27;t necessarily repeatable,
+    and uninitialized data could appear in slack space.)
+  score: 0
+  posted_at: '2026-12-21T00:57:34Z'
 article:
   url: https://blog.yossarian.net/2026/12/20/a-17-year-old-macos-bug
   title: A 17 year old macOS bug
@@ -136,4 +246,4 @@ article:
     17. I suspect this non-idempotency also results in a leak of the original compressed data, since nothing (?) ever garbage collects the `com.apple.decmpfs` and `com.apple.ResourceFork` xattrs. In effect this means the file ends up carrying two copies of its data, one potentially stale. I imagine this could be useful to people doing digital forensics.&nbsp;[↩](#fnref:orphan)
   error:
   fetched_at: '2026-12-20T21:12:12Z'
-archived_at: '2026-12-20T21:12:28Z'
+archived_at: '2026-12-21T04:28:20Z'
