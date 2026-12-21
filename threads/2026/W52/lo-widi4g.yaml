@@ -1,0 +1,107 @@
+---
+post:
+  id: lo-widi4g
+  source: lobsters
+  title: Working on Servo and improving the web platform for everyone
+  url: https://blogs.igalia.com/mrego/working-on-servo-and-improving-the-web-platform-for-everyone/
+  hn_url: https://lobste.rs/s/widi4g
+  score: 21
+  author: Signez
+  posted_at: '2026-12-21T10:14:58Z'
+  fetched_at: '2026-12-21T14:30:33Z'
+  article_url: https://blogs.igalia.com/mrego/working-on-servo-and-improving-the-web-platform-for-everyone/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-21T14:30:34Z'
+  raw_comment_count: 0
+  tags:
+  - browsers
+comments: []
+article:
+  url: https://blogs.igalia.com/mrego/working-on-servo-and-improving-the-web-platform-for-everyone/
+  title: Working on Servo and improving the web platform for everyone
+  fetch_status: success
+  content: |-
+    # Working on Servo and improving the web platform for everyone
+
+    - 21 December 2026
+
+    - English
+
+    - Planet
+
+    - Servo
+
+    As you probably know Igalia has been working on Servo in the last years. A few weeks ago we were taking a look at Servo performance, and starting to pay more attention to the Speedometer benchmark’s results in Servo (you can read more details about that work in the last Servo blog post). As part of that investigation we identified an issue related to the focus() method, which ended up becoming a fix to the HTML spec itself. In this blog post we’ll explain all the details about how this happened.
+
+    ## Performance investigation #
+
+    Among other things, when checking Speedometer’s performance on Servo, we realized that Servo was spending too much time in the TodoMVC-jQuery suite. Analyzing this suite, in each iteration it adds, marks as done, and removes 100 items, and after each action it rebuilds the TODO list and calls focus() on the text input. That input already has focus, resulting in 300 focus() calls per iteration. In each of these focus() calls, Servo was redoing work, like doing a full layout and scrolling the element into view.
+
+    This is something that happens on other websites, that often ask the browser to focus an element that already has focus (some popular libraries like Radix UI or React Select do it all the time). Other browsers have been ignoring these calls when an element is already focused (a kind of fast path or optimization in this case to avoid doing extra work), but Servo wasn’t doing that for a good reason, Servo was following the spec.
+
+    The spec originally said:
+
+    > If the allow focus steps given this’s node document return false, then return. Run the focusing steps for this. If options[“focusVisible”] is true, or does not exist but in an implementation-defined way the user agent determines it would be best to do so, then indicate focus. If options[“preventScroll”] is false, then scroll a target into view given this, “auto”, “center”, and “center”.
+
+    - If the allow focus steps given this’s node document return false, then return.
+
+    - Run the focusing steps for this.
+
+    - If options[“focusVisible”] is true, or does not exist but in an implementation-defined way the user agent determines it would be best to do so, then indicate focus.
+
+    - If options[“preventScroll”] is false, then scroll a target into view given this, “auto”, “center”, and “center”.
+
+    As you can see the spec runs the focusing steps and then always does 3 and 4. But actually browsers are skipping those when the focus doesn’t move.
+
+    One way to reproduce it and see a different behavior in Servo compared to other engines was to focus an element that already has focus when scroll has moved it out of view. By following the spec, Servo was scrolling the element into view, while the rest of the browsers don’t do it (see this comment for an example).
+
+    Given that all browser engines that we tested were doing something else (while only Servo was following the spec), and that modifying this behavior will improve performance on Servo, we decided to change Servo but also fix the spec, so it describes accurately what browsers are doing.
+
+    ## HTML spec fix #
+
+    So, we modified the spec mostly in 2 parts:
+
+    - The focusing steps, so they now return a boolean indicating whether they ran the focus update steps.
+
+    - And the focus() method steps, so it skips steps 3 and 4 if focus hasn’t been updated. The new text of this section so you can easily compare with the old one above (changes are in bold):
+
+    > If the allow focus steps given this’s node document return false, then return. Let focusUpdated be the result of running the focusing steps for this. If focusUpdated is true, and options[“focusVisible”] is true or does not exist but in an implementation-defined way the user agent determines it would be best to do so, then indicate focus. If focusUpdated is true and options[“preventScroll”] is false, then scroll a target into view given this, “auto”, “center”, and “center”.
+
+    - If the allow focus steps given this’s node document return false, then return.
+
+    - Let focusUpdated be the result of running the focusing steps for this.
+
+    - If focusUpdated is true, and options[“focusVisible”] is true or does not exist but in an implementation-defined way the user agent determines it would be best to do so, then indicate focus.
+
+    - If focusUpdated is true and options[“preventScroll”] is false, then scroll a target into view given this, “auto”, “center”, and “center”.
+
+    Of course, as any spec change, it also involved adding the required WPT tests to cover this behavior and avoid similar interoperability issues in the future.
+
+    ## Servo fix #
+
+    With all this information we filed a Servo issue, and mentioned that we were also proposing to update the spec so it aligns with what browser engines do. Luckily, webbeef from Servo’s community was already working on a fix for this issue, which got reviewed and merged in the next days.
+
+    In the TodoMVC-jQuery suite in Speedometer, the fix reduced its time by 54%. The impact in the whole Speedometer benchmark is smaller but still relevant, +3.4% in score and -26% in time per iteration (note that Speedometer has a collection of suites and the score is a geometric average, thus the smaller impact). On real websites we couldn’t find a case like this (though maybe it exists somewhere), and the change in some of the popular libraries is more in the level of microseconds, so not actually noticeable for the end user.
+
+    This fix adds to a bunch of other improvements the Servo project has been doing around the Speedometer benchmark in both performance and memory consumption, as you can read in the Servo 0.9.0 announcement blog post.
+
+    ## Side quest #
+
+    When initially testing this, while seeing a different behavior in Servo vs other engines when re-focusing an element and scrolling it into view, we found a weird issue that only happened in WebKit.
+
+    In WebKit the following example scrolled to the target element, while in the other engines (including Servo) the page stayed at the top:
+
+    <div id="target" tabindex="-1" style="margin-top: 200vh">target</div><script> target.focus(); window.scrollTo(0, 0);</script>
+
+    We reported the issue upstream, and when checking the related WebKit code, we realized that the fix was a one-liner (target.focus() schedules a scroll and it wasn’t cancelled due to an early return in window.scrollTo()). So we went ahead and sent a patch to fix it, with the corresponding WPT test to prevent regressions in the future. The patch has been approved and merged in WebKit upstream, so one less interop issue for web developers.
+
+    ## Conclusion #
+
+    This is one of the best parts of working on a project like Servo, finding issues in specifications like this case, even after years and years of them being shipped in the different browsers. As a result of this work we have got a spec that reflects what web engines do, a faster Servo, and one less interop issue in WebKit.
+
+    It’s really cool how working on a new web engine can help to improve the web platform for everyone else too.
+
+    - Previous: aamtest: Testing accessibility in WPT
+  error:
+  fetched_at: '2026-12-21T14:30:34Z'
+archived_at: '2026-12-21T14:30:35Z'

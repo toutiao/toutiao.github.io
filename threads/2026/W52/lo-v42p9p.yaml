@@ -1,0 +1,160 @@
+---
+post:
+  id: lo-v42p9p
+  source: lobsters
+  title: Pattern Matching for C++29
+  url: https://mpark.github.io/programming/2026/11/30/pattern-matching-for-cpp29/
+  hn_url: https://lobste.rs/s/v42p9p
+  score: 11
+  author: jessicah
+  posted_at: '2026-12-21T05:25:36Z'
+  fetched_at: '2026-12-21T14:30:33Z'
+  article_url: https://mpark.github.io/programming/2026/11/30/pattern-matching-for-cpp29/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-21T14:30:35Z'
+  raw_comment_count: 5
+  tags:
+  - c++
+comments:
+- id: lo-gqwrnm
+  parent_id: '0'
+  author: sph
+  text: Is there anything that won’t eventually be part of the C++ spec? Anything
+    outside the scope of the language?
+  score: 2
+  posted_at: '2026-12-21T08:23:10Z'
+- id: lo-taqfhb
+  parent_id: '0'
+  author: typesanitizer
+  text: |-
+    David Sankel argued for language support for sum types in 2015 (https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2015/p0095r0.html)... It's been over a decade at this point, and this proposal only gets you pattern matching so you need to have a bunch of boilerplate next to the type definition to actually use pattern matching.
+    On one hand, one has to admire the tenacity of the people involved. On the other hand, I don't know if such a language evolution process has much relevance in the year 2026.
+  score: 6
+  posted_at: '2026-12-21T08:52:49Z'
+- id: lo-iwdykj
+  parent_id: '0'
+  author: gignico
+  text: It feels like it is too little too late
+  score: 1
+  posted_at: '2026-12-21T11:06:26Z'
+- id: lo-sdgkvq
+  parent_id: '0'
+  author: Quin
+  text: Having spent a fairly substantial amount of time porting a C++ application
+    to Rust, I think pattern matching is probably the language feature whose absence
+    I feel most acutely whenever I go back to writing C++. I'm particularly pleased
+    to see the example involving std::optional<std::variant<ResponseMessage, String>>,
+    as that's precisely the sort of thing I find myself writing fairly regularly in
+    Rust without giving it a second thought, and actively designing around in C++.
+  score: 2
+  posted_at: '2026-12-21T13:16:35Z'
+- id: lo-etsh20
+  parent_id: '0'
+  author: marginalia
+  text: Well isn't that sort of the whole design philosophy of C++, just katamari
+    damacy up whatever anyone else has been doing?
+  score: 2
+  posted_at: '2026-12-21T13:19:11Z'
+article:
+  url: https://mpark.github.io/programming/2026/11/30/pattern-matching-for-cpp29/
+  title: Pattern Matching for C++29 | Michael Park
+  fetch_status: success
+  content: "Michael Park\n14 min read\n\n### Categories\n\n- programming\n\n### Tags\n\n-
+    [c++](/tags/#c \"Pages tagged c++\")\n- [c++29](/tags/#c-29 \"Pages tagged c++29\")\n-
+    [pattern-matching](/tags/#pattern-matching \"Pages tagged pattern-matching\")\n-
+    [proposals](/tags/#proposals \"Pages tagged proposals\")\n- [wg21](/tags/#wg21
+    \"Pages tagged wg21\")\n\n**TL;DR** : Pattern matching takes [complex code](https://github.com/llvm/llvm-project/blob/release/23.x/clang/lib/ScalableStaticAnalysis/Core/Serialization/JSONFormat/Artifact.cpp#L83-L98)
+    such as:\n\n    return std::visit(\n        [&](const auto &S) -> llvm::Error
+    {\n          using T = std::decay_t<decltype(S)>;\n          if constexpr (std::is_same_v<T,
+    TUSummary>) {\n            return writeTUSummary(S, Path);\n          } else if
+    constexpr (std::is_same_v<T, LUSummary>) {\n            return writeLUSummary(S,
+    Path);\n          } else {\n            static_assert(std::is_same_v<T, WPASuite>,\n
+    \                         \"Artifact visitor must cover all variant alternatives\");\n
+    \           return writeWPASuite(S, Path);\n          }\n        },\n        A);\n\nand
+    simplifies it to:\n\n    return match (A) {\n      case { const TUSummary &S }
+    => writeTUSummary(S, Path);\n      case { const LUSummary &S } => writeLUSummary(S,
+    Path);\n      case { const WPASuite &S } => writeWPASuite(S, Path);\n    };\n\nEWG
+    discussed [P2688R6](https://wg21.link/p2688r6) in Búzios, and took the following
+    poll ([EWG Paper Tracker](https://github.com/cplusplus/papers/issues/1353#issuecomment-7019509541)):\n\n>
+    EWG encourages more work in direction of P2688R6\n> \n> | SF | F | N | A | SA
+    |\n> | --- | --- | --- | --- | --- |\n> | 33 | 11 | 2 | 0 | 0 |\n> \n> Result:
+    **Consensus**\n\nMy plan is to bring wording to the Istanbul meeting in March
+    2027. The feedback on this latest design has been overwhelmingly positive. As
+    C++26 wraps up (\U0001F91E), we should move now for pattern matching to make it
+    in C++29.\n\n# Introduction\n\nLast week, I attended the C++ committee meeting
+    held in Búzios, Brazil. This was my first in-person meeting in about 2.5 years,
+    the last one having been the St. Louis meeting in June 2024. After that, I attended
+    meetings remotely to be present with my wife during her pregnancy.\n\nLast time
+    I presented pattern matching in EWG (remotely) was at the Hagenberg meeting in
+    Feb 2025, where [P2688 **R5**](https://wg21.link/p2688r5) was being considered
+    for C++26 ([EWG Paper Tracker](https://github.com/cplusplus/papers/issues/1353#issuecomment-2659441311)).
+    The “forward to CWG for inclusion in C++26” poll resulted in `20/11/6/13/5`, and
+    did not gain consensus.\n\nWhile I was somewhat dejected with the result, I also
+    agreed with the sentiment.\n\nA few months later, in May 2025, my son was born
+    \U0001F389. Needless to say, I decided to give pattern matching a bit of a rest,
+    and be fully present with my family.\n\nAlmost 1.5 years later, I submitted [P2688
+    **R6**](https://wg21.link/p2688r6) in Sept 2026. It still offers **pattern composition**
+    , as I consider it to be an absolute non-negotiable for pattern matching (as I
+    argued in[P2688 **R0**](https://wg21.link/p2688r0)). However, it challenged a
+    lot of decisions made in R5. For example, R6 uses existing declaration syntax
+    to introduce new names instead of `let`, replaces infix `match` with a prefix
+    context-sensitive`match` (i.e. `match (x) { ... }`), and includes exhaustiveness
+    checking.\n\nI was absolutely stoked to present this in Búzios. Silly me, I thought
+    we were going to be discussing C++29 features at this meeting! Instead, most of
+    the week ended up being dedicated to resolving the disapproval of the DIS. There’s
+    been more than enough discussion about that in published papers, [`r/cpp`](https://reddit.com/r/cpp),
+    etc, so I won’t be discussing any of that in this post.\n\nSince most of the post-meeting
+    discourse will likely be dominated by Contracts discussions as well, I’ll give
+    an update of the latest pattern matching proposal in this post.\n\n# A Tour of
+    [P2688R6](https://wg21.link/p2688r6)\n\nWe’ll focus on user-side examples in this
+    post, adapted from section [2.1 Using Pattern Matching](https://wg21.link/p2688r6#using-pattern-matching).
+    \ \nFor a library-side example, please refer to [2.2 Customizing an Alternative
+    Type](https://wg21.link/p2688r6#customizing-an-alternative-type).\n\n> The implementation
+    of the proposal is available on [Compiler Explorer](https://godbolt.org)under
+    `x86-64 clang (pattern matching - P2688)`. The code lives at this branch:[`p2688-pattern-matching`](https://github.com/mpark/llvm-project/tree/p2688-pattern-matching).
+    The examples from this section can be found at[https://godbolt.org/z/GefYrqs8o](https://godbolt.org/z/GefYrqs8o),
+    so you can try stuff out as we go along.\n\nThe following coin example is adapted
+    from [The Rust Programming Language](https://doc.rust-lang.org/book/ch06-02-match.html)
+    book, Chapter 6.2:\n\n    enum class Coin { Penny, Nickel, Dime, Quarter };\n
+    \   \n    int value_in_cents(Coin coin) {\n      return match (coin) {\n        case
+    Coin::Penny => 1;\n        // ^^^^^^^^^^^ value pattern\n        case Coin::Nickel
+    => 5;\n        case Coin::Dime => 10;\n        case Coin::Quarter => 25;\n      };\n
+    \   }\n\nThis is a `match` _expression_, so the _expression_ in the selected handler
+    provides its value. A _value pattern_ such as `Coin::Penny` matches if the subject
+    has the same value. Exhaustiveness checking is required in general. For an `enum`,
+    every enumerator value is required to be covered. Therefore, omitting the `Coin::Quarter`
+    case is ill-formed:\n\n    error: match expression is not exhaustive; example
+    of a missing case: Quarter\n\nNext, let’s consider a dice roll example from the
+    same chapter:\n\n    int dice_roll();\n    \n    void take_turn() {\n      match
+    (dice_roll()) {\n        case 3 => add_fancy_hat();\n        case 7 => remove_fancy_hat();\n
+    \       case int roll => move_player(roll);\n        // ^^^^^^^^ declaration pattern\n
+    \     }\n    }\n\nThis is a `match` _statement_, so the _statement_ in the selected
+    handler is executed. `dice_roll()` is evaluated exactly once. The _declaration
+    pattern_(`int roll`) matches every other result and initializes `roll` from it.\n\n>
+    `3` and `7` are just expressions, so if we had a constant named `seven` with value
+    `7`, `case seven` would have the same effect as `case 7`.\n\nIf every result other
+    than `3` or `7` should simply be re-rolled, its value can be ignored with a _wildcard
+    pattern_ (`_`):\n\n    match (dice_roll()) {\n      case 3 => add_fancy_hat();\n
+    \     case 7 => remove_fancy_hat();\n      case _ => reroll();\n      // ^ wildcard
+    pattern\n    }\n\nPatterns can also be combined with `or`. An _or-pattern_ tries
+    its alternatives against the same subject from left to right and matches when
+    one succeeds:\n\n    match (dice_roll()) {\n      case 1 or 2 => lose_turn();\n
+    \     // ^^^^^^ or-pattern\n      case 3 => add_fancy_hat();\n      case 7 =>
+    remove_fancy_hat();\n      case int roll => move_player(roll);\n    }\n\nSuppose
+    now that we roll two dice and return them as a `std::pair`:\n\n    std::pair<int,
+    int> roll_two_dice();\n    \n    static constexpr int six = 6;\n    \n    match
+    (roll_two_dice()) {\n      case [1, 1] => snake_eyes();\n      // ^^^^^^ decomposition
+    pattern\n      case [six, six] => boxcars();\n      case [int r1, int r2] => {\n
+    \       move_player(r1 + r2);\n      }\n    }\n\n`[P1, P2]` is a _decomposition
+    pattern_. It recursively matches the two elements. The `[1, 1]` pattern matches
+    if both elements are `1`. Each `six` in the pattern `[six, six]` is a nested _value
+    pattern_ that refers to the existing variable. The `[int r1, int r2]` pattern
+    binds each element to the corresponding, nested _declaration pattern_.\n\n> In
+    this example, we could also use structured bindings and write`case auto [r1, r2]`
+    instead of `case [int r1, int r2]`. However, note that `case [six, six]` or a
+    mixed use such as `case [six, int r2]` are **not** expressible with structured
+    bindings.\n\nAfter a pattern matches, if there is an `if` guard present, the handler
+    is taken if the guard evaluates to `true`. Otherwise, the n"
+  error:
+  fetched_at: '2026-12-21T14:30:35Z'
+archived_at: '2026-12-21T14:30:35Z'

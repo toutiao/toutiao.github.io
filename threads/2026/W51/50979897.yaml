@@ -4,14 +4,14 @@ post:
   title: '3FS: High Performance Distributed Filesystem'
   url: https://github.com/deepseek-ai/3fs
   hn_url: https://news.ycombinator.com/item?id=50979897
-  score: 273
+  score: 287
   author: ''
   posted_at: '2026-12-20T18:22:56Z'
-  fetched_at: '2026-12-21T04:28:00Z'
+  fetched_at: '2026-12-21T14:29:52Z'
   article_url: https://github.com/deepseek-ai/3fs
   article_fetch_status: success
   article_fetched_at: '2026-12-20T21:12:09Z'
-  raw_comment_count: 58
+  raw_comment_count: 61
 comments:
 - id: '50980116'
   parent_id: '50979897'
@@ -494,6 +494,54 @@ comments:
   text: This is for training and serving (distributed KV cache).
   score: 0
   posted_at: '2026-12-21T04:18:38Z'
+- id: '50988493'
+  parent_id: '50982977'
+  author: ozgrakkurt
+  text: Thanks, the max of NIC should be 187 &#x2F; 8 = 24
+  score: 0
+  posted_at: '2026-12-21T10:21:48Z'
+- id: '50988506'
+  parent_id: '50985200'
+  author: KaiserPro
+  text: 'ah no, I mean GFS(1 or possibly 2): <a href="https:&#x2F;&#x2F;docs.redhat.com&#x2F;en&#x2F;documentation&#x2F;red_hat_enterprise_linux&#x2F;5&#x2F;html&#x2F;global_file_system&#x2F;ch-overview-gfs"
+    rel="nofollow">https:&#x2F;&#x2F;docs.redhat.com&#x2F;en&#x2F;documentation&#x2F;red_hat_enterprise_...</a><p>I&#x27;m
+    that old.<p>I did use GPFS, which I actually really like, especially the declustered
+    raid which instead of trying to write nTB to a single disk, just re-generates
+    the at risk blocks across the array. way faster, and quicker to heal.<p>with NVME
+    its probably not that much of an issue, but with spinny disks where it can take
+    30 hours to fill a 20TB drive, being able to write chunks of the data to many
+    disks instead of trying to serialise it all to one disk was _excellent_. Disk
+    failures tended to come in clusters, and when you are doing a rebuild under heavy
+    IO, it tends to cause double failures.'
+  score: 0
+  posted_at: '2026-12-21T10:24:12Z'
+- id: '50988606'
+  parent_id: '50981838'
+  author: KaiserPro
+  text: now thats a good question.<p>Lustre is network raid0 right (I mean its probably
+    not now, but at the time it was) so it allowed us to chain slow Scsi disks (yes
+    I am that old) into a 100tb file system that could sustain 1-3 Gigabytes&#x2F;second
+    of throughput across a few thousand clients.<p>It had its rough edges, in that
+    the metadata server is the slowest part, and this was before SSDs so it was hard
+    to optimise when your active file list was too big to fit in ram.<p>At the next
+    place, we didn&#x27;t use Lustre as the main filesystem, we actually used an array
+    of normal 60disk fileservers. we separated the load by server, which meant that
+    when a show went full write&#x2F;read&#x2F;cp&#x2F;mv or some other massive operation,
+    it only hampered thier area, not the entire network. I only realised the genius
+    of this when I went to ILM for an &quot;informal chat&quot; and the isilon clsuter
+    was having performance issues. Sommething was eating all the IOPs and the entire
+    company was grinding to a halt, rather than that show.<p>Where lustre shined was
+    as the nearline backup. It had vastly more bandwidth than the individual fileservers,
+    so we could push data to it at the line speed of the normal fileservers (2x10
+    gig)<p>Now, would I use lustre now?<p>Thats a good question. If I had the budget,
+    and I needed a truly global filesystem, then I&#x27;d use GPFS.<p>However, probably
+    now, I&#x27;d have an array of 1u fileservers with some sort of folder based sharding.
+    yes, it does mean that individual performance is limited to a single fileserver
+    (but with 2x200gig links thats a huge amount of bandwidth) but it also means that
+    failure is limited to a single node, rather than some sort of RDMA nastiness where
+    bad data is propagated directly to ram across the entire network
+  score: 0
+  posted_at: '2026-12-21T10:36:04Z'
 article:
   url: https://github.com/deepseek-ai/3fs
   title: 'GitHub - deepseek-ai/3FS: A high-performance distributed file system designed
@@ -617,4 +665,4 @@ article:
     jobs=8 cmake -S . -B build \ -DCMAKE_CXX_COMPILE
   error:
   fetched_at: '2026-12-20T21:12:09Z'
-archived_at: '2026-12-21T04:28:20Z'
+archived_at: '2026-12-21T14:30:32Z'

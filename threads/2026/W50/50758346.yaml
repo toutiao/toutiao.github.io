@@ -1,0 +1,347 @@
+---
+post:
+  id: '50758346'
+  title: The Arraylist That Never Moves
+  url: https://shkhuz.github.io/blog/the-arraylist-that-never-moves.html
+  hn_url: https://news.ycombinator.com/item?id=50758346
+  score: 55
+  author: shkhuz
+  posted_at: '2026-12-04T09:11:26Z'
+  fetched_at: '2026-12-21T14:30:40Z'
+  raw_comment_count: 30
+comments:
+- id: '50790596'
+  parent_id: '50758346'
+  author: cyberax
+  text: Isn&#x27;t this just std::deque from C++?
+  score: 0
+  posted_at: '2026-12-07T03:18:34Z'
+- id: '50790777'
+  parent_id: '50790596'
+  author: maleldil
+  text: Seems like this one only has push_back, no push_front.
+  score: 0
+  posted_at: '2026-12-07T03:45:44Z'
+- id: '50790916'
+  parent_id: '50758346'
+  author: Joker_vD
+  text: |-
+    <p><pre><code>    typedef struct {
+            const char* name;
+            char* base;
+            usize capacity;
+            usize pos;
+        } Arena;
+
+        void* arena_push(Arena* arena, u64 size) {
+            u64 aligned_size = (size + 7) &amp; ~7;
+            assert(arena-&gt;pos + aligned_size &lt;= arena-&gt;capacity &amp;&amp; &quot;Arena out of memory!&quot;);
+    </code></pre>
+    This assert doesn&#x27;t catch e.g. passing UINT64_MAX - 8 (or really anything above INT64_MAX) as the size parameter.<p><pre><code>    assert(arena-&gt;pos + aligned_size &gt;= arena-&gt;pos &amp;&amp; arena-&gt;pos + aligned_size &lt;= arena-&gt;capacity &amp;&amp; &quot;Arena out of memory!&quot;);
+    </code></pre>
+    And why is size u64 when both capacity and pos are usize? Anyway, computer arithmetic is tough to do correctly, maybe we should all just go shopping.<p>P.S. I can&#x27;t help but find it funny that the structure they ended up building on top of the arena basically has its own 1-level page table, while already being on top of the virtual memory.
+  score: 0
+  posted_at: '2026-12-07T04:04:35Z'
+- id: '50791448'
+  parent_id: '50758346'
+  author: Panzerschrek
+  text: "&gt; Even though there is enough total memory available, the memory is discontiguous
+    enough that any sufficiently large request for memory may eventually fail.<p>Such
+    a problem was common only in 32-bit programs which consume close to 2GB of memory
+    and need to allocate large contiguous memory blocks from time to time. I can&#x27;t
+    imagine what one can do in order to face the same issue on a 64-bit system."
+  score: 0
+  posted_at: '2026-12-07T05:25:44Z'
+- id: '50791468'
+  parent_id: '50758346'
+  author: samatman
+  text: 'The Zig standard library had this until recently as SegmentedList[0]. It
+    was removed recently, I&#x27;ve stopped paying detailed attention to Zig development
+    so I can&#x27;t say why.<p>I tried using it as a VM stack at one point, but performance
+    was noticeably worse.  I&#x27;d say this experiment shows that it&#x27;s a bad
+    choice for a hot array which tends to stay fairly small, rather than serving as
+    a denouncement of the concept as a whole.<p>One thing it might be good for is
+    as the backing store for a string intern table, where pointer stability is essential;
+    it&#x27;s nice to free everything at once rather than iterating over all the slices.  But
+    then again, one could just use an arena.<p>I&#x27;ve got it filed under &quot;neat
+    concept I haven&#x27;t actually found a need for&quot;, and would guess that sentiment
+    is close to why it&#x27;s no longer in std. It does feel... virtuous, somehow,
+    the reallocation at every power of two in an ordinary ArrayList seems profligate.
+    But if there&#x27;s a scenario where that&#x27;s actually a demonstrable problem,
+    I&#x27;ve yet to find it..<p>[0]: <a href="https:&#x2F;&#x2F;ziglang.org&#x2F;documentation&#x2F;0.15.1&#x2F;std&#x2F;#std.segmented_list.SegmentedList"
+    rel="nofollow">https:&#x2F;&#x2F;ziglang.org&#x2F;documentation&#x2F;0.15.1&#x2F;std&#x2F;#std.segmented_...</a>'
+  score: 0
+  posted_at: '2026-12-07T05:28:22Z'
+- id: '50791489'
+  parent_id: '50791448'
+  author: ozgrakkurt
+  text: It happens a lot in the context of the user space memory allocator.
+  score: 0
+  posted_at: '2026-12-07T05:32:27Z'
+- id: '50791491'
+  parent_id: '50758346'
+  author: Panzerschrek
+  text: So, it&#x27;s basically a list of fixed-sized chunks (allocated separately)
+    with an indirection table.<p>I have seen yet another approach of doing such things.
+    One can use only a fixed amount of chunks, but each chunk is twice as big as previous.
+    Accessing an element by its index requires some bit trickery to find its parent
+    chunk, but it&#x27;s pretty fast.
+  score: 0
+  posted_at: '2026-12-07T05:32:35Z'
+- id: '50791530'
+  parent_id: '50758346'
+  author: nathanpankon
+  text: A Btree, nice
+  score: 0
+  posted_at: '2026-12-07T05:38:40Z'
+- id: '50791618'
+  parent_id: '50758346'
+  author: NooneAtAll5
+  text: so... does this basically implement paging?<p>btw, why do we usually not expose
+    hardware paging to the users?
+  score: 0
+  posted_at: '2026-12-07T05:53:22Z'
+- id: '50791661'
+  parent_id: '50790596'
+  author: NooneAtAll5
+  text: more like std::hive
+  score: 0
+  posted_at: '2026-12-07T05:59:15Z'
+- id: '50791983'
+  parent_id: '50791489'
+  author: dwattttt
+  text: Surely only if you can&#x27;t swap memory? Your limits at that point (roughly)
+    are how large the swap can grow to; you&#x27;re not going to run out of address
+    space to allocate.
+  score: 0
+  posted_at: '2026-12-07T06:48:58Z'
+- id: '50792142'
+  parent_id: '50791983'
+  author: ozgrakkurt
+  text: I think I might have misunderstood the issue. I meant that I run into memory
+    fragmentation issues very frequently in long-running programs that use global
+    malloc and handle large amounts of memory. It was really difficult to fix for
+    me even though  I was using mimalloc&#x2F;jemalloc and I was trying to tune them.
+  score: 0
+  posted_at: '2026-12-07T07:13:30Z'
+- id: '50792184'
+  parent_id: '50792142'
+  author: dwattttt
+  text: At the point where you&#x27;re managing memory yourself (such as writing an
+    allocator), you&#x27;ll want to be asking the kernel to reserve address space
+    for you yourself rather than relying on another allocator as a middle man (and
+    potentially managing the reserved&#x2F;committed&#x2F;released status of the pages
+    too).
+  score: 0
+  posted_at: '2026-12-07T07:19:22Z'
+- id: '50792381'
+  parent_id: '50758346'
+  author: LoganDark
+  text: '&gt; Even though there is enough total memory available, the memory is discontiguous
+    enough that any sufficiently large request for memory may eventually fail.<p>Note
+    that page mapping means that virtual discontinuity is not always lost memory.
+    This is most obvious with whole-page discontinuities, whose prior physical backing
+    can be entirely reused, and it is likely those will exist by this point if you
+    are constantly growing arrays. This depends on your allocator reporting unused
+    virtual pages however, and on page mapping actually existing (for instance, not
+    for WebAssembly).<p>Also note that if multiple virtual pages contain allocations
+    that wouldn&#x27;t alias within a single page, they can be consolidated into a
+    single physical page. This would be observable only with Undefined Behavior. You
+    won&#x27;t find mainstream allocators taking this approach yet, and it&#x27;s
+    best implemented in the kernel, but there are some research projects capable of
+    it: <a href="https:&#x2F;&#x2F;arxiv.org&#x2F;abs&#x2F;1902.04738" rel="nofollow">https:&#x2F;&#x2F;arxiv.org&#x2F;abs&#x2F;1902.04738</a>'
+  score: 0
+  posted_at: '2026-12-07T07:46:45Z'
+- id: '50792491'
+  parent_id: '50792184'
+  author: Joker_vD
+  text: "&gt; you&#x27;ll want to be asking the kernel to reserve address space for
+    you yourself<p>Yes, but then this address space gets fragmented during the use.
+    You carve chunks out of it, some of them get released, some don&#x27;t, and those
+    that don&#x27;t get released end up spreaded across that address space, leaving
+    the free space fragmented.<p>And this has nothing to do with physical memory or
+    swap file."
+  score: 0
+  posted_at: '2026-12-07T08:01:45Z'
+- id: '50792589'
+  parent_id: '50792381'
+  author: Joker_vD
+  text: "&gt; Note that page mapping means that virtual discontinuity is not always
+    lost memory.<p>If my process has 4 GiB of process space which ended up in a pattern
+    of e.g. 120 bytes allocated-8 bytes free-120 bytes allocated-8 bytes free-...,
+    then I have 256 MiB of free memory which I still can&#x27;t use to allocate any
+    of the 64-bytes long structures I many need. That&#x27;s what &quot;lost memory&quot;
+    usually means, the wasted virtual address space, not the physical memory tied
+    up. Sure, if the actual machine has 64 MiB of physical memory, that&#x27;s more
+    noticeable for the performance than if it had 64 GiB but that&#x27;s beside the
+    point."
+  score: 0
+  posted_at: '2026-12-07T08:13:44Z'
+- id: '50792857'
+  parent_id: '50792589'
+  author: LoganDark
+  text: Indeed, fine-grained fragmentation is still an issue, especially on targets
+    with very small virtual address spaces (like 32-bit).<p>For physical memory, note
+    that many allocators have size classes, which can make it easier for allocators
+    like Mesh to consolidate backing memory. (Mesh uses an algorithm that depends
+    on size classes, but they are not strictly required.)<p>Still, if your 120- or
+    128-byte class consumes the entire address space and no 64-byte class exists or
+    has space free, indeed you would lose the opportunity to allocate your 64-byte
+    structure anyway. And size classes also introduce the opportunity for even greater
+    wastage, as every new class consumes at least an entire page for what may be even
+    one small structure. This wastage is quite bounded, but becomes more relevant
+    on even narrower architectures.
+  score: 0
+  posted_at: '2026-12-07T08:49:29Z'
+- id: '50792959'
+  parent_id: '50790916'
+  author: bits_and_pieces
+  text: Using effectively 63 bits for memory sizes is a neat trick to avoid some overflow
+    errors (well, for additions, for multiplications you need to rearrange the check
+    to x &lt; SIZE_MAX&#x2F;y), because no one can allocate 1&lt;&lt;64 bytes anyway.
+    Just mask off the high bit on size before you starting doing arithmetic on it.
+  score: 0
+  posted_at: '2026-12-07T09:04:37Z'
+- id: '50793116'
+  parent_id: '50792857'
+  author: Joker_vD
+  text: "&gt; And size classes also introduce the opportunity for even greater wastage,
+    as every new class consumes at least an entire page for what may be even one small
+    structure.<p>256 MiB is 65536 of 4 KiB-pages. I don&#x27;t think allocators generally
+    use more than 32 classes for the small-size objects so... no, they don&#x27;t
+    introduce even greater wastage? Besides, mallocing only a single instance of a
+    tiny structure is... kinda bizarre. Just make it a static or automatic variable,
+    and pass the pointer to it down your call chain."
+  score: 0
+  posted_at: '2026-12-07T09:27:48Z'
+- id: '50793136'
+  parent_id: '50793116'
+  author: LoganDark
+  text: Not relative to the 256 MiB you mentioned, no, just potentially greater than
+    8 bytes of unusable space per 128 bytes of fixed memory, depending on the workload.<p>It&#x27;s
+    not always statically known how many of a structure you&#x27;ll have. There are
+    approaches that reserve some amount of static space and otherwise overflow to
+    the heap, somewhat like smallvec&#x2F;smallstr.
+  score: 0
+  posted_at: '2026-12-07T09:31:51Z'
+- id: '50793141'
+  parent_id: '50758346'
+  author: dhooper
+  text: This looks suspiciously similar to an article I published a year and a half
+    ago that was on the front page of hacker news, down to the overall structure of
+    the article. <a href="https:&#x2F;&#x2F;danielchasehooper.com&#x2F;posts&#x2F;segment_array&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;danielchasehooper.com&#x2F;posts&#x2F;segment_array&#x2F;</a>
+  score: 0
+  posted_at: '2026-12-07T09:32:09Z'
+- id: '50793172'
+  parent_id: '50792959'
+  author: Joker_vD
+  text: |-
+    <p><pre><code>    assert(!ckd_mul(&amp;(typeof(x*y)){}, x, y) &amp;&amp; x * y &lt; free_space &amp;&amp; etc.);
+    </code></pre>
+    Finally, we have the user-visible carry flag in C, took &#x27;em 50 years to get closer to the metal, to the point that now most of the newest ISAs don&#x27;t even have carry flags anymore, unlike the PDPs of yore...
+  score: 0
+  posted_at: '2026-12-07T09:37:10Z'
+- id: '50793284'
+  parent_id: '50792491'
+  author: dwattttt
+  text: Exhausting the usermode address space on a 64bit process would require exhausting
+    a ~2^47 space, 128TB. Even if you used the typical 4kb page, a single byte to
+    reserve it, and wasted 4gb to do so, you&#x27;d still be left with 10s of thousands
+    of multi-gb chunks to use. I&#x27;d expect you to first hit memory manager limits
+    (or exhaust physical memory with the metadata to track it all). Fragmentation
+    happens, but at far less worse rates than that.<p>And 2^47 is no longer even the
+    strict limit for usermode address space on 64bit Linux.
+  score: 0
+  posted_at: '2026-12-07T09:57:06Z'
+- id: '50793346'
+  parent_id: '50793141'
+  author: shkhuz
+  text: I wrote this article when I was working on the testing phase of my compiler.
+    I needed to allocate and run probably hundreds of tests with varying source length
+    through my compiler, optionally bruteforcing some values in test code to check
+    for edge cases. I mainly bottlenecked on the interning phase, so needed a better
+    way to allocate memory. This was an effort to share some knowledge I gained during
+    that period. But your segmented arrays look neat too, might have to look into
+    it.
+  score: 0
+  posted_at: '2026-12-07T10:06:11Z'
+- id: '50793372'
+  parent_id: '50791468'
+  author: ozgrakkurt
+  text: I found that in vast majority of cases with arenas, you want two allocators
+    instead of one. One &quot;permanent&quot; and &quot;temporary&quot; allocator
+    and then you allocate on the temporary alloc with max size you expect that array
+    to be, then you can construct on there and move it to permanent alloc later.<p>This
+    way you don&#x27;t need things like this datastructure. It might seem wasteful
+    to do these copies instead of having something that doesn&#x27;t move, but if
+    you do some napking math, it seems way more efficient to do the one copy.<p>Also
+    tangential, It is better to use FixedBufferAllocator or w&#x2F;e it is instead
+    of ArenaAllocator in zig. Or probably you want your own modified version that
+    has a set_offset method so you can roll the temporary alloc back to where it was
+    at the end of any function that uses it. This way you don&#x27;t need to defer
+    free everything you alloc like in c++
+  score: 0
+  posted_at: '2026-12-07T10:09:43Z'
+- id: '50793452'
+  parent_id: '50758346'
+  author: samus
+  text: Is OP sure current mallocs actually have that problem? They are way more sophisticated
+    than what people commonly think (i.e. they neither ask for memory from the OS
+    all the time, nor do they merely break the heap into unordered chunks), and their
+    behavior should be analyzed, measures, and tuned before considering writing a
+    custom allocator. Because the risk is one ends up putting lots of hard work into
+    approximating what they are doing, but less tuned and more buggy. Smaller allocation
+    sizes are grouped into 16 byte size classes, therefore one shouldn&#x27;t be overly
+    stingy with buffer sizes, and not allocate too many small objects.<p>For example,
+    among other optimizations, Glibc&#x27;s malloc satisfies allocation requests above
+    1KB from 64 so-called large bins that each hold a range of allocation sizes. Therefore
+    realloc in many cases actually wouldn&#x27;t need to move allocations.<p>Other
+    allocators might use different strategies (for example size-class slabs that also
+    solve the fragmentation problem at the cost of leaving gaps between allocations),
+    so one should carefully study their documentation as well.
+  score: 0
+  posted_at: '2026-12-07T10:20:53Z'
+- id: '50793531'
+  parent_id: '50791491'
+  author: alpaca128
+  text: '&gt; One can use only a fixed amount of chunks, but each chunk is twice as
+    big as previous<p>Something like this was presented at a BSC 2025 talk[0], with
+    the small difference that not the chunk size doubles but the total capacity. Which
+    means the chunks only start doubling in size after the second one. The speaker
+    calls it &quot;xar&quot; (exponential array) but the only other use of that name
+    I&#x27;m aware of is its implementation in the Odin language.<p>[0] <a href="https:&#x2F;&#x2F;www.youtube.com&#x2F;watch?v=i-h95QIGchY&amp;t=3190s"
+    rel="nofollow">https:&#x2F;&#x2F;www.youtube.com&#x2F;watch?v=i-h95QIGchY&amp;t=3190s</a>'
+  score: 0
+  posted_at: '2026-12-07T10:31:55Z'
+- id: '50793539'
+  parent_id: '50791468'
+  author: imtringued
+  text: You want to avoid relocating, so you put over capacity elements into a new
+    chunk, but what if you chose the initial size to be too small? In that case the
+    doubling strategy will create a lot of intermediate chunks.<p>So this does not
+    get rid of the problem of needing to estimate your expected list capacity. If
+    anything, it makes bad estimates even worse than they already are.
+  score: 0
+  posted_at: '2026-12-07T10:32:26Z'
+- id: '50795139'
+  parent_id: '50793531'
+  author: sparkie
+  text: |-
+    The idea is not new, it was mentiontoined in a 1999 paper by Brodnik et al[1](page 6), on Resizeable arrays in optimal space and time (RAOTS), and I believe it was already known then, though I have not been able to track who first discovered it. The authors of RAOTS note that it wastes half the space worst case, and introduce their alternative which only wastes O(√n) space worst case. Also has amortized O(1) random access like the doubling strategy, but costs a few more instructions.<p>Doubling the size of the array vs the previous block is really just an implementation detail for special handling of index 0 - since for 2^n elements you need n+1 indices (one for each bit of the index and one where all bits are zero). IMO, the N+1 indices is the simplest because we can use `bit_width(index)` for the first index and `index - bit_floor(index)` for the second, which needs no extra branches as it does the correct thing for index 0.<p>Still, you can allocate 2 elements for the first block and just have the second pointer offset 1 element from the first pointer, so you save an alloc that way, and each block does double the size of the list. You can really prealloc as much as you want and just set all the pointers as offsets accordingly - without requiring any extra branching for random access - it&#x27;s just:<p><pre><code>   list-&gt;index_block[bit_width(index)][index-bit_floor(index)]
+    </code></pre>
+    [1] <a href="https:&#x2F;&#x2F;cs.uwaterloo.ca&#x2F;research&#x2F;tr&#x2F;1999&#x2F;09&#x2F;CS-99-09.pdf" rel="nofollow">https:&#x2F;&#x2F;cs.uwaterloo.ca&#x2F;research&#x2F;tr&#x2F;1999&#x2F;09&#x2F;CS-99-09.pdf</a>
+  score: 0
+  posted_at: '2026-12-07T13:43:30Z'
+- id: '50798720'
+  parent_id: '50792959'
+  author: sparkie
+  text: |-
+    The C standard actually has this in an annex (optional) - it specifies a type `rsize_t` and suggests<p><pre><code>   typedef size_t rsize_t;
+       #define RSIZE_MAX (SIZE_MAX &gt;&gt; 1)
+    </code></pre>
+    RSIZE_MAX is implementation defined - could be smaller or could equal SIZE_MAX - but the recommendation is to make it at least one bit smaller than SIZE_MAX.<p>When you compare a value `&lt;= RSIZE_MAX`, you won&#x27;t have problems with subtraction overflowing or accidental negative signed integer coercion to unsigned - since any negative integer cast to unsigned is greater than RSIZE_MAX.<p>POSIX has `ssize_t` and SSIZE_MAX which should be &gt;= RSIZE_MAX, but this is a signed type and non-standard.<p>In practice, you&#x27;re never going to have a size larger than 2^48 (with 4 level paging) or 2^57 (with 5LP) - so it would also be fine to #define RSIZE_MAX (rsize_t)((1ull &lt;&lt; 48ull)-1ull)
+  score: 0
+  posted_at: '2026-12-07T18:37:52Z'
+article:
+archived_at: '2026-12-21T14:32:19Z'
