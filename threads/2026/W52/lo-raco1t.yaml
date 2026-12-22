@@ -5,14 +5,14 @@ post:
   title: 'Lockfree Programming: A Mental Model (2023)'
   url: https://xorvoid.com/lockfree_programming_a_mental_model.html
   hn_url: https://lobste.rs/s/raco1t
-  score: 31
+  score: 35
   author: raumzeitkeks
   posted_at: '2026-12-21T21:50:17Z'
-  fetched_at: '2026-12-22T13:38:48Z'
+  fetched_at: '2026-12-22T20:42:52Z'
   article_url: https://xorvoid.com/lockfree_programming_a_mental_model.html
   article_fetch_status: success
-  article_fetched_at: '2026-12-22T13:38:52Z'
-  raw_comment_count: 3
+  article_fetched_at: '2026-12-22T20:43:06Z'
+  raw_comment_count: 7
   tags:
   - compsci
   - performance
@@ -21,7 +21,7 @@ comments:
   parent_id: '0'
   author: nickmonad
   text: Great post.
-  score: 3
+  score: 4
   posted_at: '2026-12-21T23:15:52Z'
 - id: lo-u3vcrk
   parent_id: '0'
@@ -29,7 +29,7 @@ comments:
   text: |-
     Hm, this article seems a bit confused in places. For instance, example 4 can happen in a sequentially consistent model. "loads are stale, stores take time to propagate" is misleading for a computer you're likely to be programming, and the networking analogy is kind of misleading. The example code doesn't use normal atomics at all, and the last example is odd, the order of those barriers could be switched.
     I think I would recommend chapters 2 and 3 in this book and reading the wikipedia article on the MESI protocol instead if you want to learn about atomics and memory ordering.
-  score: 6
+  score: 7
   posted_at: '2026-12-22T04:59:01Z'
 - id: lo-4nphxq
   parent_id: '0'
@@ -38,8 +38,69 @@ comments:
     Over 20 years ago I wrote a simulator for cache coherency for multicore CPU. The knowledge of MESI and especially cache invalidations turned out to be timelesess.
     Understanding how memory and caches work on the CPU level gives you a rough model what your OS does. Which gives you a mental model what a VM on top of that does which gives you a rough model what your code does.
     This helped me coding C++ and C# and Python...
-  score: 1
+  score: 4
   posted_at: '2026-12-22T05:55:57Z'
+- id: lo-h55oqu
+  parent_id: '0'
+  author: kprotty
+  text: "\"loads are stale, stores take time to propagate\" is misleading\n\nGiven
+    the existence of a store buffer for most computers people program on, this and
+    the general networking analogy remains apt; Messages can be submitted, but when
+    they arrive is dependent on the underlying communication topology.\n\nMESI protocol
+    instead if you want to learn about atomics\n\nCache coherency protocols don't
+    map that well to atomics as the latter are an abstract model for causal relationships,
+    not accurate representations of the hardware. There's a few of examples within
+    atomics (even with SeqCst) that can fault a model checker but wouldn't occur on
+    common hardware:\nthread-1:\nwrite(M)\nstore(A1, 1, SeqCst)\nstore(A2, 1, Relaxed)\n\nthread-2:\nwhile
+    load(A1, Relaxed) == 0 {}\nwhile load(A2, SeqCst) == 0 {}\nread(M)\n\n// A1-store
+    doesnt synchronize-with A1-load from latter missing Acquire.\n// A2-store doesnt
+    synchronize-with A2-load from former missing Release.\n//\n// Within program-order
+    (sequenced-before), these are true:\n//  - write-M -> store-A1 -> store-A2\n//
+    \ - load-A1 -> load-A2 -> read-M\n// But under inter-thread happens-before, these
+    aren't:\n//  - store-A1 -> load-A1\n//  - store-A2 -> load-A2\n// So neither chain
+    can exist:\n//  - write-M -> store-A1 -> load-A1 -> read-M\n//  - write-M -> store-A2
+    -> load-A2 -> read-M\n// Making write-M -> read-M not true.\n//\n// On C11 & C20
+    model:\n//  - this is a data race and thus UB.\n// On x86:\n//  - TSO preserves
+    store->store and load->load ordering:\n//  - write-M -> store-A1/A2 and load-A1/A2
+    -> read-M\n//  - so write-M -> read-M becomes true.\n// On AArch64: \n//  - read-M
+    may or may not see write-M. The following is possible:\n//  - during load-A1,
+    speculate load-A2 to see 1 and fetch stale read-M\n//  - load-A1 finishes, load-A2
+    completes with 1 and commits the stale read-M speculation."
+  score: 7
+  posted_at: '2026-12-22T14:26:41Z'
+- id: lo-phwrnx
+  parent_id: '0'
+  author: dblohm7
+  text: |-
+    I definitely agree with the need for us mere mortals to find ways to (accurately) reframe the subject in a way that works with our own thought processes.
+    Another big thing I have learned when working with low-lock / lock-free stuff is to think very carefully about the access patterns involved. It's really important to consider the relative frequency of loads and stores when it comes to whatever you're working on.
+  score: 1
+  posted_at: '2026-12-22T16:46:54Z'
+- id: lo-5bosvs
+  parent_id: '0'
+  author: majaha
+  text: I still don't think it's apt. The interconnect between CPU cores is reliable
+    and in order, unlike a network connection. The need for memory ordering on CPUs
+    you (probably) use comes entirely from the CPU reordering operations, not from
+    "stale cache" as it is often presented (unless you consider store and load buffers
+    to be a kind of cache). This, and knowing your CPU is doing sharing xor mutating
+    on cache lines with MESI, really elucidates what's happening in your computer,
+    like how atomic operations are even possible. Also, reads and writes on a particular
+    atomic have a single global ordering, which is not what this networking analogy
+    suggests, as network packets can be received out of order.
+  score: 2
+  posted_at: '2026-12-22T17:43:07Z'
+- id: lo-fwdmqn
+  parent_id: '0'
+  author: kprotty
+  text: |-
+    Interconnect/snooping/bus-traffic/etc. comes after the store buffer. Reads and writes across cores do not happen in lock-step re: point of issuance, even under TSO.
+    Memory orderings (in the relaxed/acquire/release/seq_cst sense) exist in the abstract model, not hardware; x86 has no concept of relaxed or seq_cst. OOTA and "total order" are concepts the compiler must map down to relevant ISA semantics.
+    Understanding cache coherency protocols help with reasoning about performance aspects of cross core communication (false sharing, memory-order-machine-clear, line bouncing contention) but it isnt helpful in correctness when programming through atomics.
+    A single global atomic indeed has a modification order of writes, but that doesnt include reads. Reads can only show up in an ordering with writes when talking about the seq_cst total order.
+    Network analogy still fits, the out-of-order aspect is about separate "streams" (in this case, memory accesses to separate atomic variables). But the main aspect of the analogy ("loads are stale, stores take time to propagate") still applies even within the same stream.
+  score: 2
+  posted_at: '2026-12-22T17:57:04Z'
 article:
   url: https://xorvoid.com/lockfree_programming_a_mental_model.html
   title: xorvoid
@@ -146,4 +207,4 @@ article:
     previously, full synchrony would "
   error:
   fetched_at: '2026-12-22T05:51:50Z'
-archived_at: '2026-12-22T13:38:52Z'
+archived_at: '2026-12-22T20:43:06Z'
