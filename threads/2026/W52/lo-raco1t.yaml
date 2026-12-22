@@ -1,0 +1,140 @@
+---
+post:
+  id: lo-raco1t
+  source: lobsters
+  title: 'Lockfree Programming: A Mental Model (2023)'
+  url: https://xorvoid.com/lockfree_programming_a_mental_model.html
+  hn_url: https://lobste.rs/s/raco1t
+  score: 25
+  author: raumzeitkeks
+  posted_at: '2026-12-21T21:50:17Z'
+  fetched_at: '2026-12-22T05:51:49Z'
+  article_url: https://xorvoid.com/lockfree_programming_a_mental_model.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-22T05:51:50Z'
+  raw_comment_count: 2
+  tags:
+  - compsci
+  - performance
+comments:
+- id: lo-7iky8m
+  parent_id: '0'
+  author: nickmonad
+  text: Great post.
+  score: 2
+  posted_at: '2026-12-21T23:15:52Z'
+- id: lo-u3vcrk
+  parent_id: '0'
+  author: majaha
+  text: |-
+    Hm, this article seems a bit confused in places. For instance, example 4 can happen in a sequentially consistent model. "loads are stale, stores take time to propagate" is misleading for a computer you're likely to be programming, and the networking analogy is kind of misleading. The example code doesn't use normal atomics at all, and the last example is odd, the order of those barriers could be switched.
+    I think I would recommend chapters 2 and 3 in this book and reading the wikipedia article on the MESI protocol instead if you want to learn about atomics and memory ordering.
+  score: 3
+  posted_at: '2026-12-22T04:59:01Z'
+article:
+  url: https://xorvoid.com/lockfree_programming_a_mental_model.html
+  title: xorvoid
+  fetch_status: success
+  content: "# Lockfree Programming: A Mental Model\n\nRecently I decided to help a
+    friend by coding up a special lockfree datastructure. Over my career, I’ve built
+    and used a substantial number of lockfree datastructures. However, my friend has
+    not and wanted to learn.\n\nWhile poking around the internet, I noticed a lot
+    of unfortunate advice. For some reason, at least in Computer Science, people tend
+    to have an attitude of “it’s complex and scary so you should just stay away”.
+    I’ve always been allergic to this framing. Every new and unfamiliar thing tends
+    to start out as “complex and scary” before the collective brain of humanity finds
+    the right cognitive framing. Usually, this takes a generation or two. At any rate,
+    we shouldn’t avoid hard things just because they’re hard.\n\nIn particular, I
+    find the literature on lockfree datastructures to have a “reference manual” problem.
+    The content is available in great multitudes, but few people sit down to read
+    a “reference manual” cover-to-cover. What’s missing is a framing / mindset / attitude
+    towards the task. In this article, I’m going to build out a Mental Model for lockfree
+    programming that is useful when creating or trying to understand lockfree datastructures.\n\nNow,
+    most discussions of lockfree programming dive directly into jargon such as atomic
+    operations, load-acquire, store-release, sequential consistency, memory-synchronization-barriers,
+    compare-and-swap atomics, strong-memory models, weak-memory models, etc etc etc.
+    All that dry jargon is a great way to fall asleep, but I need you awake and alert!\n\nInstead
+    I’m going to start somewhere that few articles start: The Great Lie\n\n## The
+    Great Lie of “One Big Machine”\n\nModern machines (2023) have a lots of cores.
+    For example, a modern AMD Ryzen machine has 64 hardware cores. In a dual-socket
+    configuration you can build a single machine with 128-cores. If you decide that
+    Symmetric Multithreading (also known as Hyper-Threading) is helpful for your workload,
+    you have 256 threads.\n\nBut how is such a computer organized?\n\nA common, but
+    naive and very incorrect model is this:\n\n![image](one_big_machine.png)\n\nIn
+    reality, it actually looks more like this:\n\n![image](mesh_machine.png)\n\nWhy
+    does this matter? Well, it means that you’re not programming a single computer.
+    It means that you’re programming many individual computers that are tightly networked-together.
+    In other words, you’re programming a supercomputer.\n\nI think it’s more helpful
+    to re-frame the problem in this light. Here’s a helpful mapping:\n\n| Super-computer
+    | Modern CPU |\n| --- | --- |\n| Cluster Node Processor | CPU Core |\n| Cluster
+    Node Memory | CPU Cache |\n| Cluster Interconnect Fabric | NOC (Network On Chip)
+    Mesh, QPI, Infinity Fabric, etc |\n| Packet Frame | Cache Line |\n| Maximum Transmission
+    Unit (MTU) | Cache Line Size (64 bytes, 128 bytes, etc) |\n| `msg_send(send_value)`
+    | `*pointer_to_shared = send_value` |\n| `recv_value = msg_recv()` | `recv_value
+    = *pointer_to_shared` |\n\nArmed with this analogy, it becomes much easier to
+    understand why concurrent programming is so different. The reality is that you’re
+    coding on-top of a hidden `msg_send` and `msg_recv` system where packets are actually
+    cpu cache lines, and load/store instructions implicitly trigger send/recv operations.
+    Normally one doesn’t think of a pointer deference as triggering some cross-network
+    operation, but this is effectively what is happening.\n\nWhen you're programming
+    lockfree data-structures, it’s **very** important to keep this idea in your head.
+    When, where, and how you dereference a pointer to shared state is critical.\n\nOne
+    might wish that things were less “implicit”. For example: explicitly form an entire
+    cache-line sized packet and broadcast it out. Unfortunately, the evolution of
+    computing, with it’s unceasing desire for backwards-compatibility, has lead to
+    the present day. For a small number of cores (dual-core, quad-core, etc), it’s
+    not unreasonable to pretend there is one big shared RAM. But for large core count
+    machines, the mental model become untenable.\n\n## Reasonable Behaviors\n\nArmed
+    with this new mental model, let’s go look at real programs running on this super-computer.
+    With the “one big machine” idea, these behaviors may seem bizarre, but with our
+    reframing, I think you’ll find them quite intuitive\n\n### 1. Loads are frequently
+    stale\n\n    int *ptr_to_shared;\n    \n    void thread_1()\n    {\n      while
+    (1) {\n        int data = *ptr_to_shared;\n        if (data != *ptr_to_shared)
+    printf(\"This can and will happen.. often\")\n      }\n    }\n\nIn single-threaded
+    programming if we load some value from a pointer into a local, we expect that
+    the local variable value IS the value behind the pointer. But, the pointer is
+    to shared state on our super-computer. It’s a message receive operation and it’s
+    not reasonable to consider subsequent reads being the same.\n\nReframing the code,
+    it becomes clearer:\n\n    int *ptr_to_shared;\n    \n    void thread_1()\n    {\n
+    \     while (1) {\n        int data = msg_recv(ptr_to_shared);\n        if (data
+    != msg_recv(ptr_to_shared)) printf(\"This can and will happen.. often\")\n      }\n
+    \   }\n\nIf you received two packets from a computer network, would you ever blindly
+    assume they are identical? Hopefully not!\n\nThe conclusion here is that you should
+    never expect `data == *ptr_to_shared` to be true. From the moment the load completes,
+    you should assume it’s already stale.\n\n### 2. Stores take time to propagate\n\n
+    \   int *ptr_to_shared_1; // init: *ptr_to_shared_1 == 0\n    int *ptr_to_shared_2;
+    // init: *ptr_to_shared_2 == 0\n    \n    void thread_1()\n    {\n      *ptr_to
+    shared_1 = 1;\n      printf(\"value_2: %d\\n\", *ptr_to_shared_2);\n    }\n    \n
+    \   void thread_2()\n    {\n      *ptr_to shared_2 = 1;\n      printf(\"value_1:
+    %d\\n\", *ptr_to_shared_1);\n    }\n\nIt’s quite likely that we will get the output:\n\n
+    \   value_1: 0\n    value_2: 0\n\nReframing the code:\n\n    int *ptr_to_shared_1;
+    // init: *ptr_to_shared_1 == 0\n    int *ptr_to_shared_2; // init: *ptr_to_shared_2
+    == 0\n    \n    void thread_1()\n    {\n        msg_send(ptr_to shared_1, 1);\n
+    \     printf(\"value_2: %d\\n\", msg_recv(ptr_to_shared_2));\n    }\n    \n    void
+    thread_2()\n    {\n        msg_send(ptr_to shared_2, 1);\n      printf(\"value_1:
+    %d\\n\", recv_msg(ptr_to_shared_1));\n    }\n\nThe `msg_send` and `msg_recv` are
+    NOT synchronous and with the speed of light being finite, we have a very simple
+    truth: delay exists. Think of `msg_send` as posting a network packet. Where is
+    this packet after posting? Many possibilities: in the outgoing send queue, physically
+    on the wire, in the destination recv queue, etc. Except we would use different
+    terminology: CPU load/store queue, cache coherency protocol, etc.\n\nThe takeaway
+    here is (1) stores take time, and (2) loads and stores are asynchronous. Being
+    asynchronous sounds annoying. Why not make everything synchronous? Imagine this
+    for a second. Every operation on memory would require coordination with all CPUs
+    on this great big super-computer. This is akin to a big global lock. What’s the
+    point of having so many CPUs if they are just sitting around waiting for their
+    turn to exclusively do work.\n\nAsynchrony is The Way.\n\n### 4. Reordering\n\n
+    \   int *ptr_to_shared_1; // init: *ptr_to_shared_1 == 0\n    int *ptr_to_shared_2;
+    // init: *ptr_to_shared_2 == 0\n    \n    void thread_1()\n    {\n        *ptr_to
+    shared_1 = 1;\n      *ptr_to shared_2 = 1;\n    }\n    \n    void thread_2()\n
+    \   {\n      printf(\"value_1: %d\\n\", *ptr_to_shared_1);\n        printf(\"value_2:
+    %d\\n\", *ptr_to_shared_2);\n    }\n\nWe can get the output:\n\n    value_1: 0\n
+    \   value_2: 1\n\nEach `msg_send` and `msg_recv` can have an independent delay.
+    Consider our network analogy: some packets may take different paths and get reordered.\n\n##
+    Fences bring Order to Chaos\n\nHow do we make sense out of this chaos? Causality
+    is Key.\n\nModern machines have various mechanisms to make these `msg_send` and
+    `msg_recv` operations less asynchronous at the expense of performance. As we noted
+    previously, full synchrony would "
+  error:
+  fetched_at: '2026-12-22T05:51:50Z'
+archived_at: '2026-12-22T05:51:50Z'

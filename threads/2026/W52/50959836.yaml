@@ -1,0 +1,210 @@
+---
+post:
+  id: '50959836'
+  title: A shallow dive into formal verification
+  url: https://vitalik.eth.link/general/2026/05/18/fv.html
+  hn_url: https://news.ycombinator.com/item?id=50959836
+  score: 84
+  author: ''
+  posted_at: '2026-12-19T00:45:48Z'
+  fetched_at: '2026-12-22T05:51:48Z'
+  article_url: https://vitalik.eth.link/general/2026/05/18/fv.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-22T05:51:48Z'
+  raw_comment_count: 10
+comments:
+- id: '50995457'
+  parent_id: '50959836'
+  author: ardmesion
+  text: I found this to be a nice gentle introduction to a several topics of interest
+    and of recent areas that I have become aware of.<p>Thank you!
+  score: 0
+  posted_at: '2026-12-21T19:21:55Z'
+- id: '50996570'
+  parent_id: '50959836'
+  author: Krei-se
+  text: This page is unnecessarily hard to read.
+  score: 0
+  posted_at: '2026-12-21T20:16:22Z'
+- id: '50997443'
+  parent_id: '50959836'
+  author: dollylambda
+  text: I remember studying formal verification during undergrad CS courses.  Then
+    going to the real world as programmer where nobody can be bothered.  It&#x27;s
+    simply faster to do without formal verification, and also, there are few people
+    who care enough&#x2F;are smart enough&#x2F;motivated enough to learn formal verification
+    methods.
+  score: 0
+  posted_at: '2026-12-21T21:10:06Z'
+- id: '50997827'
+  parent_id: '50997443'
+  author: necovek
+  text: 'I believe you recognized the symptom well (nobody can be bothered), but missed
+    the diagnosis anyway.<p>Building correct programs is easy — once you decide what
+    &quot;correct&quot; means. And that&#x27;s exactly where the problem is.<p>Nothing
+    stops you from largely writing provable code in any language, other than it being
+    very hard to express the above precisely.<p>But this is just like the law: it&#x27;s
+    basically impossible for us to express ourselves precisely when it comes to real
+    life human matters.'
+  score: 0
+  posted_at: '2026-12-21T21:38:37Z'
+- id: '50998170'
+  parent_id: '50997827'
+  author: faresahmed
+  text: I must ask... is this an AI speaking?
+  score: 0
+  posted_at: '2026-12-21T22:02:53Z'
+- id: '50998445'
+  parent_id: '50997443'
+  author: elbistec24
+  text: When I first dove into learning about applying formal verification methods
+    to coding I was very excited by it. Looking at some toy example code and corresponding
+    proofs I couldn&#x27;t wait to apply it to some real world code.<p>So I pull up
+    whatever code I was last looking at for work and start thinking through how I
+    would apply formal verification methods to it... and my enthusiasm just deflates
+    as I realize I have absolutely no idea where to begin. I struggle with bridging
+    the gap between the toy examples and the actual code I work with day to day. Totally
+    possible I am just too dumb for it.
+  score: 0
+  posted_at: '2026-12-21T22:22:28Z'
+- id: '50998986'
+  parent_id: '50998445'
+  author: paid_dot_expert
+  text: I think you might formally prove the core of your accounting code. But would
+    your formally prove that your rounded-corner modern tailwind CSS layout is working
+    correctly? Probably not. Tests are quicker and more effective. (The people implenting
+    CSS in the browser in C++&#x2F;Rust <i>might</i> want to though).
+  score: 0
+  posted_at: '2026-12-21T23:12:33Z'
+- id: '50999203'
+  parent_id: '50959836'
+  author: bryancoxwell
+  text: Is the bit about high level languages trading off convenience for speed vs
+    hand written assembly actually true? I feel like compilers are capable of generating
+    significantly more efficient machine code than I am
+  score: 0
+  posted_at: '2026-12-21T23:32:01Z'
+- id: '50999241'
+  parent_id: '50998986'
+  author: elbistec24
+  text: I was referring to core business code, much more like your accounting code
+    example than CSS or anything like that.<p>Maybe its easier when you start with
+    formal verification methods to begin with, and much harder to apply those methods
+    to existing code.
+  score: 0
+  posted_at: '2026-12-21T23:36:08Z'
+- id: '51000277'
+  parent_id: '50999241'
+  author: paid_dot_expert
+  text: Yeah I think the core core accounting code can be proven but stuff built on
+    top e.g. tax calculation will suffer since the proof is only as good as the law
+    to proof translation anyway. I.e. the further from purity and to messy business
+    world the less value in proof (and the more in tests).
+  score: 0
+  posted_at: '2026-12-22T01:17:17Z'
+article:
+  url: https://vitalik.eth.link/general/2026/05/18/fv.html
+  title: A shallow dive into formal verification
+  fetch_status: success
+  content: "# A shallow dive into formal verification \n  \n   \n   \n\n_Special thanks
+    to Yoichi Hirai, Justin Drake, Nadim Kobeissi and Alex Hicks for feedback and
+    review_\n\nOver the last couple of months, a new programming paradigm has been
+    rapidly gaining traction within Ethereum's frontier research and development circles,
+    and many other corners of computing: writing code directly either in very low-level
+    languages (eg. EVM bytecode, assembly language) or in Lean, and verifying its
+    correctness with automatically-checkable mathematical proofs written in Lean.\n\nIf
+    done right, this has potential to both output extremely efficient code, and be
+    far more secure than the way programming has been done before. Yoichi Hirai calls
+    this the \"[final form of software development](https://blog.zksecurity.xyz/posts/end-coding/)\".
+    This post will attempt to demystify the basics of what is going on here, what
+    formal verification of software can do, and where its weaknesses and limits are,
+    in Ethereum and beyond.\n\n## What is formal verification?\n\nFormal verification
+    refers to writing proofs of mathematical theorems in such a way that these theorems
+    can be checked automatically. To give a reasonably simple but still interesting
+    example, let's take a basic theorem about the Fibonacci sequence: every third
+    number is even, the others are odd.\n\nA simple way to prove this is [proof by
+    induction](https://en.wikipedia.org/wiki/Mathematical_induction), walking forward
+    three at a time.\n\nFirst, the base case. Let F = F = 1 and F = 2. By inspection,
+    we see that the statement (\"F is even for multiples of 3, odd otherwise\") is
+    true, up to `x = 3`.\n\nNow, the inductive case. Assume that the statement is
+    true up to`3k+3`, ie. we already know that F, F, F are odd, odd, even. We can
+    compute the parity of the next triple:\n\nThus, we've gone from knowing that the
+    statement is true up to`3k+3`, to knowing that the statement is true up to`3k+6`.
+    We can apply this inference over and over again, and thereby be sure that the
+    rule holds for all integers.\n\nThis argument is convincing to a human. But what
+    if you want to prove something a hundred times more complicated, and you want
+    to be_really really sure_ you didn't make a mistake? Well, you can make a proof
+    that is convincing to a computer.\n\nHere's what that looks like:\n\n    -- Fibonacci
+    with fib 0 = 0, fib 1 = 1, fib 2 = 1 (indices offset by 1)\n    def fib : Nat
+    → Nat\n      | 0 => 0\n      | 1 => 1\n      | n + 2 => fib (n + 1) + fib n\n
+    \   \n    -- Claim: fib (3k+1) is odd, fib (3k+2) is odd, fib (3k+3) is even.\n
+    \   -- Equivalently: every third Fibonacci number starting from fib 3 is even.\n
+    \   -- We prove all three at once by induction on k, since each case\n    -- of
+    the next block is built from the previous block.\n    \n    theorem fib_triple
+    (k : Nat) :\n        fib (3 * k + 1) % 2 = 1 ∧\n        fib (3 * k + 2) % 2 =
+    1 ∧\n        fib (3 * k + 3) % 2 = 0 := by\n      induction k with\n      | zero
+    => decide\n      | succ k ih =>\n        -- Rewrite the new indices into the form
+    (something) + 2 so fib unfolds.\n        refine ⟨?_, ?_, ?_⟩\n        · show (fib
+    (3 * k + 3) + fib (3 * k + 2)) % 2 = 1\n          omega\n        · show (fib (3
+    * k + 3) + fib (3 * k + 2) + fib (3 * k + 3)) % 2 = 1\n          omega\n        ·
+    show (fib (3 * k + 3) + fib (3 * k + 2) + fib (3 * k + 3)\n          + (fib (3
+    * k + 3) + fib (3 * k + 2))) % 2 = 0\n          omega\n\nIt's the same reasoning,
+    but expressed in [Lean](https://lean-lang.org/), a programming language often
+    used for writing and verifying mathematical proofs.\n\nThis looks different than
+    the \"human\" proof I gave above, and for good reason: what is intuitive to a
+    computer (in the old sense of \"computer\" - a \"deterministic\" program made
+    up of if/then statements - not an LLM) is very different from what is intuitive
+    to a human. In the above proof, you're not highlighting the fact that`fib(3k+4)
+    = fib(3k+3) + fib(3k+2)`, rather you're highlighting the fact that `fib(3k+3)
+    + fib(3k+2)` is odd, and Lean's appropriately grandiosely-named [omega tactic](https://leanprover-community.github.io/mathlib4_docs/Lean/Elab/Tactic/Omega.html)
+    automatically combines that with its knowledge about the definition of `fib(3k+4)`.
+    In more complicated proofs, you sometimes have to explicitly specify at each step
+    what law of mathematics allows you to take the step you're taking, sometimes with
+    obscure names like `Prod.mk.inj`. But on the other hand, you can expand huge polynomial
+    expressions in one step, and justify it simply by writing single-line expressions
+    like \"omega\" or \"ring\".\n\nThe unintuitiveness and tediousness here is a big
+    part of why, despite the existence of machine-verifiable proofs [for almost 60
+    years](https://en.wikipedia.org/wiki/Proof_assistant), the area has remained niche.
+    But on the other hand, a lot of formerly impossible things are now rapidly becoming
+    possible, thanks to the rapid progress of AI.\n\n## Verifying computer programs\n\nSo
+    far you might be thinking: okay, so we can have computers verify proofs about
+    mathematical theorems, so we finally know for sure which of our crazy new results
+    about [prime numbers](https://github.com/AlexKontorovich/PrimeNumberTheoremAnd)
+    or [whatever](https://arxiv.org/abs/2601.07421)are true, and which are just mistakes
+    inside hundred-page long pdf papers. Maybe we'll even figure out if Shinichi Mochizuki
+    is right about the [ABC conjecture](https://en.wikipedia.org/wiki/Abc_conjecture)!
+    But aside from curiosity value, so what?\n\nThere are many possible answers. But
+    one answer that is very dear to me, is **verifying correctness of computer programs**
+    , especially programs that are doing anything cryptographic or security-related.
+    After all, a computer program is a mathematical object, and so proving that a
+    computer program behaves in a certain way is a mathematical theorem.\n\nSuppose,
+    for example, you wanted to prove whether or not an encrypted messenger like Signal
+    is actually secure. You could write down what \"secure\" mathematically means
+    in this context. At a high level, you're proving that, assuming some cryptographic
+    assumptions are true, only someone who has the private key can learn anything
+    about the contents of the messages. In reality, there are many different security
+    properties that matter.\n\nWell, as it turns out, there is a group [trying to
+    figure out exactly this](https://www.beneficialaifoundation.org/blog/signal-shot)!
+    This is what one of their security theorems looks like:\n\n    theorem passive_secrecy_le_ddh\n
+    \       (g : G)\n        (adv : PassiveAdversary G SK) :\n        passiveSecrecyAdvantage
+    (F := F) g adv ≤\n        ProbComp.boolDistAdvantage\n          (DiffieHellman.ddhExpReal
+    (F := F) g (ddhReduction adv))\n          (DiffieHellman.ddhExpRand (F := F) g
+    (ddhReduction adv))\n\nAnd here's how [Leanstral](https://mistral.ai/news/leanstral)
+    summarizes what this means:\n\n> The `passive_secrecy_le_ddh` theorem is a tight
+    reduction showing that X3DH's  \n> passive message secrecy is at least as hard
+    as the DDH assumption under the Random Oracle Model.\n> \n> If an adversary can
+    break X3DH's passive message secrecy, then they  \n> can also break DDH. Since
+    DDH is assumed to be hard, X3DH is also secure against passive attacks.\n> \n>
+    This theorem proves that if an adversary can passively observe Signal's key  \n>
+    exchange messages, they cannot distinguish the resulting session key from a random
+    key with better than negligible probability.\n\nIf you combine this with a proof
+    that the AES encryption is implemented correctly, you get a proof that the Signal
+    protocol's encryption is secure against passive attackers.\n\nSimilar [verification](https://project-everest.github.io/)projects
+    [exist](https://github.com/AfonsoBitoque/LeanServer)that prove secure implementations
+    of TLS and other pieces of in-browser cryptography.\n\nIf you formally verify
+    _end-to-end_, then you are proving not just that _some description of the protocol_
+    is secure in theory, but that the _specific piece of code that the user runs_
+    is secur"
+  error:
+  fetched_at: '2026-12-22T05:51:48Z'
+archived_at: '2026-12-22T05:51:49Z'
