@@ -1,0 +1,102 @@
+---
+post:
+  id: lo-vrrbj3
+  source: lobsters
+  title: Unflattening a singleton array to one with 85070591730234615847396907784232501249
+    elements
+  url: https://futhark-lang.org/blog/2026-12-22-unflatten-and-overflow.html
+  hn_url: https://lobste.rs/s/vrrbj3
+  score: 13
+  author: fanf
+  posted_at: '2026-12-22T17:10:50Z'
+  fetched_at: '2026-12-23T09:39:44Z'
+  article_url: https://futhark-lang.org/blog/2026-12-22-unflatten-and-overflow.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-23T09:40:00Z'
+  raw_comment_count: 0
+  tags:
+  - plt
+comments: []
+article:
+  url: https://futhark-lang.org/blog/2026-12-22-unflatten-and-overflow.html
+  title: Unflattening a singleton array to one with 85070591730234615847396907784232501249
+    elements
+  fetch_status: success
+  content: "# [Unflattening a singleton array to one with 85070591730234615847396907784232501249
+    elements](#)\n\n Posted on December 22, 2026 \n\nFuthark has a [lovely system
+    of size-dependent types](2019-08-03-towards-size-types.html) that are used to
+    avoid shape-related errors, such as passing mismatched arguments to a matrix multiplication.
+    We have also since used it to do [more interesting things](2021-10-16-explicit-existentials.html),
+    and while it has [posed challenges](2023-05-12-size-type-challenges.html) over
+    the years, it is one of Futhark’s features that I am most fond of. In this post
+    I will describe a hole (of a sort) that I recently realised, and which I was only
+    able to fix with a dynamic run-time check.\n\nFirst, Futhark’s size types are
+    not just a mechanism for checking size invariants, but also allow the sizes of
+    function results to depend in interesting ways on the sizes of arguments. For
+    example, this is the type scheme for `unflatten`:\n\n    val unflatten [n] [m]
+    'a : [n*m]a -> [n][m]a\n\nIt says that if you give `unflatten` an array whose
+    size is _syntactically_ the product of two numbers, it will give you back a two-dimensional
+    array. Note that this does not mean we need to know `n` and `m` statically - they
+    can be completely arbitrary expressions of type `i64`. The idea of course is that`unflatten`
+    is merely a view transformation - it does not actually transform any underlying
+    storage.\n\nNow consider the function `iota` that constructs ranges of integers,
+    and which has this type scheme:\n\n    val iota : (n: i64) -> [n]i64\n\nThis means
+    that `iota n` has type `[n]i64` for any `n`. This is very convenient, as it means
+    `iota 10` has type `[10]i64`, and `iota (2*3)` has type `[2*3]i64`. This means
+    we could pass such an array to `unflatten`:\n\n    > unflatten (iota (2*3))\n
+    \   [[0, 1, 2],\n     [3, 4, 5]]\n\nAll very lovely and elegant. But now consider
+    a binding like this:\n\n    let A = iota (i64.highest*i64.highest)\n\nThis produces
+    an array of this type\n\n    A : [i64.highest*i64.highest]i64\n\nBut since [Futhark
+    integers overflow silently](2026-10-21-integers-how-ought-they-work.html), the
+    product`i64.highest*i64.highest` produces `1`, and hence\n\n    A = [0]\n\nThis
+    is still not a problem. The actual shape of the value of `A` fits the one in its
+    type. But now consider what happens when we pass `A` to `unflatten`:\n\n    unflatten
+    A : [i64.highest][i64.highest]i64\n\nBy the type rules, the result of `unflatten`
+    has the shape`[i64.highest][i64.highest]i64` - but this is an enormous array with
+    a total of_2¹²⁶_ elements (or _85070591730234615847396907784232501249_ as in the
+    title). Where are these values to come from, especially when we intend `unflatten`
+    to be a cheap view transformation?\n\nThe root of the problem is that we treat
+    multiple array dimensions as a kind of multiplication, but whereas multiplication
+    of integers has overflow semantics, two enormous array dimensions do not collapse
+    into a small array.\n\nHow do we solve this? Fortunately, `unflatten` is an actual
+    intrinsic function, so hopefully we can fix it there. And in fact, the fix is
+    somewhat undramatic:`unflatten` has access to the operands of the product, so
+    it can simply check whether they can be multiplied without overflow, and emit
+    a dynamic check into the generated code. This is somewhat foul (type systems shouldn’t
+    need this!), but reasonably harmless.\n\nHowever, `unflatten` is not the only
+    function that plays games with array dimensions. Another is `flatten`, with this
+    type scheme:\n\n    val flatten [n] [m] 'a : [n][m]t -> [n*m]t\n\nHere we are
+    _mostly_ saved by the fact that in order to trigger an overflow in the return
+    type, we have to construct a pretty large array. And with RAM prices as they are,
+    I don’t think many people can afford to construct an array with more than _2⁶³-1_
+    elements.\n\n…except of course for the fact that Futhark’s unit type (`()`) takes
+    up no space, and the compiler is smart enough not to allocate memory for arrays
+    of these. So we can indeed construct a galactically-sized array and trigger an
+    arithmetic overflow in the return type.\n\nTo cut down on all this nonsense, and
+    also give the compiler some additional flexibility in its own transformations,
+    I instituted a new semantic rule for Futhark: _the total primitive element count
+    of an array must fit in an `i64`_. This will affect _no_ real programs (see those
+    RAM prices again), but it did force us to insert dynamic checks whenever arrays
+    can be constructed. This turned out to be fewer places than you might expect.
+    For example, `iota` needs no additional check because the size is already an `i64`,
+    and many other operations produce an array of the same shape (or smaller) than
+    the input. It is mostly `map`, array literals, and `concat` that need care, as
+    these are the sources of array growth.\n\nActually, the full rule for array shapes
+    is a little more complicated, in order to avoid people sneaking naughty expressions
+    in via empty dimensions: _every dimension is non-negative, and the product of
+    nonzero dimensions fits in an`i64`_.\n\nI think this rule is reasonable for two
+    reasons. First, it only excludes impractically large arrays. Second, it fits with
+    a general view of multidimensional arrays as constituting a flat “value vector”
+    along with a “shape vector”. Futhark [does not literally use this representation](2024-03-06-array-representation.html),
+    but it is morally similar. Any language that does will likely have a similar restriction,
+    if only because the program will run out of memory.\n\nWhile I dislike the addition
+    of new dynamic checks, they are not [new to Futhark](2026-11-14-fixing-failure-handling.html).
+    Functions like `iota` and`replicate` that inject expressions into types have always
+    had to check for negative inputs. With a richer type system we would not need
+    this, but as always, we try to balance practicality with static safety. In terms
+    of performance, there is no impact, as the checks are proportional to the number
+    of arrays, not in general to their size, and they are usually hoisted out of loops.\n\nI
+    do still have the uncomfortable feeling that I’m missing something here…"
+  error:
+  fetched_at: '2026-12-23T09:40:00Z'
+archived_at: '2026-12-23T09:40:00Z'
