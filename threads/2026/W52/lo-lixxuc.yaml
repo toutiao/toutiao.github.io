@@ -1,0 +1,119 @@
+---
+post:
+  id: lo-lixxuc
+  source: lobsters
+  title: Fast ISO Week Date Algorithms
+  url: https://www.benjoffe.com/fast-iso-week-date
+  hn_url: https://lobste.rs/s/lixxuc
+  score: 16
+  author: fanf
+  posted_at: '2026-12-23T03:05:40Z'
+  fetched_at: '2026-12-23T18:46:29Z'
+  article_url: https://www.benjoffe.com/fast-iso-week-date
+  article_fetch_status: success
+  article_fetched_at: '2026-12-23T18:46:31Z'
+  raw_comment_count: 0
+  tags:
+  - math
+  - performance
+comments: []
+article:
+  url: https://www.benjoffe.com/fast-iso-week-date
+  title: Fast ISO Week Date Algorithms
+  fetch_status: success
+  content: "# Fast _ISO Week Date_ Algorithms\n\nThe [ISO week system ![](/static/media/link-external.f2d3f5e2e0517a859106527b07648224.svg)](https://en.wikipedia.org/wiki/ISO_week_date)
+    is effectively a full calendar system that operates alongside the Gregorian calendar.
+    It is popular in Europe, particularly for business. In Scandinavia it's not unusual
+    for people to organise social events using ISO week numbers. In countries like
+    USA and Australia, regular folks might have never heard of it.\n\nIt is very similar
+    to the old Icelandic calendar, which was used from the Viking age up until the
+    1800s.\n\nIt is part of the [ISO 8601 ![](/static/media/link-external.f2d3f5e2e0517a859106527b07648224.svg)](https://en.wikipedia.org/wiki/ISO_8601)
+    standard, where a string like `\"2026-W52-3\"` describes the date of publication
+    of this article. The 3rd weekday _(Wednesday)_ of the 52nd \"Week\" of 2026.  \n_A.K.A.
+    Christmas Eve-Eve, or two days before [Christmas-in-July ![](/static/media/link-external.f2d3f5e2e0517a859106527b07648224.svg)](https://en.wikipedia.org/wiki/Christmas_in_July)-in-December._\n\nIn
+    short, instead of: `year [signed int], month [1..12], day [1..28/29/30/31]`  \nWe
+    have: `iso_week_year [signed int], iso_week [1..52/53], weekday [1..7]`\n\nNote
+    that I renamed `year` to `iso_week_year`. That is because these are not always
+    the same value. A&nbsp;date that falls in the first or last 3 days of a calendar
+    year, might end up in the week of a prior or following`iso_week_year`.  \nThe
+    anchor date is _Thursday_. If a day is that weekday, it is guaranteed to have
+    `year == iso_week_year`.\n\nThis article will introduce new fast routines for
+    processing dates in this format.\n\nThe speed gains are quite significant. I could
+    add some fancy bar charts to show this, but since this is much more niche than
+    other date functions, I will skip the usual benchmark rigour _(hey, it's the holidays)_.\n\n##
+    The number of weeks in an iso-week-year _(52 or 53)_ [Deep link](#weeks-in-year)\n\n2026
+    is an uncommon year: there'll be 53 whole ISO weeks; a _\"leap week\"_ of sorts.
+    \ \nSuch iso-leap-years come along usually every 5-6 years, and once every 400
+    years an exceptional case appears after 7 years.\n\nDetermining whether such a
+    year is long is a fairly important utility function.  \nIt is used for strict
+    parsing of dates, manipulating _ISO Week_ dates (calculating when the week number
+    should overflow etc.), and in many implementations it is used for calculating
+    the ISO Week itself.\n\nMost implementations I've reviewed compute the weekday
+    of 1 January, and combine it with a leap year check:\n\n**Typical Implementation**\n\n1.
+    \n\n    u32_jan1\\_weekday_=get\\_weekday(date\\_to\\_rd(_year_, 1, 1))// 1 =
+    Mon .. 7 = Sun\n\n2. \n\n    bool **_is\\_iso\\_week\\_year\\_long_** =_jan1\\_weekday_==
+    4 || (_jan1\\_weekday_== 3 &&is\\_leap(_year_))\n\nThis is a fairly slow computation
+    overall, as it routes through the full Gregorian YMD → RD conversion, and the
+    Gregorian `is_leap` call.\n\n[Wikipedia suggests a variation ![](/static/media/link-external.f2d3f5e2e0517a859106527b07648224.svg)](https://en.wikipedia.org/wiki/ISO_week_date#Weeks_per_year)
+    using the weekday of 31 December, evaluated for both the year and the year prior,
+    which is a bit faster because it requires no leap-year check:\n\n**Wikipedia Implementation**\n\n1.
+    \n\n    function p(_y_) => (_y_+_y_/ 4 -_y_/100 +_y_/400)%7// Weekday of 31 Dec\n\n2.
+    \n\n    \n\n3. \n\n    bool **_is\\_iso\\_week\\_year\\_long_** =p(_year_) ==
+    4 ||p(_year_- 1) == 3\n\nSome developers have decided to instead find the current
+    year within a 400-year Gregorian cycle, and then compare against a lookup table,
+    [as is the case in Rust Time ![](/static/media/link-external.f2d3f5e2e0517a859106527b07648224.svg)](https://github.com/time-rs/time/blob/3ce1048391093bfd058b06140357856a9a9e06e1/time-core/src/util.rs#L117).
+    If anything, this shows that at least some developers care about optimising the
+    performance of this function.\n\nA lookup table might show up in a micro-benchmark
+    as _very fast_ due to the table being in L1 cache over millions of runs. In real
+    programs, this cache is likely cold, and loading it will be both slower than the
+    microbenchmark might show, as well as causing the actual program to potentially
+    bust useful data from its L1 cache, causing further slowdowns.\n\nWe'll achieve
+    a similar performance without a lookup table...\n\n### New Approach \n\nThe new
+    algorithm below requires just a handful of steps, and has about 3x higher throughput
+    than the Wikipedia example:\n\n**New Fast ISO Week Year Length Given: &nbsp;`year
+    (signed integer)`  \nReturn `true` if the iso-week-year contains 53 weeks, otherwise
+    `false`.**  \n\n1. \n\n    constu32_Y\\_STEP_= 0x2DA0// 11680\n\n2. \n\n    constu32_C\\_STEP_=
+    0xB700// 46848\n\n3. \n\n    constu32_OFFSET_= 0x7700// 30464\n\n4. \n\n    \n\n5.
+    \n\n    u32_cen_=_year_ **FLOOR\\_DIV** 100// Century\n\n6. \n\n    u32_y_=_year_-_cen_
+    **\\*** 100// Year of century [0..99]\n\n7. \n\n    u32_c_=_cen_& 3// Century
+    of era [0..3]\n\n8. \n\n    \n\n9. \n\n    bool_ **is\\_iso\\_week\\_year\\_long**
+    _=u16(_y_ **\\*** _Y\\_STEP_+_c_ **\\*** _C\\_STEP_+_OFFSET_) <_Y\\_STEP_\n\nIf
+    your date library is not full range, you can replace the `FLOOR_DIV` call with
+    a shifted value of `year` (by a multiple of `400`) so that the division can be
+    unsigned, but I've found that using [Robison floor-division ![](/static/media/link-external.f2d3f5e2e0517a859106527b07648224.svg)](/fast-floordiv#robison=i32_100)
+    is basically just as fast:\n\n1. \n\n    // Helper function. See link for more
+    info:\n\n2. \n\n    // [benjoffe.com/fast-floordiv#robison=i32\\_100](/fast-floordiv#robison=i32_100)\n\n3.
+    \n\n    functionrobison\\_i32\\_floordiv\\_100(i32_x_) {\n\n4. \n\n    constexpr
+    i32_A_= ((1 << 37) / 100 + 1)// 1374389535\n\n5. \n\n    constexpr i32_B_= (_A_/
+    2) & ~0xFFFF// 687144960\n\n6. \n\n    **return** (i32) (((i64)_x_\\*_A_+_B_)
+    >> 37)\n\n7. \n\n    }\n\nThis _\"is long year\"_ function looks very different
+    to usual, and I will explain it below.\n\n### The 400-Year Cycle \n\nSince the
+    Gregorian calendar repeats every 400 years, we only need to inspect the pattern
+    within such a 400-year \"era\".  \nIf we break the year into `y` _(year of century:
+    `[0..99]`)_, and `c` _(century of era: `[0..3]`)_, then we only need to find a
+    function that passes for all 400 of these values, and it will then work for all
+    years.\n\nIn the table below, each row is one century, each square one year.  \nWithin
+    a century, the pattern repeats every 28 years. Across century boundaries, the
+    pattern is interrupted.  \nI have coloured the years when they are long, and the
+    colour indicates whether the long year appears 5 or 6 years after the previous
+    long year. If&nbsp;a&nbsp;year is the first long year for a century, I have chosen
+    whatever colour keeps the century-pattern consistent.\n\n(The visualisation below
+    is optimised for a desktop display. On mobile: you'll need to pinch and zoom)\n\n`c`
+    _(century)_\n\n0\n\n1\n\n2\n\n3\n\n Short year Long year, after 5 years Long year,
+    after 6 years Long year, after 6 years (breaking pattern)Total: 71 long years
+    per 400\n\nAs you can see, _within_ a century the pattern is fairly regular:\n\n-
+    Long years appear 5.6 years apart on average over a 28-year loop.\n- And the colour
+    pattern is **usually** _Orange-Orange_--_Orange_- _(the only exception is the
+    6th cell of the 2nd row (c = 1) in red)_.\n\nIn the intro, I noted that there's
+    one case of a long year occurring after 7 years. This happens between century
+    2 and 3, and in our model here does not form an exception.\n\nThe exception aside,
+    this regularity suggests that **within a century** , we can find solutions of
+    the form: `long = u16(y * A + B) < A`.\n\nSince each century appears similar to
+    the one above it, just shifted left a little, we can use `c * C_STEP` as a further
+    phase offset.\n\nThis insight led me to plug in a formula of this structure into
+    the Python Z3 Theorem Prover, although it would have been plausible to also brute-force
+    a solution. Luckily the exception is absorbed through the rounding process.\n\n###
+    Further micro-optimisation \n\nWith some fairly straightforward"
+  error:
+  fetched_at: '2026-12-23T18:46:31Z'
+archived_at: '2026-12-23T18:46:32Z'
