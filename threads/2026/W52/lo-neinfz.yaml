@@ -5,14 +5,14 @@ post:
   title: 'Dirigo: A fast and small Clojure HTTP request router engine'
   url: https://www.alexvear.com/blog/dirigo/
   hn_url: https://lobste.rs/s/neinfz
-  score: 12
+  score: 17
   author: eaj
   posted_at: '2026-12-22T14:33:20Z'
-  fetched_at: '2026-12-22T20:42:52Z'
+  fetched_at: '2026-12-23T01:06:55Z'
   article_url: https://www.alexvear.com/blog/dirigo/
-  article_fetch_status: error
-  article_fetched_at: '2026-12-22T20:42:55Z'
-  raw_comment_count: 2
+  article_fetch_status: success
+  article_fetched_at: '2026-12-23T01:07:09Z'
+  raw_comment_count: 4
   tags:
   - clojure
 comments:
@@ -21,7 +21,7 @@ comments:
   author: axvr
   text: Author here.  If anyone has any questions feel free to ask, and I'll get to
     them as soon as I can. :)
-  score: 1
+  score: 2
   posted_at: '2026-12-22T15:21:36Z'
 - id: lo-mfec15
   parent_id: '0'
@@ -30,11 +30,120 @@ comments:
     to Datomic's queries as structured data, which I just adore relative to templating.
   score: 4
   posted_at: '2026-12-22T16:34:23Z'
+- id: lo-6ch0de
+  parent_id: '0'
+  author: rs86
+  text: Does it hurt performance in any way? To work with the structured URIs versus
+    strings
+  score: 1
+  posted_at: '2026-12-22T21:06:10Z'
+- id: lo-bsgxrv
+  parent_id: '0'
+  author: axvr
+  text: Not by much.  In the chart in the article, you can see the performance difference
+    between already having structured URL paths (dirigo) converting the string URL
+    paths into structured paths (dirigo-str).  It is approximately 50% slower, but
+    still close to Reitit and faster than other routers.
+  score: 1
+  posted_at: '2026-12-23T00:22:21Z'
 article:
   url: https://www.alexvear.com/blog/dirigo/
-  title:
-  fetch_status: error
-  content:
-  error: 'timeout: Net::OpenTimeout'
-  fetched_at: '2026-12-22T20:42:55Z'
-archived_at: '2026-12-22T20:43:05Z'
+  title: Dirigo | Alex Vear
+  fetch_status: success
+  content: "# Dirigo\n\n## A fast and small Clojure HTTP request router engine.\n\n[Dirigo](https://codeberg.org/enqueue/dirigo)
+    is a new (LLM-free) HTTP request router engine for Clojure. On average, performance
+    is on-par with [Reitit](https://github.com/metosin/reitit), but with a tiny fraction
+    of the equivalent code. This post explores why I built a router, how it is different
+    and why it works the way it does. It is one small step towards achieving the [Enqueue](https://www.enqueue.org)
+    mission to make the world's software systems more simple, safe and secure.\n\n>
+    [**dīrigō**](https://en.wiktionary.org/wiki/dirigo) (Latin verb): to **direct**
+    to a place, **guide** , **steer**\n\n## _Really?_ Another HTTP request router?\n\nSince
+    the Clojure space is already full of HTTP request routers, I certain agree that
+    any new ones had better have a solid rationale for existing. With Dirigo, I had
+    3 main issues with existing HTTP routers which I wanted to solve:\n\n1. Representation
+    of URL paths as strings.\n2. Routing on request methods.\n3. Overcomplicated implementations.\n\n###
+    1. Representation of URL paths as strings\n\nIt has always bugged me that so many
+    Clojure HTTP routers (and URL libraries!) use strings to represent URL paths.\n\nWhile
+    the commonly seen form of a URL path certainly might look like a string, it isn't
+    one. URL paths are structured data: a sequence of \"path segments\". The string
+    form is structured data _encoded_ into a text string using `/`delimiters and special
+    URL path percent-encoding rules. We know how dangerous it is to directly modify
+    strings of partial JSON, XML or SQL together, so why should we do that for URL
+    paths? This is made even worse with the common_templated_ string syntax prevalent
+    in routers as this requires additional parsing and rules to be aware of.\n\nParsing
+    and unsafe manipulation of structured data are two major sources of bugs and security
+    issues in software. If we can avoid doing either, we should!\n\n### 2. Routing
+    on request methods\n\nMany HTTP routers and frameworks treat the request method
+    as if it were part of the address, routing on that too. In my experience this
+    is undesirable and limits the abstraction capabilities available to us (more on
+    this later). The URL (Uniform Resource Locator) is _the address_ and therefore
+    is what should be routed on. The method is request metadata that isn't even in
+    the URL.\n\n### 3. Overcomplicated implementations\n\nSoftware needs to be small
+    and simple. The number of software bugs in a program track closely to the number
+    of lines of code. Less code generally means fewer bugs and exploit vectors. It
+    can also be easily understood, checked and modified by humans.\n\nClojure HTTP
+    request routers are either huge to get good speeds or are smaller, but very slow.
+    The fastest routers (Reitit-core and Pedestal's router) are around 3,000 lines
+    of code each (sans tests). Reitit specifically has 5 routing algorithms, smart
+    algorithm switching and a custom[trie](https://en.wikipedia.org/wiki/Trie) implementation
+    in Java. Even the small(er) routers like Bidi and Clout overcomplicate things
+    while getting terrible performance. Is routing really such a difficult problem?
+    Does fast routing really require so much code?\n\n## How Dirigo is different\n\nIn
+    attempting to solve the prior issues, Dirigo ends up being quite different from
+    other routers. Taking the following minimal example, let's go through each one
+    of those issues again and see how Dirigo solves them.\n\n    (require '[org.enqueue.dirigo
+    :asdirigo])\n    \n    (defroute-map(array-map\n       []::root[\"posts\"]::posts[\"posts\":post/id]::post[\"posts\":post/id\"comments\"]::comments[\"posts\":post/id\"comments\":comment/id]::comment[\"posts\":post/id\"assets\":&]::post-assets))\n
+    \   \n    (defrouter(dirigo/build-router route-map))\n    \n    (router [\"posts\"\"123\"\"comments\"\"abc\"]);;
+    =\\>{:match::comment:params{:post/id\"123\":comment/id\"abc\"}}\n    \n    (router
+    [\"hello\"\"world\"]);; =\\>nil\n    \n    (router [\"posts\"\"123\"\"assets\"\"foo\"\"bar\"\"biz.png\"]);;
+    =\\>{:match::post-assets:params{:post/id\"123\":&[\"foo\"\"bar\"\"biz.png\"]}}\n\n1.
+    Representation of URL paths as strings → URL paths as structured data.\n2. Routing
+    on request methods → Addressing _things_, not procedures.\n3. Overcomplicated
+    implementations → Small, but mighty.\n\n### 1. URL paths as structured data\n\nIn
+    Dirigo, URL paths are properly represented as structured data. A sequence of path
+    segment strings. Paths can be encoded to, and decoded from, the string form. The
+    encoding and decoding operations automatically handle correct URL path segment
+    percent-encoding/decoding. Therefore you know that whenever you have a path as
+    a string, it is URL percent-encoded. If you have a path as structured data, it
+    is percent-decoded. You cannot accidentally double encode/decode it, forget to
+    encode/decode segments, or otherwise produce an invalid/broken URL. Path segments
+    can also contain any arbitrary Unicode characters, even `/` and `+`.\n\n    (path-encode
+    [])\"/\"(path-encode [\"posts\"\"123\"\"comments\"\"abc\"])\"/posts/123/comments/abc\"(path-decode\"/posts/123/comments/abc\")\n
+    \   [\"posts\"\"123\"\"comments\"\"abc\"]\n    \n    (path-decode\"/hello:world/%2f%f0%9f%91%bb%2f/ghost/\")\n
+    \   [\"hello:world\"\"/\U0001F47B/ghost\"]\n\nTo represent route templates, we
+    take that structured path representation and additionally allow keywords to denote
+    parameters. No parsing, special characters, escaping rules or data structure nesting
+    is required. Here are some example route templates:\n\n    [\"posts\":post/id]\n
+    \   [\"posts\":post/id\"comments\"]\n    [\"posts\":post/id\"comments\":comment/id]\n
+    \   [\"posts\":post/id\"assets\":&]\n\nWe have only one special keyword: `:&`,
+    the wildcard parameter. That parameter represents \"any remaining unmatched path
+    segments\". The router can match incoming request paths against these, building
+    up a map of parameter values.\n\n    (router [\"posts\"\"123\"\"assets\"\"foo\"\"bar\"\"biz.png\"]);;
+    =\\>{:match::post-assets:params{:post/id\"123\":&[\"foo\"\"bar\"\"biz.png\"]}}\n\nTo
+    assemble URL paths from route templates, the `template` function can be used.\n\n
+    \   (dirigo/template [\"posts\":post/id\"assets\":&]\n                     {:post/id\"123\":&[\"foo\"\"bar\"\"biz.png\"]});;
+    =\\>[\"posts\"\"123\"\"assets\"\"foo\"\"bar\"\"biz.png\"]\n\nAs is hopefully clear,
+    representing URL paths as structured data is superior to careful (or in most cases,
+    careless) ad hoc string manipulation. It is much less error prone and way simpler
+    to implement and reason about. I strongly believe that all Clojure URL/URI handling
+    libraries should at least consider replicating this model.\n\n### 2. Addressing
+    _things_, not procedures\n\nDirigo only cares about the URL path when routing
+    and recommends that any fully-fledged routers built upon it do the same or at
+    least offer an escape hatch. (Demonstrated in the [Ring router example](https://codeberg.org/enqueue/dirigo/src/commit/20163e8a2e94dc41f006e3820899eb7336eee961/examples/ring)
+    which implements traditional method based switching while allowing alternate mechanisms
+    to be used.)\n\nThe path component of the URL should be considered _the address_
+    to some kind of _entity_ on the Web server. It is the job of that entity to handle
+    the incoming request, perhaps performing validation, access checks, and maybe
+    choosing to react to the request method. A router should not force you to build
+    APIs in the fragile, but common, -style getter (GET) and setter (POST/PUT/PATCH)
+    pattern.\n\nMoving away from mechanistic Remote Procedure Call (RPC) models of
+    API construction, to ones that are more systems oriented is necessary for improving
+    safety and security. What exactly this should look like is dependent upon what
+    you are building, hence Dirigo aims to facilitate the creation of special-purpose
+    routers. If you would like some inspiration, check out [Alan Kay](https://en.wikipedia.org/wiki/Alan_Kay)'s
+    [OOP seminar](https://www.youtube.com/watch?v=QjJaFG63Hlo)or [Joe Armstrong](https://en.wikipedia.org/wiki/Joe_Armstrong_(programmer))'s
+    [Erlang thesis](https://erlang.org/download/armstrong_thesis_2003.pdf).\n\nOne
+    such idea that works well with"
+  error:
+  fetched_at: '2026-12-23T01:07:09Z'
+archived_at: '2026-12-23T01:07:09Z'

@@ -1,0 +1,287 @@
+---
+post:
+  id: lo-mywfba
+  source: lobsters
+  title: 2027 will be a pivotal year for Rust
+  url: https://smallcultfollowing.com/babysteps/blog/2026/12/21/reflecting-on-2026/
+  hn_url: https://lobste.rs/s/mywfba
+  score: 11
+  author: elihunter173
+  posted_at: '2026-12-22T14:51:38Z'
+  fetched_at: '2026-12-23T01:06:55Z'
+  article_url: https://smallcultfollowing.com/babysteps/blog/2026/12/21/reflecting-on-2026/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-23T01:07:09Z'
+  raw_comment_count: 15
+  tags:
+  - rust
+comments:
+- id: lo-wjaulz
+  parent_id: '0'
+  author: Quin
+  text: |-
+    Sure, I can get Claude to implement the EPUB specification in an afternoon. Can I also get it to spend a decade figuring out which sections of the specification I need to selectively disregard to achieve interoperability with software that claims to implement it?
+    (This comment born from experience. Painful experience)
+  score: 5
+  posted_at: '2026-12-22T15:00:18Z'
+- id: lo-1kjc8q
+  parent_id: '0'
+  author: franta
+  text: abstraction != library
+  score: 4
+  posted_at: '2026-12-22T16:05:40Z'
+- id: lo-3ukdpw
+  parent_id: '0'
+  author: mitsuhiko
+  text: |-
+    Can I also get it to spend a decade figuring out which sections of the specification I need to selectively disregard to achieve interoperability with software that claims to implement it?
+
+    Yes, except it will do it in hours.
+  score: 1
+  posted_at: '2026-12-22T16:20:02Z'
+- id: lo-kqvxps
+  parent_id: '0'
+  author: ontouchstart
+  text: |-
+    Once the cost of engineering goes down, over engineering becomes more affordable and attractive.
+    It takes a lot of effort to fight easy spending.
+  score: 11
+  posted_at: '2026-12-22T16:36:24Z'
+- id: lo-gvd60q
+  parent_id: '0'
+  author: zknd
+  text: I have the same experience. I am working on a Linux app that needs to work
+    on wayland, x11, gnome, kde, all the other popular desktop environments, integrate
+    into nautilus and other file browsers, etc. It created desktop vms and did it
+    in an hour.
+  score: 0
+  posted_at: '2026-12-22T16:50:27Z'
+- id: lo-czhflg
+  parent_id: '0'
+  author: Quin
+  text: |-
+    I think the difficulty here is largely in acquiring a sufficiently representative corpus of real-world documents and establishing what constitutes correct behavior for each of them.
+    For example, suppose an EPUB contains an OPF manifest whose hrefs don't match the case of the corresponding ZIP entries. ZIP entry names are case sensitive, so strictly speaking those resources don't exist. Falling back to a case-insensitive lookup seems reasonable enough. But then, what happens when the archive contains multiple entries differing only in case? What if some of the hrefs are already percent-encoded twice? In what order do you apply those transformations, and which ones do you apply to references originating in the XHTML itself?
+    You can certainly have an agent generate fixtures for all of these cases, run them through a dozen existing reading systems, and compare the results. That's actually a pretty compelling use case for coding agents. The interesting bit is discovering which of these cases occur in the wild, which combinations of them occur in the wild, and which existing implementations publishers have implicitly targeted when producing those documents.
+    A fairly substantial amount of the time involved in developing a mature document reader is spent accumulating that information, often passively, as people attempt to open documents you've never encountered before.
+  score: 2
+  posted_at: '2026-12-22T17:31:46Z'
+- id: lo-pysnxr
+  parent_id: '0'
+  author: ssokolow
+  text: |-
+    In Ye Olde Days of “artisinal coding”, the performance gain was not necessarily worth the resulting language complexity (e.g., choosing Rc vs Arc). But with agents, it’s a much easier call. If it takes about the same time to write the code, why not choose the language that’s going to run faster?
+
+    Does this mean they're going to drop that foolish "Rc ergonomics" initiative where they want to sabotage the memory-efficiency side of the "pit of success" design my transitive dependencies are subject to based on a single motivation example of having an extra let foo = foo.clone(); line before handing it to the thread:spawn closure?
+    (Seriously. Use of Rc and Arc are code smells. We just haven't invented non-smelly ways to do certain things. If you want to make that specific use-case more ergonomic, modify the closure syntax or thread::spawn, not the language-wide Rc/Arc stuff.)
+
+    So how could we do better here? Ironically, I think the biggest impact would be making it easier to optimize less. Much of how Rust currently works is geared towards producing maximally efficient executables, but that costs compilation time. We should think outside the box for ways to radically improve iteration time and enable distributed builds.
+
+    Maybe also look into funding someone to help expedite getting rustc_codegen_cranelift ready for use as the default for debug-profile builds? There's even a recent blog post that's a good intro to the process of getting those unsupported intrinsics implemented.
+
+    Abstractions, particularly safe abstractions: raising the level of discussion
+
+    No argument there. I'm one of those people who've been waiting on some kind of post_build.rs for cargo build for a decade.
+    Never underestimate the value of offering up a repo which still builds using the stock cargo build and cargo run commands people are used to instead of needing to be wrapped in some not-installed-by-default thing like just.
+    That said, given all the concern about supply-chain attacks these days, I think things like custom lints should be implemented as WebAssembly modules and efforts should be revived to allow proc macro authors to opt their crates into a Flathub-esque experience where crates.io receives the source, builds it in a sandbox in an auditable way, and then displays some kind of badge and permissions manifest on their crates.io page while offering up pre-built artifacts to save downstream developers time.
+    So many proc macros and build.rs files don't need access to anything but the Rust token stream and, of the ones that do, they can often get away with just some additional declarative things such as:
+
+    I have one project where the build.rs exists only to say println!("cargo::rerun-if-changed=tests/fixtures/dothidden");. That could be implemented in Cargo.toml.
+    I have another project where the build.rs exists purely to codegen a vendored (really more "cached") copy of public_suffix_list.dat from https://publicsuffix.org/ into a const array. That could be done with some kind of sandboxed File::open controlled by a whitelist in Cargo.toml.
+    I could easily see proc macros for things like sqlx working sandboxed if you just put a host:port whitelist for which databases to connect to in Cargo.toml.
+
+
+    Agentic development enables an individual to move much faster than before, sometimes substituting a team of agents for a bunch of troublesome humans.
+
+    I've been trying not to comment on that aspect of things but... writing the code was never the bottleneck for responsible development. As Peter Naur's Programming as Theory Building argues in pre-LLM words, code written by fancy autocomplete with a limited context window isn't the deliverable... forming the mental model allowing you to effectively audit its output is.
+  score: 5
+  posted_at: '2026-12-22T17:36:14Z'
+- id: lo-lqp2bi
+  parent_id: '0'
+  author: wrs
+  text: |-
+    Abstraction implementations in order of reusability speed:
+
+    Hallway conversation
+    Pattern
+    Theory paper
+    One-off in codebase
+    Copy/paste from another codebase
+    Library
+    Language builtin
+  score: 5
+  posted_at: '2026-12-22T19:40:38Z'
+- id: lo-0yumyn
+  parent_id: '0'
+  author: mitsuhiko
+  text: I can tell you that you don't need to deal with any of this. The agent will
+    download the apps and a corpus of epub files. This is a problem that even the
+    dumbest agent these days will hillclimb in an afternoon without any further direction.
+  score: 0
+  posted_at: '2026-12-22T19:53:36Z'
+- id: lo-ud5rsy
+  parent_id: '0'
+  author: quasi_qua_quasi
+  text: I've found that agents at work are really good at "here is a request trace
+    that exhibits some pathological behavior, here is our offline replay tool, minimize
+    the test case and genericize customer-specific information in a way that preserves
+    the semantic structure" (e.g., given a chart of customer sales data broken down
+    by quarter and customer segment, use segments in a different industry for a made-up
+    company name). It doesn't help collect the pathological requests per se, but it
+    helps turn them into artifacts I can check in to source control.
+  score: 1
+  posted_at: '2026-12-22T20:45:16Z'
+- id: lo-gr7b6t
+  parent_id: '0'
+  author: herabit
+  text: |-
+    I'm not really sure I understand the, to me, brazen giddiness of a world without programmers.
+    Even assuming LLMs have a legitimate, hopefully ethical, role within software development... I'm not so sure I'm comfortable with the increasingly, how should I put it, unitary attitude of disengaging ourselves with this craft... As well as the reluctance to acknowledge it, as well, just that, a craft.
+    We unfortunately cannot sustain an economy on artisans, but this gleefulness unsettles me. Perhaps I'm misinterpreting. I just think reducing us as just "having a role" in software development, still ends up being dehumanizing.
+    Fundamentally we ought to be orienting tools towards helping people, in my perhaps naive but idealistic view.
+    I find it rather tragic we seem to be orienting ourselves towards the replacement and dissolution of people rather than, well, making the inherently mind bending task of writing correct, and performant software more approachable. Rust to me was always that, and I feel as if the goal of unveiling complexity without fully sacrificing usability, will yield the best future going forward.
+    Apologies for my vaguepost, many disconnected but tangentially connected thoughts are circulating in my head, and I am terrible at communicating them.
+  score: 16
+  posted_at: '2026-12-22T20:56:14Z'
+- id: lo-mxmgvq
+  parent_id: '0'
+  author: Jan200101
+  text: |-
+    I don't want to be an AI purist but seeing
+
+    AI-powered Rust rewrites are helping to save resources and increase reliability
+
+    when it's been shown a dozen times that it tends to do the opposite is frustrating nor am I sure why this is suppose to contribute to a pivotal year for Rust
+  score: 9
+  posted_at: '2026-12-22T21:38:32Z'
+- id: lo-j9t4yd
+  parent_id: '0'
+  author: ssokolow
+  text: '*nod* I''m hoping that as the bubble continues to unravel, the loss of "companies
+    like OpenAI and Anthropic are subsidizing their customers as part of their blitzscaling
+    strategy, and most of their customers are A.I. startups that are subsidizing their
+    customers even further as part of their blitzscaling strategy" will make coding
+    LLMs expensive enough to force the fever to break... at least for now.'
+  score: 3
+  posted_at: '2026-12-22T22:01:43Z'
+- id: lo-jw18bx
+  parent_id: '0'
+  author: jaredkrinke
+  text: |-
+    It’s easier than ever to create a new language and even to build up a new ecosystem.
+
+    I feel like these are inversely correlated. If the barrier to creating new languages is lower now, then there will be a lot more of them being created and it will be more difficult to stand out from the crowd. If by "ecosystem" you mean "libraries/tools" then sure, maybe. But if you instead mean a broad and diverse group of users/contributors/supporters (which is closer to how I'd define "ecosystem"), then I'm much more pessimistic.
+    It seems more akin to trying to market a new ebook on Amazon or a new game on Steam, where you'll be drowned out by noise unless you're already established.
+  score: 1
+  posted_at: '2026-12-22T23:34:04Z'
+- id: lo-s04v0i
+  parent_id: '0'
+  author: marginalia
+  text: |-
+    I'm not really sure I understand the, to me, brazen giddiness of a world without programmers.
+
+    Rage bait is well understood to generate a large amount of clicks and shares.  AI companies have been flirting with it because it gets them attention, AI boosters have adopted it for the same reason.
+    It's basically the same chud playbook that got Donald Trump elected the first time.  If you're sufficiently insufferable even your opponents will share clips of your speeches as antics as your followers.
+    In general almost any narrative that successfully elicits strong negative emotions such as fear, uncertainty, or anger spreads incredibly well on modern social media.  People just can't help engaging with it.  It's the primary mechanism why there's such an epidemic of doom and gloom everywhere regarding basically any subject.
+  score: 4
+  posted_at: '2026-12-22T23:56:40Z'
+article:
+  url: https://smallcultfollowing.com/babysteps/blog/2026/12/21/reflecting-on-2026/
+  title: 2027 will be a pivotal year for Rust · baby steps
+  fetch_status: success
+  content: "NB. This page is part of the [series \"Rust2027\"](/babysteps/series/rust2027/).
+    \ \n[Click here to see all posts](/babysteps/series/rust2027/).\n\nI expect 2027
+    to be a pivotal year for Rust. Right now, things are looking good: [Rust displaced
+    JavaScript as the #3 most popular language in Github PRs](https://guenhter.github.io/githubstats/),
+    second to TypeScript and Python. Rust is [booming at Meta](https://x.com/dtolnay/status/2087229652293337160),
+    and within Amazon, [AI-powered Rust rewrites are helping to save resources and
+    increase reliability](https://medium.com/code-systems/amazon-uses-ai-to-rewrite-java-in-rust-and-cut-resource-usage-609c43c70d99).\n\nMany
+    aspects of Rust’s design are a [great fit for agentic development](https://smallcultfollowing.com/babysteps/blog/2026/10/14/agentic-dev-and-rust/);
+    but we’ve also got baggage we need to shed. This post goes through the three things
+    that I think are driving Rust’s success: knobs, abstractions, and community. For
+    each one, I talk about what Rust does right, and outline a “north star” for how
+    I think we could do better. In follow-up posts I plan to through some specific
+    proposals for how to bring those north stars about.\n\n## Knobs: tuning performance\n\nBy
+    _knobs_ I mean the ability to take fine-grained control over performance. C++
+    paved the way here, showing how to build _zero-cost abstractions_. In Ye Olde
+    Days of “artisinal coding”, the performance gain was not necessarily worth the
+    resulting language complexity (e.g., choosing `Rc` vs `Arc`). But with agents,
+    it’s a much easier call. If it takes about the same time to write the code, why
+    _not_ choose the language that’s going to run faster?\n\nLast year we made big
+    progress on a historical weak point, observability tooling (particularly for async
+    applications). [Dial9](https://github.com/dial9-rs/dial9) and its associated agent
+    skills make it pretty easy to profile and optimize (at least on Linux&mldr;).\n\n_So
+    how could we do better here?_ Ironically, I think the biggest impact would be
+    making it easier to optimize less. Much of how Rust currently works is geared
+    towards producing maximally efficient executables, but that costs compilation
+    time. **We should think outside the box for ways to radically improve iteration
+    time and enable distributed builds.**\n\n## Abstractions, particularly _safe_
+    abstractions: raising the level of discussion\n\nBy _abstractions_ I mean anything
+    that lets you “package up” a complex thing and think about it in a simpler way.
+    Rust offers a particularly powerful set of tools for building abstractions. Privacy
+    and encapsulation let you hide details, but ownership and borrowing, combined
+    with traits and destructors, let you also enforce more complex usage patterns.
+    As [wycats](https://x.com/wycats) memorably wrote years ago, [Rust means never
+    having to close a socket](https://blog.skylight.io/rust-means-never-having-to-close-a-socket/).
+    On top of that, procedural macros and custom derive eliminate much of the boilerplate
+    required to “glue” code together, and cargo and crates.io let you distribute these
+    abstractions conveniently. Perhaps most importantly, C++ gave us the inspiration
+    to be a “library language”, one that “supports user-defined types as well as built-in
+    types”.\n\nI’ve heard people say that AI makes abstractions outdated. _“Why get
+    a library from crates.io when you can just have the AI recreate it?”_ This assumes
+    that the purpose of a crate is just to “save effort”, but saving effort is just
+    a small part of what an abstraction offers. **Well-designed abstractions are the
+    bricks in the (at times teetering) tower of modern computing.** They let you operate
+    at a higher-level, so that a small amount of effort yields outsized results. When
+    built right, they not only _hide_ detail, they make it irrelevant, nudging you
+    towards effective patterns and helping you avoid pitfalls.\n\n_So what can Rust
+    do better?_ To start, we need to raise the bar on safety. The time has come to
+    eliminate the idea of “unsafe code”. By this I don’t mean removing the `unsafe`
+    keyword. I mean rather making it possible to statically prove that your unsafe
+    code can never “go wrong”. **We want to build a world where there is no such thing
+    as _unsafe code_, there is just a gradient of effort.** Most code just uses the
+    Rust type system but when necessary you (or your agent) can go “off road” and
+    write low-level code, so long as you can prove it is safe.\n\nYou can already
+    do this today using tools like [Verus](https://github.com/verus-lang/verus), [Aeneas](https://github.com/AeneasVerif/aeneas),
+    or [Anneal](https://github.com/google/anneal): heck, we’ve even got an [ongoing
+    contest to verify many aspects of the Rust standard library using these tools](https://model-checking.github.io/verify-rust-std/)!
+    The catch though is that this requires opting in to unstable, experimental workflows.
+    What I would like to see is an extensible compiler API that lets people adopt
+    the proof tool of their choice with no fuss.\n\nIn fact, provers are just the
+    start. I think we should open up all parts of the Rust compiler (and packaging)
+    cycle to extension. I’d like to see libraries packages with custom lints and custom
+    compiler backends. I’d like to see things like [cuda-oxide](https://github.com/NVIDIA/cuda-rust)
+    or [hydro](https://hydro.run/) working on 100% stable Rust. I think we can get
+    there!\n\n## Community: harnessing diverse experiences\n\nWhat’s made Rust so
+    great is not any individual’s contribution, but the combined creativity of its
+    community. We’ve made a point to be welcoming and inclusive from the start. I
+    don’t think we’ve always succeeded, but I know that we’ve always _tried_, and
+    I believe that has been a big part of our success.\n\nThe importance of community
+    is another lesson that I think, in this era of LLMs, is at times forgotten. Agentic
+    development enables an individual to move much faster than before, sometimes substituting
+    a team of agents for a bunch of troublesome humans. But I still firmly believe
+    that [everybody has something to offer](https://smallcultfollowing.com/babysteps/blog/2026/04/21/symposium/#extensibility-because-everybody-has-something-to-offer).
+    We are still very early in exploring agentic development, and I am convinced that
+    the more we can find ways to make it a _team effort_, rather than an individual
+    quest, the more effective we will be.\n\nOne side effect of Rust’s community is
+    that crates.io has a lot of the fastest, best architected libraries around. This
+    is the result of building an inclusive community of developers who care about
+    craftsmanship. The fact is that, in recent years, if you wanted to build a high
+    quality, performant library, there was a good chance you were going to build it
+    in Rust. From stalwarts like [regex](https://crates.io/crates/regex), [tokio](https://crates.io/crates/tokio),
+    [hyper](https://crates.io/crates/hyper) to novel ideas like [timely dataflow](https://crates.io/crates/timely)
+    or [egg](https://crates.io/crates/egg), an awfully high share of the “best in
+    class” libraries out there are written in Rust. And that means that when you build
+    your thing, you can take advantage of those people’s creativity and effort.\n\n_So
+    what can we do better here?_ Top priority is improving our ability to fund and
+    support maintainers. We’ve made real strides in 2026: between the [RustNL Maintainer
+    Team](https://rustnl.org/maintainers/) and the [Rust Foundation Maintainer Fund](https://rustfoundation.org/media/announcing-the-rust-foundation-maintainers-fund/),
+    we’ve finally built a working funnel where companies adopting Rust can support
+    Rust maintainers. And with [Rust project goals](https://goals.rust-lang.org/)
+    becoming more and more widely used, we have a clear pipeline by which people and
+    companies can [fund specific projects](https://goals.rust-lang.org/2026/funding.html)
+    of interest to them. The challenge for 2027 will be to nurture and grow these
+    promising starts into robust programs.\n\nBut this brings up a secondary conc"
+  error:
+  fetched_at: '2026-12-23T01:07:09Z'
+archived_at: '2026-12-23T01:07:09Z'
