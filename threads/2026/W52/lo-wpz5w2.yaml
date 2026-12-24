@@ -1,0 +1,123 @@
+---
+post:
+  id: lo-wpz5w2
+  source: lobsters
+  title: Predictive store forwarding on Zen 3
+  url: https://hexrat.cc/pages/blog/2026_12_23
+  hn_url: https://lobste.rs/s/wpz5w2
+  score: 14
+  author: hexrat
+  posted_at: '2026-12-23T14:20:08Z'
+  fetched_at: '2026-12-24T01:13:47Z'
+  article_url: https://hexrat.cc/pages/blog/2026_12_23
+  article_fetch_status: success
+  article_fetched_at: '2026-12-24T01:13:49Z'
+  raw_comment_count: 1
+  tags:
+  - compilers
+  - hardware
+comments:
+- id: lo-uyucxk
+  parent_id: '0'
+  author: xnacly
+  text: Learnt so much new stuff from this one, I will definitely have to check out
+    the amd software optimisation guide and apply it to my x86 backend
+  score: 1
+  posted_at: '2026-12-23T22:30:01Z'
+article:
+  url: https://hexrat.cc/pages/blog/2026_12_23
+  title: Predictive store forwarding on Zen 3
+  fetch_status: success
+  content: "# Predictive store forwarding on Zen 3\n\nDecember 23rd, 2026\n\n If you've
+    ever looked at the assembly of a C program, you've probably seen it store a variable
+    on the stack and load it again right after. At that point the new value isn't
+    in the cache yet. Stores go through a queue first, so the CPU has to get it from
+    there. That's called store-to-load forwarding, and it takes about 7 cycles on
+    my CPU. This post is about how Zen 3 and later AMD CPUs can avoid that wait, and
+    what I had to change in [rat](https://github.com/hexratcc/rat), my small C compiler,
+    to benefit from it. \n\n Normally the CPU looks through the queue for a store
+    to the same address. It can't do that before it knows both addresses, so the load
+    has to wait for them. Zen 3 can guess instead, a bit like it does for branches.
+    AMD calls this [predictive store forwarding](https://www.amd.com/content/dam/amd/en/documents/processor-tech-docs/white-papers/security-analysis-of-amd-predictive-store-forwarding.pdf).
+    When a load gets its value from a store, the CPU remembers where in the code the
+    two instructions are. Once it has seen the same pair a few times, four in my tests,
+    it forwards the value right away. It still compares the addresses later, and if
+    the guess was wrong, it has to redo everything that used the value. \n\n Here's
+    a simple example. `x` is `volatile`, so it can't stay in a register, and every
+    iteration has to load what the previous one just stored: \n\n    volatile int
+    x = 0;\n    for(int i = 0; i < 300000000; ++i)\n        x = x + 1;\n\n`gcc -O2`
+    turns the body into a `mov` that loads `x`, an `add` and a store. I also made
+    a copy of that assembly with a `movsxd` for the load, which is what I used to
+    generate in rat. It reads the same four bytes, but it sign-extends them to 64
+    bits, so that -1 is still -1 as a `long`. Here are both on [my PC](../homelab.html),
+    which has a Threadripper PRO 5995WX (Zen 3): \n\n    $ perf stat -e cycles:u,ls_stlf:u
+    ./mov\n           301380355 cycles:u\n                6915 ls_stlf:u\n    $ perf
+    stat -e cycles:u,ls_stlf:u ./movsxd\n          2414196820 cycles:u\n           300005920
+    ls_stlf:u\n\n That's 1 cycle per iteration with the `mov` and 8 with the `movsxd`.
+    The 8 cycles are what you'd normally get, about 7 for the forwarding and one for
+    the `add`. `ls_stlf` counts the loads that got their value that way, and in the
+    slow loop it's one per iteration. In the fast loop there are almost none, although
+    it also loads `x` right after storing it. The one cycle there is just the `add`,
+    so the load adds no time at all. It looks like the CPU predicted it and didn't
+    wait for the address. \n\n To see if it really doesn't wait for the address, I
+    wrote a loop where the address comes late. Before every store it goes through
+    a chain of `add`s that only add zero. The CPU doesn't know that they do nothing,
+    so it has to get through all of them before it has the address: \n\n    mov r8d,
+    eax ; the value that gets stored\n    and r8d, 0 ; always 0, but the CPU has to
+    calculate it\n    add r8, 0 ; up to 18 of these\n    add r8, rbx ; now it's the
+    address of x\n    mov [r8], eax\n    mov eax, [r8]\n    add eax, 1 ; 12 of these,
+    not counted in the plot below\n\n Here's what the store and the load cost per
+    iteration as the chain gets longer, with a `mov` and with a `movsxd`. I also ran
+    the `mov` with [the prediction turned off](https://docs.kernel.org/userspace-api/spec_ctrl.html),
+    which Linux can do for a single process as a protection against Spectre v4.\n\n2\n\n4\n\n6\n\n8\n\n10\n\n12\n\n14\n\n16\n\n18\n\n20\n\n0\n\n10\n\n20\n\n30\n\nmov\n\nmov
+    with the prediction off\n\nmovsxd\n\ncycles until the address is known\n\nextra
+    cycles\n\n Normally every `add` in the chain costs another cycle. With the prediction
+    it doesn't matter how long the chain is, so the load really doesn't wait for the
+    address. \n\n So why does the `mov` get predicted and not the `movsxd`? It's not
+    the sign extension. If I load with a `mov` and extend with a second instruction,
+    `movsxd rax, eax`, the first loop takes 2 cycles per iteration. That's one for
+    the extension and one for the `add`, so the load is still free. And if the `add`
+    reads `x` from memory itself, `add eax, [rbx]`, it takes about 7.5 cycles although
+    nothing gets extended. Like the slow `movsxd`, that `add` loads a value and calculates
+    something with it in one instruction. Zen 3 decodes instructions into macro ops,
+    and here the load and the calculation end up in the same one. \n\n If that's the
+    reason, the `movsxd` should be fast as soon as something makes the CPU split it.
+    AMD's [optimization guide](https://docs.amd.com/v/u/en-US/56665) says that this
+    happens when there are two registers in the address, and tells compilers to avoid
+    that. To try it out, I added `r12` to the address, which is always 0 here: \n\n
+    \   movsxd rax, [rbx] ; 8 cycles per iteration\n    movsxd rax, [rbx + r12] ;
+    2 cycles per iteration\n\n So it looks like a load doesn't get predicted when
+    it shares its macro op with a calculation. I couldn't find anything about that
+    in AMD's docs though. \n\n To use this, a compiler should keep loads and calculations
+    apart. In rat I used to keep every `int` sign-extended in a 64-bit register, so
+    I had to load almost every `int` with a `movsxd`. I had a small benchmark that
+    took 20 seconds with rat and 6 with gcc. When I put the `movsxd` into gcc's assembly,
+    that took 20 seconds too. So now I load with a `mov` and extend the value where
+    something needs it, which got the benchmark down to 6 seconds as well. \n\n Compilers
+    normally fold a load into the instruction that uses it, because that's one instruction
+    less. I don't have an `add` or `imul` that reads from memory in rat's backend,
+    so I got lucky here. In this simple random number generator that helps quite a
+    bit: \n\n    struct rng { unsigned state; };\n    \n    void fill(struct rng*
+    r, unsigned* out, long n) {\n        for(long i = 0; i < n; ++i) {\n            r->state
+    = r->state * 1103515245 + 12345;\n            out[i & 1023] = r->state;\n        }\n
+    \   }\n\n`out` might point to `r->state`, so the compiler has to store the state
+    and load it again in every iteration. gcc and clang multiply straight from memory,
+    with `imul eax, [rdi], 1103515245`, and that takes 11.7 cycles per iteration with
+    gcc and 10.8 with clang. I generate a `mov` and an `imul` for it, and that takes
+    4.0, so rat is almost three times as fast here. If I split the `imul` in gcc's
+    assembly by hand, it gets to 4.0 too. \n\n You probably won't notice any of this
+    in a normal program though. I also split the `movsxd` loads in gcc's and clang's
+    assembly for SQLite and zlib, and on average the time changed by less than 1%.
+    You need a loop that keeps waiting for a value it has just stored, like the ones
+    in this post. \n\n### Notes\n\n1. [Liu et al.](https://yinqian.org/papers/hpca24.pdf)
+    reverse engineered the predictor and got four as well. They also found that it
+    only remembers 12 pairs, but I get 24 as long as the core's second thread is idle,
+    and I don't know why they didn't see that. [[back]](#ref1)\n2. It's really a switch
+    for speculative store bypass, which is what Spectre v4 uses, but AMD's paper says
+    that it turns off this prediction too. [[back]](#ref2)\n3. The value also has
+    to be a 32 or 64-bit integer. With a `char`, a `short` or a `float` it never worked.
+    [[back]](#ref3)\n4. I still use a `movsxd` for an `int` that's only used as an
+    index, and a loop that waits for that load is still slow. [[back]](#ref4)"
+  error:
+  fetched_at: '2026-12-24T01:13:49Z'
+archived_at: '2026-12-24T01:13:49Z'

@@ -1,0 +1,351 @@
+---
+post:
+  id: '51002242'
+  title: Rust Tokio Mutex vs. Std Mutex
+  url: https://pdiffley.dev/blog/rust_tokio_vs_std_mutex
+  hn_url: https://news.ycombinator.com/item?id=51002242
+  score: 96
+  author: ''
+  posted_at: '2026-12-22T05:37:13Z'
+  fetched_at: '2026-12-24T01:13:46Z'
+  article_url: https://pdiffley.dev/blog/rust_tokio_vs_std_mutex
+  article_fetch_status: success
+  article_fetched_at: '2026-12-24T01:13:46Z'
+  raw_comment_count: 27
+comments:
+- id: '51025403'
+  parent_id: '51002242'
+  author: bryanlarsen
+  text: |-
+    TLDR:<p><pre><code>   - use clippy `await_holding_lock = &quot;deny&quot;`
+       - use std mutex
+    </code></pre>
+    If the clippy complains, then try to fix by ensuring there are no awaits in your protected section.    You can allow those awaits by using the tokio mutex, but here be dragons so make sure you understand those dragons before proceeding.
+  score: 0
+  posted_at: '2026-12-23T16:39:29Z'
+- id: '51025489'
+  parent_id: '51002242'
+  author: jph
+  text: 'I&#x27;ve used both in an low-latency app as the article describes, for the
+    given reasons plus easier debugging.<p>I&#x27;m also a fan of two related ideas:
+    tokio::task::spawn_blocking and the rayon crate. Worth knowing IMHO.'
+  score: 0
+  posted_at: '2026-12-23T16:44:48Z'
+- id: '51025685'
+  parent_id: '51002242'
+  author: jiehong
+  text: "&gt; An operation that takes 18 nanoseconds can be measured in 10s of cpu
+    cycles<p>Not quite so. CPUs run at GHz, and so their cycle is about 0.2 ns per
+    cycle [0], and so this is almost 100 cycles, vs ~10 cycles for a os_unfair_lock
+    [1].<p>[0]: Like for the Apple M4 Pro with a clock of 4.5GHz.<p>[1]: Just measured
+    on the same Apple M4 Pro."
+  score: 0
+  posted_at: '2026-12-23T16:58:43Z'
+- id: '51026967'
+  parent_id: '51002242'
+  author: orf
+  text: 'This is a good article, but it fails to discuss the most important difference
+    between them: std mutexes can be poisoned, whereas tokio mutexes are non-poisoning.<p>In
+    short, if you panic when holding a std mutex it becomes poisoned and subsequent
+    acquire calls return an error. You can “unpoison” it, but it’s tricky and nobody
+    ever does.<p>There are good safety-related arguments for this behaviour, but in
+    the context of a service it means that a single (handled) panic can disrupt all
+    other subsequent requests, bringing your service to a standstill.'
+  score: 0
+  posted_at: '2026-12-23T18:34:35Z'
+- id: '51027785'
+  parent_id: '51026967'
+  author: dap
+  text: "&gt; in the context of a service it means that a single (handled) panic can
+    disrupt all other subsequent requests, bringing your service to a standstill.<p>Doesn&#x27;t
+    a tokio mutex simply unlock the lock in this situation?  Locks traditionally protect
+    data during critical sections during which invariants about that data get violated
+    (temporarily) as part of updating them.  It follows that if the program panics
+    with a lock held, even if the panic is &quot;handled&quot; further up the stack,
+    unknown invariants about program data may be violated.<p>I haven&#x27;t seen this
+    as a result of a panic, but I have seen it during an unexpected async cancellation.
+    \ We observed &quot;impossible&quot; program behavior owing to mutex-protected
+    data being in &quot;impossible&quot; states because the lock just got dropped
+    in a critical section.  I believe it&#x27;s the same for a panic."
+  score: 0
+  posted_at: '2026-12-23T19:32:32Z'
+- id: '51027807'
+  parent_id: '51002242'
+  author: jeffbee
+  text: It&#x27;s a mistake to sweat nanoseconds if you use Tokio. Rust async programming
+    with Tokio is microsecond-scale design, at best.<p>As for the example application
+    used in the article, you&#x27;d be working on the scale of seconds. Worrying about
+    the nanoscale mutex in that context would be a waste of mental effort. Almost
+    assuredly a naive database client over TCP in the cloud will be completely dominated
+    by packet-loss-induced latency modes at multiples of 200ms.
+  score: 0
+  posted_at: '2026-12-23T19:34:53Z'
+- id: '51027817'
+  parent_id: '51025685'
+  author: jeffbee
+  text: The age of the universe can be measured in 10s of CPU cycles.
+  score: 0
+  posted_at: '2026-12-23T19:35:50Z'
+- id: '51027820'
+  parent_id: '51026967'
+  author: asveikau
+  text: Most of my experience is in C. &quot;Good safety-related arguments&quot; seems
+    like a huge understatement to me. Allowing a held mutex to release itself after
+    a crash is crazy talk, at that point it&#x27;s no longer a mutex. If it were up
+    to me I would make it tear down the process.<p>Win32 has something like this,
+    the &quot;abandoned mutex&quot; error code.
+  score: 0
+  posted_at: '2026-12-23T19:36:02Z'
+- id: '51027934'
+  parent_id: '51027820'
+  author: dap
+  text: You can achieve this in Rust with the std (poisoning) Mutex, the standard
+    `lock().unwrap()` pattern, and `panic=abort`.  I&#x27;m not sure how widely that&#x27;s
+    done, but it&#x27;s standard in the software I work on.
+  score: 0
+  posted_at: '2026-12-23T19:45:07Z'
+- id: '51028324'
+  parent_id: '51027807'
+  author: Groxx
+  text: If you&#x27;re building a performance-oriented library for work done within
+    a tokio process though...
+  score: 0
+  posted_at: '2026-12-23T20:15:34Z'
+- id: '51028701'
+  parent_id: '51002242'
+  author: loeg
+  text: 'Both kinda suck.  Std mutex has some of the same downsides as OS mutex typically
+    does (it tends to be huge) and a wait will take your entire runtime executor OS
+    thread offline, not just the sleeping async task&#x2F;coroutine.  Tokio mutex
+    will <i>only</i> async wait; it doesn&#x27;t have any adaptive spinning, so there
+    are some low latency use-cases where it injects a bunch of latency when other
+    implementations wouldn&#x27;t.<p>The article measures only the uncontended acquire
+    case and declares the difference doesn&#x27;t matter... that&#x27;s, uh, something.  If
+    you can guarantee your locks aren&#x27;t contended, you (1) don&#x27;t even need
+    a mutex, or (2) could be using even faster spin mutexes instead.  Contended cases
+    really matter!<p>I&#x27;m working in a Rust async project where we care about
+    every little 10s of us of latency.  (Think: block storage, small IOs, saturating
+    200-800gbps NIC, median latency under 500us &#x2F; P99 under 1000us.)  We have
+    a forked tokio runtime with thread-pinned-per-core executors and polling to reduce
+    scheduling latency.  (So even moreso than regular tokio, we cannot tolerate executors
+    going idle -- that wastes a CPU core.)  We&#x27;ve rolled our own async adaptive
+    spin mutex for this.'
+  score: 0
+  posted_at: '2026-12-23T20:48:49Z'
+- id: '51028755'
+  parent_id: '51027820'
+  author: orf
+  text: "&gt; Allowing a held mutex to release itself after a crash is crazy talk<p>Typical
+    Rust code makes use of a lot <i>less</i> mutexes than C code (with smaller critical
+    sections), but it turns out it’s not quite as simple as that.<p>There are cases
+    where a critical section is “panic-safe” and there are cases where it is not.
+    In retrospect, there may not be a one-size-fits-all default."
+  score: 0
+  posted_at: '2026-12-23T20:55:38Z'
+- id: '51028794'
+  parent_id: '51027785'
+  author: Sankozi
+  text: Why allow &quot;impossible&quot; states at all in the program? Rust seem to
+    have good enough type system to prevent this.<p>Corrupted mutex seems like a very
+    strange idea. Let&#x27;s make handling panic impossible, but let&#x27;s allow
+    it anyway.
+  score: 0
+  posted_at: '2026-12-23T20:58:29Z'
+- id: '51028843'
+  parent_id: '51025685'
+  author: loeg
+  text: Typical server CPUs run closer to 1GHz than 5-10.  You just get more bang
+    per watt at lower clocks.  As a rule of thumb, 18ns is 18 cycles (or some small
+    multiple).  That&#x27;s where this article is coming from.
+  score: 0
+  posted_at: '2026-12-23T21:02:25Z'
+- id: '51028878'
+  parent_id: '51026967'
+  author: loeg
+  text: I don&#x27;t think this difference is all that relevant to most use cases
+    (I dispute that it is the &quot;most important difference&quot;).
+  score: 0
+  posted_at: '2026-12-23T21:05:14Z'
+- id: '51028932'
+  parent_id: '51028701'
+  author: dollylambda
+  text: "&gt; We&#x27;ve rolled our own async adaptive spin mutex for this<p>Is this
+    the kind of thing you also upstream and open source?  Sounds interesting to take
+    a look at.  I&#x27;m also working on an async project, but it&#x27;s mostly a
+    personal hobby project at this point."
+  score: 0
+  posted_at: '2026-12-23T21:09:58Z'
+- id: '51029157'
+  parent_id: '51028932'
+  author: loeg
+  text: It&#x27;s all AI generated code and open source is pretty hostile to that
+    at this point (not necessarily without good reason).  Not sure anyone on the project
+    wants to die on that hill.  I&#x27;m sure you can get something broadly similar
+    by prompting AI with the same high-level requirements.
+  score: 0
+  posted_at: '2026-12-23T21:31:09Z'
+- id: '51029284'
+  parent_id: '51028794'
+  author: Dylan16807
+  text: "&gt; Why allow &quot;impossible&quot; states at all in the program? Rust
+    seem to have good enough type system to prevent this.<p>I have an object with
+    numbers A, B, and C.  A plus B needs to be equal to C.  What&#x27;s your plan
+    for adding 5 to both A and C without having a temporary impossible state?"
+  score: 0
+  posted_at: '2026-12-23T21:43:00Z'
+- id: '51029418'
+  parent_id: '51029284'
+  author: simonask
+  text: In your example, the answer is to never store C, just A and B. But it’s obviously
+    contrived.<p>The general solution is to avoid <i>observable</i> impossible states,
+    i.e. don’t publish the new state until it’s valid.<p>This means don’t mutate things
+    in place, and your mutex can often become an atomic swap instead. Or if you do
+    want to mutate things in place, make sure to put modifications behind drop guards.
+  score: 0
+  posted_at: '2026-12-23T21:54:37Z'
+- id: '51029428'
+  parent_id: '51027820'
+  author: wahern
+  text: "&gt; Win32 has something like this, the &quot;abandoned mutex&quot; error
+    code.<p>In POSIX that&#x27;s called a robust mutex and it returns EOWNERDEAD (but
+    still takes the lock). But both the Win32 and POSIX versions only pertain to a
+    thread or process dying while holding a lock. For exceptions that don&#x27;t terminate
+    the thread or process and are otherwise invisible to the kernel, it&#x27;s all
+    up to user space. How exceptions are treated--as unrecoverable errors or non-local
+    result return--is a per-application, per-library, or even per-module policy.<p>(Note:
+    Only the big server unices like Linux, FreeBSD, and Solaris support them. Especially
+    with futex-based mutexes it requires some very careful atomic, wait-free kernel&#x2F;userspace
+    state management.)"
+  score: 0
+  posted_at: '2026-12-23T21:55:19Z'
+- id: '51029488'
+  parent_id: '51028755'
+  author: pimeys
+  text: Oh just wait until you see the first global mutex created by an llm in Rust.<p>&quot;That
+    was absolutely my mistake, I should never write a global mutex to a multi-user
+    service&quot;.
+  score: 0
+  posted_at: '2026-12-23T21:58:34Z'
+- id: '51029933'
+  parent_id: '51028324'
+  author: okanat
+  text: Then you put performance critical stuff in a synchronous thread and you communicate
+    with a channel to tokio. Tokio is useful when you have lots of parallel i&#x2F;o
+    sessions in which you want to quickly do some processing and jump to another.
+    If you&#x27;re ns-level due to latency you need a different solution, probably
+    not even async Rust.
+  score: 0
+  posted_at: '2026-12-23T22:29:49Z'
+- id: '51029975'
+  parent_id: '51029418'
+  author: Dylan16807
+  text: "&gt; The general solution is to avoid observable impossible states, i.e.
+    don’t publish the new state until it’s valid.<p>Well that&#x27;s what the mutex
+    is for, to make it not observable.<p>&gt; This means don’t mutate things in place,
+    and your mutex can often become an atomic swap instead. Or if you do want to mutate
+    things in place, make sure to put modifications behind drop guards.<p>You can&#x27;t
+    do an atomic swap from valid state to valid state of an object that owns things.
+    \ That ownership needs to be transferred piecemeal from the old object to the
+    new one, which is even more fussy than mutating a single object.<p>&gt; Or if
+    you do want to mutate things in place, make sure to put modifications behind drop
+    guards.<p>Isn&#x27;t a drop guard morally equivalent to a mutex?  If the function
+    panics then your drop guards aren&#x27;t fixing the object.  You&#x27;re still
+    setting up an impossible state for part of the duration of the function."
+  score: 0
+  posted_at: '2026-12-23T22:32:38Z'
+- id: '51030440'
+  parent_id: '51029157'
+  author: dollylambda
+  text: Ah, that&#x27;s unfortunate, although understandable.  I haven&#x27;t done
+    any vibe coding and am not really that excited about the prospect of talking to
+    an AI all day.  Probably why I&#x27;m still working on stuff as a hobbyist since
+    I&#x27;m unsure about what role there is for people these days as paid programmers
+    that are not interested in vibe coding.
+  score: 0
+  posted_at: '2026-12-23T23:09:43Z'
+- id: '51030537'
+  parent_id: '51028794'
+  author: dap
+  text: Sometimes state consists of more than one word of data with some invariant
+    constraining it
+  score: 0
+  posted_at: '2026-12-23T23:19:16Z'
+- id: '51030592'
+  parent_id: '51027785'
+  author: orf
+  text: "&gt; It follows that if the program panics with a lock held, even if the
+    panic is &quot;handled&quot; further up the stack, unknown invariants about program
+    data may be violated.<p>Yes it does, and this is the rationale for stdlib lock
+    poisoning.<p>However as a consequence it cascades a local failure into a complete
+    outage. Recovering from a poisoned lock is pretty difficult (if at all possible),
+    and there is an argument to be made that reducing throughput to 0 is not the correct
+    default in all cases.<p>Personally, I think there should be two distinct lock
+    types to differentiate panic safe critical sections and non-panic safe critical
+    sections.<p>For example, a mutex around a cache could be fixed by clearing the
+    cache. This seems like a different shape than a mutex around a “transfer money
+    between accounts” section."
+  score: 0
+  posted_at: '2026-12-23T23:25:56Z'
+- id: '51030726'
+  parent_id: '51029428'
+  author: bmm6o
+  text: 'Raymond Chen recently wrote about how that API is difficult to use correctly:
+    <a href="https:&#x2F;&#x2F;devblogs.microsoft.com&#x2F;oldnewthing&#x2F;20261207-00&#x2F;?p=112931&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;devblogs.microsoft.com&#x2F;oldnewthing&#x2F;20261207-00&#x2F;?p=11...</a>'
+  score: 0
+  posted_at: '2026-12-23T23:37:29Z'
+article:
+  url: https://pdiffley.dev/blog/rust_tokio_vs_std_mutex
+  title: 'Rust Tokio Mutex vs Std Mutex: It''s not about performance'
+  fetch_status: success
+  content: |-
+    ## Rust Tokio Mutex vs Std Mutex: It's not about performance
+
+    December 10, 2026
+
+    If you are building a web server in Rust and need to manage a little bit of shared state, you will likely use a Mutex. Mutexes can be hazardous, leading to weird and difficult to debug errors, and the Rust ecosystem often lets you avoid dealing with them yourself (for example a lot of Rust client libraries use mutexes internally, so you don't have to), but if you need to manage some shared state inside a server yourself, mutexes are often the simplest and most straightforward way to do so. Before you even get to using a mutex though, you run into a problem. There are two main mutexes to choose from, std::sync::Mutex and tokio::sync::Mutex, and it is not immediately obvious which one you should use.
+
+    In this article, we'll look at when you should use one mutex over the other and why the common justification for which one you use misses some important details. We'll also peek at how a bit of Rust's async/await works under the hood, see why it can produce some unintuitive compiler errors, and throw in some linter settings you can use so you don't have to keep explaining to your team why the error they are getting is actually caused by a problem 500 lines later.
+
+    ### Std Mutex vs. Tokio Mutex
+
+    First, let's look at our choices. std::sync::Mutex is a regular mutex. You acquire a lock on the mutex by calling lock(), which blocks the thread until the lock is acquired. tokio::sync::Mutex on the other hand is an async mutex. Instead of blocking the thread, lock() returns a future that you await, handing the thread back to Tokio until the lock is acquired. In both cases, upon acquiring the lock, you are given a mutex guard, and when the mutex guard is dropped, the lock is released.
+
+    #[tokio::main]async fn main() { { // the std mutex blocks until the lock is acquired let std_mutex = std::sync::Mutex::new(()); let _std_mutex_guard = std_mutex.lock().unwrap(); } { // the tokio mutex yields the thread until the lock // is acquired let tokio_mutex = tokio::sync::Mutex::new(()); let _tokio_mutex_guard = tokio_mutex.lock().await; }}
+
+    Since the Tokio mutex hands the thread back to the async runtime while you wait for the lock, you can safely hold a lock on a Tokio mutex over an await. A std mutex lock on the other hand cannot be held over an await. Attempting to do so usually results in a compiler error and when it doesn't, will likely deadlock the Tokio runtime.
+
+    Building a web server, you are working in an async context, so you'd think you should just use the Tokio mutex which is more compatible with that environment, but the common recommendation is actually to default to the std mutex and only switch to Tokio's mutex if needed.
+
+    The immediate explanation for this choice is often performance. Tokio's mutex contains a std mutex under the hood in addition to doing a few other operations to make it work in an async context, so it is never going to be faster than the std mutex. Since most mutex use cases don't require holding a lock over an await, or holding a lock long enough to cause issues with the Tokio runtime, the conventional wisdom is to just use the option that is more performant.
+
+    However, I would argue that performance is not a good reason to choose the std mutex over the Tokio mutex, at least in the context of holding shared state for a web server. Let's make a quick benchmark.
+
+    ### How slow is slow?
+
+    The code below creates a std and tokio mutex, locks them 10,000 times, sees how long the whole process takes, then calculates an average lock time.
+
+    #[tokio::main]async fn main() { let n = 10000; // Lock and release a std mutex a bunch of times // and print the average lock time let std_mutex = std::sync::Mutex::new(0u64); let start = std::time::Instant::now(); for _ in 0..n { std_mutex.lock().unwrap(); } let duration = start.elapsed(); println!("average time to lock std mutex: {}ns", duration.as_nanos() / n); // Lock and release a Tokio mutex a bunch of times // and print the average lock time let tokio_mutex = tokio::sync::Mutex::new(0u64); let start = std::time::Instant::now(); for _ in 0..n { tokio_mutex.lock().await; } let duration = start.elapsed(); println!("average time to lock tokio mutex: {}ns", duration.as_nanos() / n);}
+
+    Running this on my laptop, I got the following results.
+
+    average time to lock std mutex: 3nsaverage time to lock tokio mutex: 18ns
+
+    This gives a decent idea of how fast each mutex is. The std mutex is in fact significantly faster than Tokio's mutex in absolute terms, about 6 times faster, but here's the thing.
+
+    It. Doesn't. Matter.
+
+    Even though the std mutex is faster, the Tokio mutex still only averaged about 18 nanoseconds to lock. An operation that takes 18 nanoseconds can be measured in 10s of cpu cycles. Unless you're working for a low latency trading firm or locking lots of mutexes in a tight inner loop, your choice of mutex is not going to affect the performance of your web server's endpoint handler.
+
+    So what gives? The Rust community tends to be very zero cost abstraction oriented, but surely they wouldn't be telling the average web developer to use a mutex that is less good just for a performance improvement that has no significance for their use case. I would argue there is a much more compelling reason than performance for developers to prefer using the std mutex by default. Here is an only somewhat contrived example.
+
+    ### What could go wrong?
+
+    Let's say we have a web server that needs to get data from a lot of Postgres databases. Like, a lot a lot. We also want to be able to add new databases on the fly without restarting the server. We can make a sqlx Postgres client for each database we connect to. Like most Rust client tools, the sqlx client uses Arcs and mutexes internally that allow you to just pass around a clonable reference to the client, but since we need a lot of these clients and we need to add more while the server is running, we'll store them in a map with an id for each one and wrap that map in a Tokio mutex1. We'll add a single endpoint that gets data from a database of choice and ignore the endpoint that creates new clients for now.
+
+    use axum::{ Router, extract::{Path, State}, http::StatusCode, routing::get,};use sqlx::PgPool;use std::{collections::HashMap, net::SocketAddr, sync::Arc};use tokio::sync::Mutex;use uuid::Uuid;#[derive(Clone, Default)]struct AppState { client_map: Arc<Mutex<HashMap<Uuid, PgPool>>>,}// Create and run the server#[tokio::main]async fn main() { let state = AppState::default(); let app = Router::new() .route("/version/{id}", get(get_from_db)) .with_state(state); let addr = SocketAddr::from(([127, 0, 0, 1], 3005)); axum_server::bind(addr) .serve(app.into_make_service()) .await .unwrap();}// Handle requests for dataasync fn get_from_db( State(state): State<AppState>, Path(id): Path<Uuid>,) -> Result<String, StatusCode> { // Lock the map and get the request database's client let map_guard = state.client_map.lock().await; let client = map_guard.get(&id).ok_or(StatusCode::NOT_FOUND)?; // Get data from the requested database with a // placeholder query sqlx::query_scalar::<_, String>("SELECT version()") .fetch_one(client) .await .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)}
+
+    The get_from_db endpoint handler is pretty simple here. It locks the map of clients, gets the client for the database we need, and sends a query to it. But there's a problem. In my haste to implement this critical endpoint, I failed to notice that the lock for our client_map is not released until the end of the function, after we have completed a query to the database! This kills our server's concurrency, only allowing one network request to any database at a time. Locking the mutex may be fast, but we have now bottlenecked our server on a proportionately extremely slow network request. Even within a single zone, network requests run on a scale of milliseconds (1,000,000 nanoseconds). Forcing all of our database queries to run one a
+  error:
+  fetched_at: '2026-12-24T01:13:46Z'
+archived_at: '2026-12-24T01:13:47Z'

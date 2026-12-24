@@ -1,0 +1,619 @@
+---
+post:
+  id: '51028083'
+  title: Firecracker vs. GVisor for AI Agent Sandboxes
+  url: https://e2b.dev/resources/firecracker-vs-gvisor-for-ai-agent-sandboxes
+  hn_url: https://news.ycombinator.com/item?id=51028083
+  score: 109
+  author: ''
+  posted_at: '2026-12-23T19:56:25Z'
+  fetched_at: '2026-12-24T01:13:43Z'
+  article_url: https://e2b.dev/resources/firecracker-vs-gvisor-for-ai-agent-sandboxes
+  article_fetch_status: success
+  article_fetched_at: '2026-12-24T01:13:43Z'
+  raw_comment_count: 58
+comments:
+- id: '51028687'
+  parent_id: '51028083'
+  author: tptacek
+  text: It&#x27;s surprising to me how little has changed since I wrote this post,
+    which covers both gVisor and Firecracker directly:<p><a href="https:&#x2F;&#x2F;fly.io&#x2F;blog&#x2F;sandboxing-and-workload-isolation&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;fly.io&#x2F;blog&#x2F;sandboxing-and-workload-isolation&#x2F;</a><p>In
+    a nutshell:<p>gVisor (in its most common deployment mode) exposes more of a shared
+    kernel to multitenant workloads (it&#x27;s essentially weaponized user-mode Linux).<p>Firecracker
+    exposes less of a shared kernel.<p>All things being equal, Firecracker is more
+    isolated than gVisor is.<p>But Firecracker deployments require either bare metal,
+    or, with a performance hit, nested KVM virtualization, and nested KVM is materially
+    more dangerous than plain old KVM.<p>People tend to use gVisor because they have
+    to, not because it&#x27;s the best option on the shelf.
+  score: 0
+  posted_at: '2026-12-23T20:47:56Z'
+- id: '51028696'
+  parent_id: '51028083'
+  author: SubiculumCode
+  text: So, how are either of these better than, say, running a podman? Efficiency?
+  score: 0
+  posted_at: '2026-12-23T20:48:34Z'
+- id: '51028775'
+  parent_id: '51028696'
+  author: tptacek
+  text: Both of these are drastically more secure than Podman, which exposes you completely
+    to shared-kernel LPE vulnerabilities.
+  score: 0
+  posted_at: '2026-12-23T20:57:03Z'
+- id: '51028836'
+  parent_id: '51028083'
+  author: leourbina
+  text: I’ve been using <a href="https:&#x2F;&#x2F;developers.cloudflare.com&#x2F;sandbox&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;developers.cloudflare.com&#x2F;sandbox&#x2F;</a>
+    and it’s so cheap and fast I’ve never looked back
+  score: 0
+  posted_at: '2026-12-23T21:01:53Z'
+- id: '51028847'
+  parent_id: '51028687'
+  author: woofle
+  text: 'I would argue that Nitro Sandboxes (full disclosure: I work on them at AWS)
+    are a recent development that gives the firecracker isolated kernel model without
+    the cost of bare metal or nested KVM.'
+  score: 0
+  posted_at: '2026-12-23T21:02:35Z'
+- id: '51028849'
+  parent_id: '51028083'
+  author: cedws
+  text: I feel like Cloud Hypervisor deserves some discussion too. I&#x27;m building
+    a project on it at the moment since it has more extensive support for virtio devices
+    and can boot Windows.
+  score: 0
+  posted_at: '2026-12-23T21:02:40Z'
+- id: '51028853'
+  parent_id: '51028696'
+  author: mmulqueen
+  text: Isolation.<p>A workload under podman talks to the &quot;host&quot; kernel
+    directly.<p>gVisor interposes itself between the workload and the host kernel.<p>Firecracker&#x27;s
+    virtualised guest has its own kernel that the workload talks to.<p>So with podman
+    you&#x27;re one kernel vulnerability away from breaking isolation even if perfectly
+    configured. With gVisor and Firecracker there are more layers to the onion.
+  score: 0
+  posted_at: '2026-12-23T21:03:03Z'
+- id: '51028855'
+  parent_id: '51028083'
+  author: Alexander9
+  text: Firecracker microVMs are still the best thing for agent boxes<p>You want to
+    give your agent more control and more capability, that is the bitter lesson. So
+    you need that isolation<p>But its not the only thing you need, what is more important
+    and unique to agent workloads is you need to isolate the agent from the LLM api
+    keys running it, and other secrets, via a control plane
+  score: 0
+  posted_at: '2026-12-23T21:03:10Z'
+- id: '51028895'
+  parent_id: '51028849'
+  author: ushakov
+  text: Firecracker can as well be extended to support Windows :)
+  score: 0
+  posted_at: '2026-12-23T21:06:26Z'
+- id: '51028898'
+  parent_id: '51028847'
+  author: jayar95
+  text: "&gt; without the cost of bare metal<p>Yes, I can finally spend money faster
+    than ever before on bare metal. Very cool!"
+  score: 0
+  posted_at: '2026-12-23T21:06:33Z'
+- id: '51028922'
+  parent_id: '51028083'
+  author: smashed
+  text: 'I started dabbling with microvms and gVisor to sandbox agents [1].<p>I&#x27;ve
+    been baby-sitting an extensive test suite that does hundreds of container creation&#x2F;destroy
+    on multiple runtimes (runc, gVisor, Kata, podman, rootless-podman).. over a thousand
+    runs on github actions in the last few months.<p>Among what I would consider &quot;security
+    enhanced&quot;, gvisor has given me the least troubles and is only 5% slower.<p>Kata
+    required significant adaptations but has become very stable. There are major impacts
+    around file access: the virtio fs file shares are quite slow, but you can mount
+    a real virtio block dev for any heavy file io. Its quite different from your typical
+    docker workflow though. Performance is about 50% slower for startup&#x2F;shutdown
+    but that is to be expected.<p>Users can of course &quot;feel&quot; the slowdown
+    on startup, there is an extra delay if you do a real-world use case when spawning
+    an agent. Allocating a disk so IO is not super slow and booting the microv adds
+    a noticeable delay. For gVisor, its nearly instant.<p>I use Kata mainly where
+    I want agents to have access to a full docker engine. Its the cleanest solution,
+    everything is contained in the VM and you get real docker inside, with no hacks.<p>1:
+    <a href="https:&#x2F;&#x2F;github.com&#x2F;egzo-ai&#x2F;egzo" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;egzo-ai&#x2F;egzo</a>'
+  score: 0
+  posted_at: '2026-12-23T21:08:50Z'
+- id: '51028926'
+  parent_id: '51028775'
+  author: matthewaveryusa
+  text: within the vm running the agent, if we’re doing secret injection with a mitm
+    proxy, how should that be isolated? meta muse puts the agent harness in a container
+    with mitm helpers outside the container but in the same sandbox vm,  microsandbox.dev
+    does the injection at the host level.  I haven’t seen 2 vms yet, but is that the
+    northstar? seems annoying to deploy vm tandems, is that why meta chose their architecture
+    as a pragmatic middle ground?
+  score: 0
+  posted_at: '2026-12-23T21:09:10Z'
+- id: '51028958'
+  parent_id: '51028849'
+  author: mmulqueen
+  text: Yes, absolutely. I evaluated Cloud Hypervisor and Firecracker and settled
+    on the former. Cloud Hypervisor is that much more featureful&#x2F;flexible and
+    Firecracker is deliberately narrow-purpose. From memory, Firecracker had no way
+    to allow nested KVM in its guests, whereas that works well in Cloud Hypervisor.<p>I
+    believe they both use the Rust VMM crates, so some of the implementation is shared.<p>This
+    is what I&#x27;m building if anyone&#x27;s interested <a href="https:&#x2F;&#x2F;github.com&#x2F;Method-B-Ltd&#x2F;ownenv"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;Method-B-Ltd&#x2F;ownenv</a>
+  score: 0
+  posted_at: '2026-12-23T21:12:26Z'
+- id: '51028966'
+  parent_id: '51028853'
+  author: SubiculumCode
+  text: Thank you. I appreciate your explanation. Seems like I should move to something
+    like this. I am only doing vanilla coding, but I think I should really stay on
+    top.
+  score: 0
+  posted_at: '2026-12-23T21:12:37Z'
+- id: '51028969'
+  parent_id: '51028083'
+  author: PufPufPuf
+  text: Shout out to Smolvm which is IMO a better option for sandboxing agents than
+    Firecracker. Among other benefits, it&#x27;s able to run a full k3s stack inside
+    the microVM.<p><a href="https:&#x2F;&#x2F;github.com&#x2F;smol-machines&#x2F;smolvm"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;smol-machines&#x2F;smolvm</a>
+  score: 0
+  posted_at: '2026-12-23T21:12:53Z'
+- id: '51028972'
+  parent_id: '51028926'
+  author: tptacek
+  text: Assuming we&#x27;re talking about untrusting multitenant workloads, the ball
+    game is minimizing shared kernel exposure. A conventional container (Docker, Podman)
+    is entirely reliant on the kernel protecting itself; you&#x27;re exposed to any
+    LPE triggerable inside the container, and those are quite common.<p>Virtualization
+    (Firecracker, QEMU) minimizes the amount of attack surface exposed in the shared
+    kernel --- it&#x27;s constrained down to KVM, which is a tiny fraction of the
+    whole kernel.<p>gVisor is in a weird in-between place, and that weird place is
+    entirely about trying to get the isolation benefit of KVM without requiring full
+    virtualization.
+  score: 0
+  posted_at: '2026-12-23T21:12:57Z'
+- id: '51028983'
+  parent_id: '51028836'
+  author: ushakov
+  text: 'i checked it out some time ago and it had a much higher cold start compared
+    to a microVM and only worked in Cloudflare Workers (vendor lock-in) with some
+    significant limitations like inability to run Docker containers or dynamically
+    resize the CPU and RAM.<p>disclaimer: i work on E2B'
+  score: 0
+  posted_at: '2026-12-23T21:14:16Z'
+- id: '51029000'
+  parent_id: '51028847'
+  author: watermelon0
+  text: "&gt; without the cost of bare metal<p>Doesn&#x27;t Firecracker at AWS still
+    use KVM? That would mean that there still is some minimal performance cost associated
+    to it, compared to bare metal."
+  score: 0
+  posted_at: '2026-12-23T21:16:07Z'
+- id: '51029003'
+  parent_id: '51028969'
+  author: tptacek
+  text: You can easily run K3s inside a Firecracker microvm. Firecracker doesn&#x27;t
+    care what you run inside it.<p>The big win with smolvm is that it&#x27;s optimized
+    (DX-wise) for developer laptops. Firecracker is more a serverside thing in practice.
+  score: 0
+  posted_at: '2026-12-23T21:16:23Z'
+- id: '51029011'
+  parent_id: '51029000'
+  author: tptacek
+  text: Nitro Sandboxes use totally different virtualization backend (still Firecracker
+    on the &quot;frontend&quot; of the hypervisor). It&#x27;s pretty neat.
+  score: 0
+  posted_at: '2026-12-23T21:16:52Z'
+- id: '51029021'
+  parent_id: '51028849'
+  author: tptacek
+  text: Cloud Hypervisor and Firecracker are basically the same thing (even at the
+    code level), except Cloud Hypervisor supports more hardware and Firecracker gets
+    security updates faster.
+  score: 0
+  posted_at: '2026-12-23T21:17:29Z'
+- id: '51029026'
+  parent_id: '51028696'
+  author: smashed
+  text: Under podman&#x2F;docker you can use a gVisor-based runtime (runsc).<p>It
+    replaces the internal part that actually starts the container (simplifying a bit).<p>Podman
+    defaults to crun, but can also use runc, which is the standard docker runtime.<p>I
+    think podman can use gvisor&#x2F;runsc, but it&#x27;s much less tested.<p>For
+    microvm&#x27;s you can use the kata runtime, which is kind-of like firecrackers
+    but for containers. Again, its well tested under docker and much less on podman.<p>Podman
+    also has a rootless mode, which uses all userland networking and does not require
+    any root access on the host, but it still exposes the host kernel directly, so
+    any privilege escalation bug in linux becomes a problem, like the recent Dirty
+    Wrap (among countless others).
+  score: 0
+  posted_at: '2026-12-23T21:17:56Z'
+- id: '51029058'
+  parent_id: '51028969'
+  author: ushakov
+  text: "*for sandboxing local agents<p>E2B is more oriented towards cloud-scale deployments
+    and Firecracker is the best in-class technology that has proven itself to be both
+    secure, reliable and fast.<p>meanwhile smolvm is built on top of libkrun, which
+    is primarily used by Linux enthusiasts and Podman.<p>disclaimer: I work at E2B"
+  score: 0
+  posted_at: '2026-12-23T21:21:12Z'
+- id: '51029071'
+  parent_id: '51028083'
+  author: MajesticHobo2
+  text: I chose KVM because I need my agents to run their own VMs inside the sandbox,
+    and you can&#x27;t do that inside gVisor.
+  score: 0
+  posted_at: '2026-12-23T21:22:21Z'
+- id: '51029089'
+  parent_id: '51028083'
+  author: idoma
+  text: I&#x27;ve been using Cloud Hypervisor [1] for my own sandboxes [2] and I&#x27;ve
+    found it to be far more flexible than both Firecracker and GVisor.<p>Nested virtualization
+    and having a full VM is really important for isolation, security, and actual users
+    (docker; VMs for tests or agents, android, and so on... it&#x27;s a long list).<p>Firecracker
+    is great, but you end up building out more than with Cloud Hypervisor. And I don&#x27;t
+    really think GVisor is a valid comparison to either rn since it&#x27;s so limited.
+    I&#x27;m not sure there are any pros of GVisor over other virtualization right
+    now.<p>[1] <a href="https:&#x2F;&#x2F;www.cloudhypervisor.org&#x2F;" rel="nofollow">https:&#x2F;&#x2F;www.cloudhypervisor.org&#x2F;</a><p>[2]
+    <a href="https:&#x2F;&#x2F;heaven.dev" rel="nofollow">https:&#x2F;&#x2F;heaven.dev</a>
+    if you&#x27;re interested
+  score: 0
+  posted_at: '2026-12-23T21:23:57Z'
+- id: '51029121'
+  parent_id: '51028083'
+  author: jonnycomputer
+  text: 'Here in slow land: how can I do something like run Jetbrains Air in a sandbox?
+    I do development on my mac, but I don&#x27;t like the idea of agents going to
+    town without the environment being constrained somehow. I&#x27;m surprised that
+    these IDEs don&#x27;t try to do this by default ...'
+  score: 0
+  posted_at: '2026-12-23T21:26:30Z'
+- id: '51029133'
+  parent_id: '51028898'
+  author: simcop2387
+  text: I think in this case it would be referring to the cost of bare metal for each
+    individual sandbox which really would add up very quickly.
+  score: 0
+  posted_at: '2026-12-23T21:28:06Z'
+- id: '51029140'
+  parent_id: '51028926'
+  author: smashed
+  text: Yes, I think a double VM approach is cumbersome and adds protection only against
+    a rogue agent which is not my main issue.<p>I&#x27;m mainly concerned about agents
+    accidently leaking secrets in logs or output, and then you have to detect it,
+    rotate it, and all the usual remediation. If the secret is never available to
+    the agent you don&#x27;t have to worry about that.<p>Then there&#x27;s the risk
+    of a rogue agent trying to break out of the sandbox and hack the mitm proxy. Frankly,
+    I&#x27;m not too worried about this one.. maybe I should?<p>The real problem with
+    these credentials injection is that agents can still be weaponized, since they
+    can <i>act</i> with the token. They just can&#x27;t see the value but they are
+    still fully authorized to use it. That&#x27;s the part where all the VMs and isolation
+    in the world is not quite helping you.
+  score: 0
+  posted_at: '2026-12-23T21:28:36Z'
+- id: '51029282'
+  parent_id: '51028083'
+  author: tomp
+  text: Use Firecracker.<p>I have a platform that can <i>migrate</i> full <i>running</i>
+    sandboxes between machines in &lt; 0.5s; I can literally stream Qwen 1.5b (on
+    a CPU) and it pauses for 2s while being moved (more than 0.5s because it uses
+    much more RAM).<p>Docker-in-Docker works. You can run a Linux Desktop! Plus battle-tested
+    by Amazon (AWS Lambda). Memory grows as needed, up to a maximum (which can be
+    adjusted dynamically).<p>Finally, less overhead than gVisor. If you run trusted
+    workloads, use bubblewrap instead for isolation.
+  score: 0
+  posted_at: '2026-12-23T21:42:58Z'
+- id: '51029432'
+  parent_id: '51029011'
+  author: dropbox_miner
+  text: Right. Firecracker still runs on the parent and implements the virtual devices
+    (vsock, virtio-blk, virtio-net), but it creates sandboxes through the Nitro Enclaves
+    driver instead of &#x2F;dev&#x2F;kvm. The Nitro Hypervisor enforces the CPU and
+    memory boundary.
+  score: 0
+  posted_at: '2026-12-23T21:55:34Z'
+- id: '51029472'
+  parent_id: '51029432'
+  author: tptacek
+  text: Regarding Nitro Hypervisors, in the immortal words of one of the great scholars
+    of Chicagoland, if you have the means, I highly recommend picking one up.<p>For
+    the rest of us, the choices are a little starker. :)
+  score: 0
+  posted_at: '2026-12-23T21:57:43Z'
+- id: '51029489'
+  parent_id: '51029140'
+  author: tptacek
+  text: What &quot;double VM&quot;? A container isn&#x27;t a VM. Your risk is a sequence
+    of agent turns that exploits an LPE to escape containment. The point of a VM is
+    to mitigate that risk.
+  score: 0
+  posted_at: '2026-12-23T21:58:44Z'
+- id: '51029526'
+  parent_id: '51028898'
+  author: dropbox_miner
+  text: 'you don&#x27;t need bare-metal iiuic... nitro sandboxes run on ordinary virtualized
+    instances (Intel, AMD, Graviton) per ec2&#x27;s docs: <a href="https:&#x2F;&#x2F;docs.aws.amazon.com&#x2F;AWSEC2&#x2F;latest&#x2F;UserGuide&#x2F;amazon-ec2-nitro-sandboxes.html"
+    rel="nofollow">https:&#x2F;&#x2F;docs.aws.amazon.com&#x2F;AWSEC2&#x2F;latest&#x2F;UserGuide&#x2F;amazon-e...</a>'
+  score: 0
+  posted_at: '2026-12-23T22:00:36Z'
+- id: '51029538'
+  parent_id: '51029282'
+  author: lukeify
+  text: What platform do you host on? My understanding is Firecracker can struggle
+    or have undefined functionality when running inside of an already virtualised
+    environment.
+  score: 0
+  posted_at: '2026-12-23T22:01:45Z'
+- id: '51029567'
+  parent_id: '51029133'
+  author: woofle
+  text: Not for each individual sandbox, exactly. The metal cost is that if you want
+    to run a single 2GB&#x2F;1vCPU VM using non-nested KVM, you need to pay for an
+    entire metal server (&gt;$2&#x2F;hr). With nitro sandboxes, you can run a non-nested
+    VM from a much smaller virtualized instance that could cost closer to $0.05&#x2F;hr.
+  score: 0
+  posted_at: '2026-12-23T22:04:31Z'
+- id: '51029632'
+  parent_id: '51029003'
+  author: ignoramous
+  text: '&gt; <i>smolvm is that it&#x27;s optimized for developer laptops ... Firecracker
+    is more a serverside thing in practice.</i><p>(for those unaware) ... Firecracker
+    itself was forked from crosvm, built for (ChromeOS) laptops. <a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=22360232">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=22360232</a>'
+  score: 0
+  posted_at: '2026-12-23T22:08:41Z'
+- id: '51029662'
+  parent_id: '51029489'
+  author: smashed
+  text: I might have misunderstood it, but the grand-parent comment I was replying
+    to talked about some sandboxing approaches that do credential injection inside
+    the same security context as the agent, and some doing it on the the host.<p>The
+    double VM approach would be linking the agent VM to a credential injection proxy
+    that is also in a VM.<p>Personally I run the credential injection proxy in a normal
+    container and the agent in a kata container with no way out except the proxy.
+    No default route, no dns.<p>(so technically I&#x27;m doing credential injection
+    on the host, since a container is not a vm)
+  score: 0
+  posted_at: '2026-12-23T22:10:55Z'
+- id: '51029839'
+  parent_id: '51028083'
+  author: m4r1k
+  text: I recently posted about gVisor vs. MicroVM in Agent Substrate on Medium (full
+    disclosure, I work at Google Cloud). Comparing performance and capabilities.<p><a
+    href="https:&#x2F;&#x2F;medium.com&#x2F;google-cloud&#x2F;on-agent-substrate-with-gvisor-and-microvm-0d25fb2bc836"
+    rel="nofollow">https:&#x2F;&#x2F;medium.com&#x2F;google-cloud&#x2F;on-agent-substrate-with-gvis...</a>
+  score: 0
+  posted_at: '2026-12-23T22:22:55Z'
+- id: '51029972'
+  parent_id: '51028083'
+  author: Sinidir
+  text: |-
+    My own numbers from building my ai factory. Executing Tests for a python app with 4 workers in parallel:<p>R  805-test suite, 4 parallel workers, median of interleaved runs:<p><pre><code>    runc (no sandbox)          23 s   baseline
+        gVisor (best tuning)    47-61 s   2-2.6x slower
+        Kata microVM               33 s   +44%
+        Kata + THP + file cache    26 s   +25%
+    </code></pre>
+    gVisor had too high overhead. I removed it and use Kata for MicroVms now. Has better isolation with guest kernel as well.<p>I also use ironproxy as the only way out of the sandbox. It substitutes auth tokens and the agent in the sandbox only has placeholders. Also blocked mcp for the claude requests because it blows a huge hole into the security boundary. You can basically make requests to any server using it.
+  score: 0
+  posted_at: '2026-12-23T22:32:32Z'
+- id: '51030019'
+  parent_id: '51028083'
+  author: darkteflon
+  text: We use firecracker in prod (on E2B) for agent sandboxes and have been very
+    happy. The local development story, though, is … well, missing entirely.<p>Do
+    people have views on whether smolvm is a reasonable proxy for firecracker for
+    local development purposes? Or entirely misleading?
+  score: 0
+  posted_at: '2026-12-23T22:35:45Z'
+- id: '51030083'
+  parent_id: '51028687'
+  author: jbellis
+  text: 'I&#x27;ve been completely happy with simple rootless podman just because
+    I don&#x27;t host agents that are actively attacking me &#x2F; trying to escape.
+    Am I not being sufficiently imaginative?<p>ETA: From the comments here, it sounds
+    like most people interested in Firecracker are hosting multi-tenant workloads,
+    which I am not doing. I&#x27;m just trying to give my own agents the freedom to
+    install things without scribbling all over my host filesystem.'
+  score: 0
+  posted_at: '2026-12-23T22:41:01Z'
+- id: '51030090'
+  parent_id: '51030083'
+  author: tptacek
+  text: For your own workloads, no. For multitenant workloads coming from your partners
+    and customers, yes.
+  score: 0
+  posted_at: '2026-12-23T22:41:30Z'
+- id: '51030106'
+  parent_id: '51029538'
+  author: tomp
+  text: 'AWS vCPUs (non-metal instances).<p>I didn&#x27;t have any problems yet, except
+    one: vCPUs _inside of_ my AWS machine are limited to 64 (for a 8-vCPU instance).
+    Metal instances don&#x27;t have this limitation, I&#x27;ve run 100k microVMs on
+    them.'
+  score: 0
+  posted_at: '2026-12-23T22:43:02Z'
+- id: '51030130'
+  parent_id: '51028083'
+  author: szmateusz
+  text: For my project I use podman+landlock as firecracker brakes many things when
+    AI agent had to workin inside it. That&#x27;s my experience
+  score: 0
+  posted_at: '2026-12-23T22:44:44Z'
+- id: '51030217'
+  parent_id: '51028926'
+  author: mmulqueen
+  text: The workload itself is a special risk because it&#x27;s arbitrary code, so
+    you need strong isolation there.<p>But supporting services like the MITM proxy
+    are much lower risk because you trust their code. You&#x27;d need a remotely exploitable
+    vulnerability in the proxy service before you could even try to attack the rest
+    of the host. So you can run them on the host with as low privs as possible and
+    hardened with something like AppArmor.<p>Even if you wanted to run as many of
+    the supporting services as possible in VMs, you&#x27;d still have some risk from
+    the host handling networking, disks and such for the VMs.
+  score: 0
+  posted_at: '2026-12-23T22:52:43Z'
+- id: '51030331'
+  parent_id: '51028926'
+  author: Alexander9
+  text: Many people do have the tandem service - but note what it is:<p>It just needs
+    to have api keys and make requests and send results to the VM to run<p>You can
+    just have one service for all your VMs, it can be a simple server. You can use
+    cloudflare
+  score: 0
+  posted_at: '2026-12-23T23:01:38Z'
+- id: '51030353'
+  parent_id: '51029839'
+  author: tehlike
+  text: did agent substrate support memory sharing across different vms? in a c-o-w
+    way.
+  score: 0
+  posted_at: '2026-12-23T23:03:30Z'
+- id: '51030434'
+  parent_id: '51028687'
+  author: otterley
+  text: "&gt; nested KVM is materially more dangerous than plain old KVM.<p>Can you
+    elaborate on this?"
+  score: 0
+  posted_at: '2026-12-23T23:09:11Z'
+- id: '51030448'
+  parent_id: '51030019'
+  author: ushakov
+  text: hey, could you elaborate what exactly is missing?<p>we offer a local single-node
+    dev environment that runs via k8s or Docker Compose:<p><a href="https:&#x2F;&#x2F;github.com&#x2F;e2b-dev&#x2F;runtime"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;e2b-dev&#x2F;runtime</a>
+  score: 0
+  posted_at: '2026-12-23T23:10:30Z'
+- id: '51030577'
+  parent_id: '51030019'
+  author: binsquare
+  text: Entirely reasonable, I designed it with local in mind.<p>Speaking as the maintainer
+    of smolvm, I worked with firecracker in AWS and that local experience was the
+    bane of my existence for many years.
+  score: 0
+  posted_at: '2026-12-23T23:24:14Z'
+- id: '51030580'
+  parent_id: '51028775'
+  author: szmateusz
+  text: You have to remember BEFORE what you want to &quot;isolate&#x2F;secure&quot;
+    your agent. If your agent is commiting a code to repo, and this repo may be run
+    outside firecracker by another agent&#x2F;person&#x2F;team&#x2F;whatever, then
+    firecracker protects only against this agent actions on this specific host. However,
+    still, malicious code can be executed in another environment or even in the same
+    system, but not inside firecracker.
+  score: 0
+  posted_at: '2026-12-23T23:24:26Z'
+- id: '51031076'
+  parent_id: '51028922'
+  author: sureglymop
+  text: Curious, what about cloud hypervisor? That&#x27;s what I&#x27;ve been building
+    my hardened OCI runtime around.
+  score: 0
+  posted_at: '2026-12-24T00:15:36Z'
+- id: '51031099'
+  parent_id: '51030434'
+  author: woofle
+  text: Not the parent commenter, but there have been some CVEs that explicitly affected
+    nested KVM guests, for example <a href="https:&#x2F;&#x2F;github.com&#x2F;V4bel&#x2F;Januscape"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;V4bel&#x2F;Januscape</a>.
+  score: 0
+  posted_at: '2026-12-24T00:18:44Z'
+- id: '51031110'
+  parent_id: '51030434'
+  author: zamalek
+  text: Nested KVM has been the source of more vulns in the past $time. All kernel
+    from what I can tell, but the fix was to disable it at the hardware levels (as
+    the affected kernel code goes completely silent).
+  score: 0
+  posted_at: '2026-12-24T00:19:28Z'
+- id: '51031144'
+  parent_id: '51031076'
+  author: smashed
+  text: Nothing wrong with it.<p>I built my approach around docker using a docker
+    compose inspired spec file.<p>Kata microvms was the natural fit. I&#x27;ll look
+    into how other microvms can fit in the model but I doubt it fits well.
+  score: 0
+  posted_at: '2026-12-24T00:24:04Z'
+- id: '51031328'
+  parent_id: '51028083'
+  author: epolanski
+  text: I just spin throwaway vms in the cloud.
+  score: 0
+  posted_at: '2026-12-24T00:44:00Z'
+- id: '51031356'
+  parent_id: '51028836'
+  author: epolanski
+  text: Same here, sure, not the best startup time, but it tends to be a small fraction
+    of the total time anyway.<p>My biggest grip is hardware.
+  score: 0
+  posted_at: '2026-12-24T00:46:58Z'
+- id: '51031363'
+  parent_id: '51028847'
+  author: thepace
+  text: 'I am currently using gVisor in a regular VPS VM. Can I use Nitro in its place?
+    Firecracker was not feasible because of lack of baremetal access. Are there any
+    authoritative resource to learn more about Nitro sandbox. I found following on
+    a quick search:<p><a href="https:&#x2F;&#x2F;github.com&#x2F;firecracker-microvm&#x2F;firecracker&#x2F;blob&#x2F;main&#x2F;docs&#x2F;nitro-sandboxes&#x2F;README.md"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;firecracker-microvm&#x2F;firecracker&#x2F;blob&#x2F;main...</a><p>Update:
+    Nitro seems to be applicable only if you are using AWS.'
+  score: 0
+  posted_at: '2026-12-24T00:47:35Z'
+article:
+  url: https://e2b.dev/resources/firecracker-vs-gvisor-for-ai-agent-sandboxes
+  title: Firecracker vs. gVisor for AI Agent Sandboxes | E2B
+  fetch_status: success
+  content: |-
+    [All resources](/resources)
+
+    ![E2B logo above the headline Firecracker vs. gVisor for AI Agent Sandboxes, with Firecracker vs. gVisor in orange, over a grey dithered pattern on black](/_next/image?url=%2Fstatic%2Fthumbnail-02a2a299.png&w=3840&q=90&dpl=dpl_FugLtT9TuSZJ4F21usYASk8rdvSg)
+
+    An AI agent that starts databases, runs test suites and builds Docker images needs its own Linux kernel. Firecracker provides a separate kernel for every sandbox. gVisor is the better choice for an agent with a fixed, tested toolchain. gVisor also runs on cloud VMs without KVM and gives the sandbox access to an NVIDIA GPU.
+
+    [E2B](https://e2b.dev/) runs one Firecracker microVM per sandbox, giving each agent its own Linux machine. An agent inside it can install packages and start a Docker Compose stack without the Docker configuration gVisor requires. E2B pauses a sandbox during a task and resumes it with its memory intact.
+
+    Firecracker and gVisor isolate agent code from the host kernel in different ways. A Firecracker microVM gives each sandbox a Linux kernel isolated by hardware virtualization. gVisor gives each container a user-space kernel written in Go that answers system calls in place of the host kernel.
+
+    Firecracker is the better fit in these cases.
+
+    - The agent runs Docker, Docker Compose or system services inside the sandbox.
+    - The toolchain changes from task to task, so no one can test it against a runtime in advance.
+    - The agent needs kernel features gVisor does not implement, such as ext4 and other block-device filesystems, or KVM itself.
+
+    gVisor is the better fit in these cases.
+
+    - The platform is Kubernetes, and isolation should be a RuntimeClass rather than a new orchestrator.
+    - The hosts are cloud VMs without KVM access. gVisor's default platform runs there. Firecracker does not, except on AWS, where it can launch Nitro Sandboxes instead of KVM guests, though those cannot be paused or snapshotted.
+    - The sandbox needs an NVIDIA GPU in production today. gVisor supports one through nvproxy, while Firecracker's VFIO GPU passthrough is still a developer preview and cannot be combined with snapshots.
+
+    ## How Firecracker isolates
+
+    [Firecracker](https://firecracker-microvm.github.io/) is a virtual machine monitor written in Rust. It uses Linux KVM to run microVMs, and each microVM boots its own guest Linux kernel. Code in the sandbox makes its system calls to that guest kernel, never to the host's.
+
+    Firecracker’s [design document](https://github.com/firecracker-microvm/firecracker/blob/main/docs/design.md) treats every guest vCPU as running hostile code from its first instruction and contains that code in two layers. KVM and the Firecracker virtualization boundary form the first. The second layer confines the Firecracker process with seccomp filters, which Firecracker installs by default, with cgroups and namespaces, and with the jailer. The jailer sets up a chroot and drops privileges before it starts Firecracker as an unprivileged process. The [production host guide](https://github.com/firecracker-microvm/firecracker/blob/main/docs/prod-host-setup.md) asks operators to start every microVM through the jailer, or under process limits at least as strict, and to give each tenant its own Firecracker process.
+
+    Firecracker keeps its device model small by design. The guest sees virtio devices for network, block storage, vsock, entropy, pmem and memory ballooning or hotplug, plus a serial console and a partial keyboard controller that exists only to reset the VM. Devices attach over MMIO by default. Version [1.13.0](https://github.com/firecracker-microvm/firecracker/releases/tag/v1.13.0) added an optional PCI transport behind the `-⁠-⁠enable-⁠pci` flag, and version 1.16.0 added PCI hotplug of virtio devices as a [developer preview](https://github.com/firecracker-microvm/firecracker/blob/main/docs/device-hotplug.md). Version [1.19.0](https://github.com/firecracker-microvm/firecracker/releases/tag/v1.19.0) adds [VFIO passthrough](https://github.com/firecracker-microvm/firecracker/blob/main/docs/device-passthrough.md) of physical PCI devices, GPUs among them, also as a developer preview. Passthrough requires the PCI transport and a KVM host, and a VM cannot be snapshotted while a device is attached.
+
+    Firecracker does no network filtering of its own. Operators must enforce egress rules on the host. [Firecracker vs QEMU](/resources/firecracker-vs-qemu) compares this design with a general-purpose hypervisor.
+
+    ## How gVisor isolates
+
+    [gVisor](https://gvisor.dev/docs/architecture_guide/intro/) calls itself an application kernel. Its core, the Sentry, is a from-scratch Go reimplementation of the Linux system call interface, memory management and filesystems, and it runs in user space. Every system call the sandboxed program makes goes to the Sentry instead of the host kernel.
+
+    gVisor also confines the Sentry. Its [security model](https://gvisor.dev/docs/architecture_guide/security/) says no system call passes straight through to the host. The Sentry may make only a small set of host calls, and that set leaves out creating sockets and opening files unless host networking or directfs is turned on. The Gofer, a separate and slightly more trusted process, manages files and hands the sandbox file descriptors on request. The Sentry also runs its own network stack. gVisor’s [contributing rules](https://github.com/google/gvisor/blob/master/CONTRIBUTING.md) keep unsafe Go to files ending in `_unsafe.go` and ban CGo, and the Sentry is fuzzed continuously.
+
+    A gVisor platform determines how the Sentry intercepts system calls. [Systrap](https://gvisor.dev/docs/architecture_guide/platforms/), the default since mid-⁠2023, uses seccomp's `SECCOMP_RET_TRAP` to make the host kernel deliver each system call to gVisor as a signal. Systrap works inside a VM and on machines without virtualization support. The KVM platform lets the Sentry act as both guest kernel and VMM and runs best on bare metal. The older ptrace platform is no longer supported.
+
+    gVisor ships as `runsc`, an OCI runtime that Docker, containerd and Kubernetes can use in place of runc.
+
+    Plain containers and Kata Containers are the two common alternatives. A plain container runs directly on the host kernel, isolated only by namespaces, cgroups and seccomp, which gVisor's docs say leaves a workload "one system call away from host compromise." [Kata Containers](https://katacontainers.io/) keeps the container interface and starts each container in a lightweight VM, with QEMU, Cloud Hypervisor or Firecracker as the VMM.
+
+    ## Firecracker vs gVisor at a glance
+
+    Firecracker gives the agent a full Linux kernel and requires KVM. gVisor runs without KVM and supports NVIDIA GPUs, but it implements only part of the Linux system call interface. The table describes the open-source projects as their own documentation stood on December&nbsp;16,&nbsp;2026, not any provider's configuration.
+
+    | | Firecracker | gVisor |
+    | --- | --- | --- |
+    | Isolation boundary | [Hardware virtualization through KVM](https://github.com/firecracker-microvm/firecracker/blob/main/docs/design.md), with a separate guest Linux kernel per sandbox. | [A user-space kernel](https://gvisor.dev/docs/architecture_guide/intro/), the Sentry, that implements Linux system calls; no guest kernel. |
+    | Host exposure | KVM, [the VMM's virtio devices](https://github.com/firecracker-microvm/firecracker/blob/main/docs/design.md) and the host paths behind them, such as TAP networking; the VMM itself runs under seccomp, cgroups and namespaces. | The Sentry's [short list of host system calls](https://gvisor.dev/docs/architecture_guide/security/), file access through the Gofer or directfs, and [NVIDIA driver ioctls when nvproxy is on](https://gvisor.dev/docs/user_guide/gpu/). |
+    | Start time | [Up to 125&nbsp;ms](https://github.com/firecracker-microvm/firecracker/blob/main/SPECIFICATION.md) from the InstanceStart API call to guest `/sbin/init`, with 1&nbsp;vCPU, 128&nbsp;MiB, a minimal kernel and ro
+  error:
+  fetched_at: '2026-12-24T01:13:43Z'
+archived_at: '2026-12-24T01:13:47Z'

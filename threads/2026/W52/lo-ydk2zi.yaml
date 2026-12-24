@@ -1,0 +1,170 @@
+---
+post:
+  id: lo-ydk2zi
+  source: lobsters
+  title: why c can get away with incomplete arrays being a "real type" but hare can't
+  url: https://sebsite.pw/w/20260910-incompletearrays.html
+  hn_url: https://lobste.rs/s/ydk2zi
+  score: 12
+  author: seb
+  posted_at: '2026-12-23T05:12:05Z'
+  fetched_at: '2026-12-24T01:13:47Z'
+  article_url: https://sebsite.pw/w/20260910-incompletearrays.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-24T01:13:53Z'
+  raw_comment_count: 4
+  tags:
+  - c
+  - plt
+comments:
+- id: lo-bvwq82
+  parent_id: '0'
+  author: danilafe
+  text: |-
+    This was an interesting article but I'm not sure I understand how it answers the titular question. Incomplete arrays can be a "real type" because C has type unification / compatibility rules, while Hare doesn't? In that case, the [_] arbitrary-length array types used to be a real concrete thing? What sorts of bugs did this cause?
+    I do wonder what purpose incomplete array types serve in C besides the initializer special case. When might you want to forward declare an array but later refine its size? Not for typedefs, since it's a value. Not for sizeof, since it's incomplete. Not for macros, since those are dynamically scoped. Not for externs due to the 1-element thing. Not in function signatures, since I'd have to write my API assuming an arbitrary element pointer. How does later refining the size help me, ever?
+    Edit: I suppose to arbitrary-sized arrays to the tails of structs.
+  score: 3
+  posted_at: '2026-12-23T05:42:12Z'
+- id: lo-mj5vys
+  parent_id: '0'
+  author: seb
+  text: |-
+    This was an interesting article but I'm not sure I understand how it answers the titular question. Incomplete arrays can be a "real type" because C has type unification / compatibility rules, while Hare doesn't? In that case, the [_] arbitrary-length array types used to be a real concrete thing? What sorts of bugs did this cause?
+
+    it used to be possible to write a type like [_]int anywhere any other type (like [4]int) could be written. usage of [_] outside of an initializer used to sometimes cause bugs like assertion failures and compiler aborts in some cases, or just weird unintuitive error messages, since nothing was really equipped to handle such a type, nor was it specified or even clear how it should behave. nothing particularly interesting; it was just a place where the language was underspecified and so the implementation was incomplete and rough around the edges.
+    hare doesn't have type compatibility rules like c, but it has other mechanisms like type assignability, result type reduction, and type promotion. none of those are particularly relevant to the topic of this article though, so i didn't bother mentioning them.
+    the point i was trying to make was that c's incomplete arrays are designed to work with aspects of c's type system and language semantics that don't apply to hare, so we have to implement the functionality a little differently.
+    for context, an earlier draft version of this post was originally written alongside the commit i wrote to implement this change, in order to convince the other maintainers that this was the right decision (since at the time it was unclear how and where [_] should be allowed and how it should behave). but then i accidentally wrote a lot about c and realized this would be interesting as a standalone blog post.
+  score: 2
+  posted_at: '2026-12-23T07:30:16Z'
+- id: lo-lcpwbu
+  parent_id: '0'
+  author: muvlon
+  text: |-
+    I think this decision is the right one for hare. I don't know the language well but the reasoning checks out.
+    FWIW, Rust arrived at a similar design. For example, [i32; 3] is a "real type", while [i32; _] is not. The latter can still be used in bindings and such, provided that the length can actually be deduced. It goes a bit further than that, you can also have [_; 3] which gives the length but leaves the item type up to deduction, or [_; _] which means both are to be deduced. It also works for generic library types, e.g. Vec<_> is  Vec of something, please deduce the type.
+  score: 4
+  posted_at: '2026-12-23T08:27:55Z'
+- id: lo-dh5l8v
+  parent_id: '0'
+  author: Quin
+  text: extern is actually a pretty good example. The one-element thing only applies
+    to tentative definitions, so extern const unsigned char data[]; in a header is
+    perfectly fine. One particularly useful application of this is embedding arbitrary
+    binary resources into a program. You can have a generated translation unit containing
+    the actual array definition and a const size_t data_len = sizeof(data);, and a
+    handwritten header declaring both. The resource can change size as often as it
+    likes without requiring you to regenerate the header or recompile anything that
+    includes it. I think the article somewhat conflates external linkage with tentative
+    definitions here.
+  score: 4
+  posted_at: '2026-12-23T16:05:23Z'
+article:
+  url: https://sebsite.pw/w/20260910-incompletearrays.html
+  title: why c can get away with incomplete arrays being a "real type" but hare can't
+  fetch_status: success
+  content: "# why c can get away with incomplete arrays being a \"real type\" but
+    hare can't\n\nthis is an array declaration in c:\n\n    int foo[4];\n\nhere it
+    is with an initializer:\n\n    int foo[4] = { 1, 2, 3, 4 };\n\nif you have an
+    initializer, you can omit the length in the brackets, to allow the length to be
+    inferred:\n\n    int foo[] = { 1, 2, 3, 4 };\n\nthis is an array declaration in
+    hare:\n\n    let foo: [4]int = [1, 2, 3, 4];\n\nhare allows you to do the same
+    thing, by replacing the number with an underscore:\n\n    let foo: [_]int = [1,
+    2, 3, 4];\n\nin hare terminology, `[_]T` is a **context-defined** array type.
+    for a long time, these were allowed anywhere other types were allowed, and so
+    they were the source of a lot of bugs. in the next release (or right now on master)
+    version 26.3, this has been changed: `[_]T` is now only allowed in the grammar
+    for declarations and bindings. that is, `[_]T` is no longer a \"real\" type, as
+    it never should've been to begin with.\n\nin the future we may allow `[_]T` to
+    appear in more places. for example, we may allow multidimensional context-defined
+    arrays (`[_][_]T`), nested context-defined arrays (`*[_]T`), or allowing them
+    to appear in places like cast expressions (`[1, 2, 3]: [_]u8`). which of these
+    (if any) are allowed in the future remains to be seen, but they'll need to be
+    treated as special cases, because again, `[_]T` isn't a real type.\n\nhowever,
+    in c, `T []` _is_ a \"real\" type; it's not a syntax thing. that's kinda odd,
+    right? why don't incomplete array types (as they're called in c) cause bugs? why
+    can't hare just copy what c does?\n\nin this post, i'll show that hare _can't_
+    copy c here, because hare's type system is fundamentally different from c's (at
+    least in this regard). c's incomplete arrays behave very differently from hare's
+    context-defined arrays.\n\n## what does c do?\n\nc has a notion of **incomplete
+    types**. incomplete arrays are one such example, but another example is forward
+    declarations of structs and unions:\n\n    struct foo; // `struct foo` is an incomplete
+    type\n    struct foo { int x; }; // now the type is completed\n\nas a special
+    case, `void` is an incomplete type which can't be completed.\n\nincomplete types
+    don't have a known size, so you can't allocate any storage for a declaration with
+    such a type:\n\n    struct foo;\n    struct foo bar; // error: struct foo is incomplete\n
+    \   void x; // error: void is incomplete\n\nhowever, they can be completed later
+    in the translation unit. consider these declarations in file scope:\n\n    char
+    x[];\n    char x[3];\n\n`char []` and `char [3]` are distinct types, but they're
+    **compatible** types. so when `x` is redeclared, its type is changed to the **composite
+    type** , which in this case is `char [3]`. here's some more examples:\n\n    char
+    y[3];\n    char y[]; // no change: y's type is `char [3]`\n    \n    // this also
+    applies across other declarators\n    // pointer to function (pointer to array)
+    returning pointer to array\n    int (*(*x)(int (*)[3]))[];\n    int (*(*x)(int
+    (*)[]))[3];\n    // x's type is adjusted to `int (*(*)(int (*)[3]))[3]`\n\nincomplete
+    arrays have a special case though: if the initializer is a compound literal or
+    a string literal, then the binding's type is _adjusted_ to a complete array type
+    after the declaration is completed. so in this declaration:\n\n    int foo[] =
+    { 1, 2, 3, 4 };\n\n`foo`'s type is `int [4]`, _not_ `int []`. here, check this
+    out:\n\n    size_t x[] = {\n    \t// error: x's type is int [], so you can't take
+    its size\n    \tsizeof(x)\n    };\n    return sizeof(x); // ok: x's type is now
+    `int [4]`\n\none other special case is that, if a declaration of an incomplete
+    array has external linkage, for the purpose of allocating storage it's treated
+    as though it had exactly one element:\n\n    char x[]; // allocates 1 byte of
+    storage, as if it were `char [1]`\n\ngcc and clang will both warn about this though.
+    even though it's standard and well-defined behavior, it's kinda unintuitive that
+    this doesn't error out.\n\nbut yeah, incomplete arrays are pretty much stand-ins
+    for arrays without a known size. the initializer special case exists because,
+    well, if you're initializing it, then the size _is_ known, so the type is adjusted
+    for you. but that's just a special case. there's other valid places you may use
+    an incomplete array type:\n\n    extern char x[]; // externally defined array
+    with unknown length\n    typedef char (*T)[]; // pointer to incomplete array\n\none
+    notable thing here is that `int [][]` is _not_ valid, because you can't have an
+    array of an incomplete type! so when inferring the length of a multidimensional
+    array, only the outermost array length can be inferred.\n\n## what does hare do?\n\nwhen
+    declaring an array with a context-defined length, its length is inferred before
+    the binding is inserted into scope. the binding's type is an array with the inferred
+    length:\n\n    let x: [_]int = [1, 2, 3, 4];\n    // x's type is [4]int\n\nunlike
+    in c, bindings aren't inserted into scope until after their initializer is complete,
+    so `x` can't be accessed within its own initializer.\n\nand... that's it!\n\n##
+    here's why we can't copy c\n\nhare doesn't have incomplete types, nor do we have
+    any equivalent for \"compatible\" or \"composite\" types, so we can't piggyback
+    off of c's semantics. context-defined arrays truly are a special case, so they
+    don't cleanly fit into hare's type system. we'd need to add special type deduction
+    semantics just for context-defined arrays in order to mimick c's behavior.\n\nit's
+    worth noting that c's incomplete arrays are much more similar to hare's **unbounded
+    arrays** than to context-defined arrays. the initializer special case means that
+    incomplete arrays can be used to infer the type of a declaration, but that's just
+    a special case. unlike c, which combines array length inference and unbounded
+    arrays into the same type, hare has a dedicated unbounded array type:\n\n    let
+    x: *[*]int = &foo; // pointer to unbounded array\n\nso the earlier `extern char
+    x[]` c example would look like this in hare:\n\n    let x: [*]c::char;\n\n(note
+    that hare doesn't have an `extern` keyword; top-level declarations without an
+    initializer have the same behavior as c's `extern`.)\n\nhere's another example.
+    here's a declaration in c:\n\n    struct foo {\n    \tint x;\n    \tchar y[];\n
+    \   };\n\nand here it is in hare:\n\n    type foo = struct {\n    \tx: int,\n
+    \   \ty: [*]u8,\n    };\n\nboth c and hare have a special case for **flexible
+    arrays** as the last member of a struct. they actually have slightly different
+    behavior (in hare the type has undefined size and can't be stack allocated, but
+    in c the last field is just ignored for a lot of operations), but that's out of
+    scope of this post. i'll probably write about it sometime in the future though
+    ;)\n\n## VLAs\n\nin addition to array types with known constant size and incomplete
+    arrays, c also has variable-length arrays, or VLAs.\n\n    int x[n]; // size isn't
+    known at compile-time, but it's still a complete type!\n\nthese are relevant because
+    there's actually two kinds of VLAs: VLAs with a specified (known) size, and VLAs
+    with an **unspecified** size, which are denoted with `[*]`. the latter are only
+    allowed in the type of a parameter in a function type or declaration (but notably
+    _not_ a function definition; i'll explain why in a sec), or, as of c2y, in a `_Generic`
+    case.\n\n    // parameter `x` is a pointer to a VLA with unspecified size\n    int
+    f(int (*x)[*]);\n\ndon't get confused: these share the same syntax as hare's unbounded
+    arrays, but they're completely unrelated.\n\nVLAs with unspecified size are notable
+    because, unlike incomplete arrays, they're always complete types, meaning that
+    they can be used as the element type of another array type. so, under certain
+    circumstances, it actually _is_ possible in c to denote an array of an array with
+    unknown (actually \"unspecified\" but whatever) size, by once again taking advantage
+    of type compatibility (composite type) rules:\n\n    void f(int (*)[*][*]);\n
+    \   void f(int (*)[*][3]);\n    void f(int (*)[3][*]);\n    // f's type is `void"
+  error:
+  fetched_at: '2026-12-24T01:13:53Z'
+archived_at: '2026-12-24T01:13:53Z'

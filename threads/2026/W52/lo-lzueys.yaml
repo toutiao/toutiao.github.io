@@ -1,0 +1,124 @@
+---
+post:
+  id: lo-lzueys
+  source: lobsters
+  title: 'Bloom: a (wip) design language for agentic development'
+  url: https://smallcultfollowing.com/babysteps/blog/2026/12/22/bloom/
+  hn_url: https://lobste.rs/s/lzueys
+  score: 12
+  author: rsaarelm
+  posted_at: '2026-12-23T05:29:27Z'
+  fetched_at: '2026-12-24T01:13:47Z'
+  article_url: https://smallcultfollowing.com/babysteps/blog/2026/12/22/bloom/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-24T01:13:54Z'
+  raw_comment_count: 0
+  tags:
+  - building-ai-tooling
+  - plt
+comments: []
+article:
+  url: https://smallcultfollowing.com/babysteps/blog/2026/12/22/bloom/
+  title: 'Bloom: a (wip) design language for agentic development · baby steps'
+  fetch_status: success
+  content: "This post presents experimental ideas for a new project of mine, [**Bloom**](https://github.com/bloom-language/bloom).
+    These ideas are very early: Bloom isn’t yet something you can try out yourself,
+    though I hope to have the first working prototype very soon. The idea is to create
+    a new kind of programming language, which I call a **design language** , for use
+    with agentic development.\n\n## Bloom’s goal: vibe coding without surprise\n\n>
+    “What I wanted to do was to get away from programming as a kind of black art and
+    make it possible for people who had problems to solve to write down their problems
+    in a language that was natural to them.” — John Backus, creator of Fortran\n\nIn
+    some sense, the goal of a _design language_ like Bloom is precisely the same as
+    the goal of every programming language ever: to let you specify what you want
+    your program to do.\n\nBut the _way_ that Bloom goes about it is quite different.
+    A traditional programming language, ultimately, specifies _how_ a computation
+    is done. For an imperative programming language like Rust, the language specifies
+    quite a lot of detail, with a clear mapping to machine instructions. But even
+    a declarative language like Prolog or Haskell ultimately maps to a kind of “virtual
+    machine” that is doing the computation in a deterministic way (the implementation
+    of that machine in terms of a standard computer can leave a lot of room).\n\nBloom,
+    as a _design language_, is different. It is _intentionally incomplete_. Bloom
+    programs are meant to be _partial specifications_, where you say what you want,
+    and the agent fills in the gaps. Initially you should be able to move quickly,
+    basically vibe coding. But as you get a crisp idea of what you want, you should
+    be able to get as precise as you want to be, down to the level of writing specific
+    data structures or even actual code.\n\nThe feeling I am going for is this: Bloom
+    is the language that you and your agent use to agree on the design of your project.
+    The design is expressed in whatever notation is most natural. You shouldn’t have
+    to open the code, but if you do, you shouldn’t be surprised by what you find there.\n\n##
+    But aren’t agents going to write all the code anyway?\n\nMaybe you’re thinking:
+    “that’s quaint, you think people are going to write code vs just prompting”. After
+    all, working with an agent, it is possible to give a high-level specification
+    and get something workable as a result. [“The hottest new programming language
+    is English”](https://x.com/karpathy/status/1617979122625712128?lang=en) is a sentence
+    I’ve heard more than once.\n\nMyself, I don’t buy it – at least, not entirely.
+    I think it’s true that “coding is dead”, but only if you interpret coding in the
+    narrowest of ways, e.g., “typing”. If you look at coding more broadly – perhaps,
+    as _software engineering_ – then I think it’s more alive than ever.\n\nMy friend
+    Dave Herman posted an [awesome thread on Bluesky the other day](https://bsky.app/profile/dherman.dev/post/3n54fg2h2ck2b)
+    that basically nailed it (emphasis mine):\n\n> But the space of possible software
+    behaviors is infinite. No matter how good AI gets at producing software, the chances
+    of it guessing what we want without engaging with humans to clarify our requirements
+    are literally infinitesimal.\n> \n> What does that engagement look like? Call
+    it what you want: coding, programming, software development, software engineering…
+    **it’s working backwards from understanding the needs of humans to derive precision
+    about the behavior of the software that meets those needs.**\n\nAnd I recently
+    saw a [blog post by an old Rustacean alumna, Lindsey Kuper](https://decomposition.al/blog/2026/12/15/some-final-thoughts-for-the-students-in-my-grad-pl-class/),
+    saying something quite similar (emphasis mine):\n\n> Now, why should we care about
+    any of this when LLMs can apparently generate good-enough software? Why study
+    PL at all?\n> \n> Well, on one level, when folks realize that they don’t want
+    to live in a world where natural language is the only interface to computation,
+    we PL people will still be here, and we can help them create good abstractions,
+    and who knows, maybe that’s actually a golden opportunity to shed some of the
+    bad PL baggage of the last fifty years. **And if we do want machines generating
+    code for us, then specification, which has always been hard, is going to be more
+    important than ever, which means that understanding type systems is more important
+    than ever.**\n\nLindsey’s last sentence, about _specification_, is precisely the
+    problem that Bloom is targeting.\n\n## Bloom programs declare a subset of what
+    must be true\n\nA Bloom (design) program consists of a series of _declarations_.
+    Each _declaration_ defines “things that must be true of the final artifact”. Bloom
+    programs are not required to specify all the details. The whole idea is that the
+    agent will fill in the gaps for you. This lets you be _as specific as you want
+    to be_.\n\nBloom declarations can take many forms. The simplest kind of declaration
+    is a _named requirement_:\n\n    req config {\n      ''The program must store
+    the user's configuration.''\n    }\n\nA named requirement just gives a name (`config`)
+    and then a natural language string, called an _intent_, enclosed in two single
+    quotes.\n\nAn _intent_, written `''foo''`, is a fundamental part of Bloom. Almost
+    any part of a Bloom declaration can be replaced with an intent, which lets you
+    hand-wave away details you don’t want to deal with right now.\n\n## Bloom _flora_
+    declare new kinds of declarations\n\nBloom doesn’t have a fixed set of declarations.
+    Instead, the idea is that everyone can create new kinds of declarations that are
+    tailored to their needs. These declaration kinds are grouped into a Bloom plugin
+    called a _flora_, which is kind of analogous to a set of Rust procedural macros
+    or something. Bloom flora are packaged up and shipped as WebAssembly components.\n\nBloom
+    flora extend the Bloom language with new kinds of declarations. For example, Bloom
+    itself ships with a `rust` flora that lets you describe aspects of your program
+    in terms of their Rust representation. Here is a declaration from the `rust` flora
+    that specifies details about the `Configuration` struct and its methods:\n\n    ///
+    This Bloom declaration says that there must be a Rust\n    /// `struct` named
+    `Configuration`. It also says what kind of\n    /// data should be in there.\n
+    \   #[derive(serde::Serialize, serde::Deserialize)]\n    pub struct Configuration
+    {\n      /// Is telemetry enabled?\n      ///\n      /// Default: true.\n      telemetry:
+    bool,\n    \n      /// Mapping from directories to AWS account IDs.\n      ///
+    Here we use an intent to avoid being too prescriptive about how\n      /// it
+    is stored (BTreeMap? HashMap? Vector of pairs? whatever)\n      account_ids: ''map
+    from directory paths to AWS account IDs'',\n    \n      /// You can even just
+    specify the vague kind of data\n      /// and let the agent figure it out.\n      ''list
+    of pending tasks''\n    }\n    \n    /// Declares that there must be a method
+    named `load`\n    /// on the `Configuration` type.\n    impl Configuration {\n
+    \     pub fn load() -> Self {\n        ''\n          Load and return the configuration
+    from the user's home directory\n          if present. Otherwise, look in /etc.
+    If neither location has a\n          configuration file, return Configuration::default().\n
+    \       ''\n      }\n    }\n\nAt first glance, this looks like a Rust `struct`
+    and `impl`, but if you look more closely you’ll see that it also embeds natural
+    language _intents_ at various places, written with two single quotes (`''`).\n\nIntents
+    are an escape hatch to avoid writing out details we don’t want to write in full.
+    For example, we don’t specify precisely what type the field `account_ids` has,
+    but you know that it’s _some_ kind of map, so most likely it would be a `HashMap<PathBuf,
+    AccountId>` or a `BTreeMap<PathBuf, AccountId>`. Similarly, we don’t specify the
+    behavior of the `load` method directly.\n\n## Composing declarations\n\nBloom
+    declarations can be nested"
+  error:
+  fetched_at: '2026-12-24T01:13:54Z'
+archived_at: '2026-12-24T01:13:54Z'

@@ -4,14 +4,14 @@ post:
   title: Beating optimized CUDA with ordinary Rust
   url: https://www.vectorware.com/blog/beating-cuda-with-ordinary-rust/
   hn_url: https://news.ycombinator.com/item?id=51025260
-  score: 137
+  score: 291
   author: ''
   posted_at: '2026-12-23T16:29:20Z'
-  fetched_at: '2026-12-23T18:46:23Z'
+  fetched_at: '2026-12-24T01:13:38Z'
   article_url: https://www.vectorware.com/blog/beating-cuda-with-ordinary-rust/
   article_fetch_status: success
   article_fetched_at: '2026-12-23T18:46:23Z'
-  raw_comment_count: 58
+  raw_comment_count: 121
 comments:
 - id: '51025858'
   parent_id: '51025260'
@@ -156,6 +156,24 @@ comments:
     Trainium — in fact, I would not be surprised that your Claude or codex subscription
     is served by Trainium for at least part of the requests.<p>If this is not a writing
     on the wall, I do not know what is
+  score: 0
+  posted_at: '2026-12-23T17:41:43Z'
+- id: '51026256'
+  parent_id: '51025934'
+  author: rmetzler
+  text: Two technical questions from someone maintaining a Rust + Lean 4 math&#x2F;crypto
+    codebase where we currently hand-maintain three copies of every kernel (safe Rust
+    CPU, Metal MSL, and CUDA NVRTC) plus bit-exact parity tests:<p>1. On the +16–18%
+    over CUDASW++ 4.0, what actually made the biggest difference at the PTX&#x2F;SASS
+    level — stronger aliasing info (noalias on safe slices), lower register pressure
+    &#x2F; fewer spills, or LLVM scheduling? And how well does the 1 thread = 1 warp
+    + Simd&lt;T, 32&gt; model hold up for register-heavy wide-integer&#x2F;bitwise
+    workloads (e.g. 64×64→128-bit Montgomery mulhi, carry-less GF(2^k) towers, or
+    bit-packed CRT sieves)?<p>2. Your closing line mentions watching Lean 4 with intense
+    interest — what do you envision there? Being able to formally verify safe Rust
+    MIR in Lean 4 (like Google&#x27;s Anneal does) and compile that same safe Rust
+    straight to the GPU without an unverified manual .cu&#x2F;.metal translation step
+    would be huge. Any plans for Apple Metal &#x2F; non-NVIDIA backends too?
   score: 0
   posted_at: '2026-12-23T17:41:43Z'
 - id: '51026260'
@@ -480,6 +498,467 @@ comments:
     showcasing your ignorance.'
   score: 0
   posted_at: '2026-12-23T18:43:17Z'
+- id: '51027185'
+  parent_id: '51026980'
+  author: Analog24
+  text: This is an interesting take. They aren&#x27;t stopping you from reading the
+    source material and figuring it out yourself, you know, how everyone did things
+    before 2025...
+  score: 0
+  posted_at: '2026-12-23T18:50:01Z'
+- id: '51027189'
+  parent_id: '51026998'
+  author: mathisfun123
+  text: okay i stand corrected - i didn&#x27;t realize SMs were now multi-issue.<p>&gt;
+    partitioning the register file, you seem to be talking about shared memory bank
+    conflicts.<p>you&#x27;re right i was thinking of memory bank conflicts but if
+    SMs are multi-issue then i don&#x27;t see how &quot;partitioning the register
+    file&quot; is farther from &quot;simd unit which has vector register operands&quot;
+    and somehow close to simt because the &quot;registers&quot; in GPU land in reality
+    are 32*4b ie in reality they are vector registers.
+  score: 0
+  posted_at: '2026-12-23T18:50:27Z'
+- id: '51027230'
+  parent_id: '51025934'
+  author: the__alchemist
+  text: |-
+    Hey! I do computational chemistry and structural biology in Rust with GPU (And CPU thread pools&#x2F;SIMD)! It&#x27;s a mix of a few things:<p><pre><code>  - Calling ORCA, Psi4, PySCF etc executables; they handle their own, mostly CPU code. (Could be GPU, but they currently target Clusters instead)
+      - Calling GROMACS, which uses GPU heavily for short-range forces, and FFT for long-range SPME forces
+      - My own native rust Molecular dynamics engine, doing the same as GROMACS. I use plain CUDA kernels, CUDARC for host side, and FFI for cuFFT integration
+      - A few misc rust libs that are WIP&#x2F;not in great states for chemistry. (Hartree, RustiQ, axtb; the latter is actually in decent shape)
+      - Future efforts to do comp chem in native rust on GPU
+    </code></pre>
+    I have seen Vectorware posts for a while here, and something about my brain is not clicking. I listed the above examples so I can ask: Can this be used in any of those workflows (E.g. the rust-native ones)? If so, what advantages does it have over CUDA kernels and&#x2F;or cuFFT? Or cuEST, the new hotness used by ORCA 7?
+  score: 0
+  posted_at: '2026-12-23T18:52:57Z'
+- id: '51027242'
+  parent_id: '51027098'
+  author: mathisfun123
+  text: "&gt; The idea is for GPU kernels to directly interact with other devices
+    like NICs, storage controllers, etc. So you can do the equivalent of user-space
+    networking inside GPU kernels.<p>fine but you&#x27;re not &quot;transferring&quot;
+    from the kernel - you&#x27;re ringing the doorbell. that&#x27;s not the same thing
+    as<p>&gt; transferring data across backend fabrics (between GPUs on different
+    hosts) from within warps<p>the address spaces are mapped via PCIe itself. it&#x27;s
+    completely orthogonal to the warp itself"
+  score: 0
+  posted_at: '2026-12-23T18:53:53Z'
+- id: '51027244'
+  parent_id: '51026909'
+  author: reliabilityguy
+  text: Good question. I would assume that you can unleash it on Trainium as well,
+    however, I’m not sure what the gap, and to what side, would be.
+  score: 0
+  posted_at: '2026-12-23T18:54:08Z'
+- id: '51027314'
+  parent_id: '51025858'
+  author: '14113'
+  text: 'That&#x27;s just straight up not correct. It&#x27;s vector-like, yes, but
+    there are huge differences in memory access patterns, programming patterns, etc
+    that means that treating them as identical will not result in good code.<p>What
+    is really happening here, is that Rust&#x27;s SIMD parallelisation is actually
+    a vectorisation transformation, and it&#x27;s trivial to take that an turn it
+    into GPU code - compilers have been doing that for years. If anything, it&#x27;s
+    the other way around to what you&#x27;ve said: Programmers have started writing
+    SIMD code <i>as if they were writing for GPUs</i>, and the resulting programs
+    can then be ported to a GPU relatively straightforwardly.'
+  score: 0
+  posted_at: '2026-12-23T18:59:03Z'
+- id: '51027345'
+  parent_id: '51027028'
+  author: LegNeato
+  text: Thanks! As mentioned in another comment, we&#x27;ve always said compilers
+    and such are not good businesses. We are definitely not consulting. We are using
+    this and other tech to increase GPU utilization and accelerate inference, training,
+    and RL for ourselves. Plus unlock new use-cases on the GPU (though ML is all people
+    care about right now).<p>More on that in future posts.
+  score: 0
+  posted_at: '2026-12-23T19:01:19Z'
+- id: '51027357'
+  parent_id: '51027085'
+  author: sunnyps
+  text: But warp lanes are like CPU threads in that they have their own set of registers.
+    And they can do certain co-operative operations like CPU threads.<p>Warps can
+    be used like CPU SIMD units, but they&#x27;re also like CPU threads with control
+    flow, and warp lanes support co-operative operations which can make the warp do
+    more interesting things than just run a series of calculations. The key point
+    being that warps are not &quot;just SIMD units&quot;.
+  score: 0
+  posted_at: '2026-12-23T19:02:08Z'
+- id: '51027376'
+  parent_id: '51025934'
+  author: zahlman
+  text: What do you see as wrong with CUDA to make it beatable like this? Should it
+    not be expected a priori to be the best tool for the job?
+  score: 0
+  posted_at: '2026-12-23T19:03:06Z'
+- id: '51027379'
+  parent_id: '51025923'
+  author: jacquesm
+  text: NV will still sell chips, even when people don&#x27;t use CUDA. CUDA is just
+    a part of their lock-in, but it isn&#x27;t what they are actually selling.
+  score: 0
+  posted_at: '2026-12-23T19:03:23Z'
+- id: '51027403'
+  parent_id: '51026549'
+  author: LegNeato
+  text: Thank you! No current plans as we are not experts in the space.
+  score: 0
+  posted_at: '2026-12-23T19:05:19Z'
+- id: '51027475'
+  parent_id: '51027242'
+  author: sunnyps
+  text: Sure, you&#x27;re ringing a doorbell for the DMA engine to copy data in most
+    cases, but being able to ring the doorbell itself is what makes warps not &quot;just
+    SIMD units&quot;.<p>And you could absolutely use warps to do the copy as well
+    and I believe the CUDA driver even has heuristics for deciding whether to use
+    the copy engine or compute kernels for a copy operation.<p>Collectives themselves
+    are synchronize and copy operations, right? And within the same NVLink domain,
+    you often end up doing the collective inside the kernel. Even NCCL at its core
+    is just using compute kernels to implement collectives.<p>With GPUDirect, I imagine
+    you can even do cross-host&#x2F;NVLink-domain collectives this way inside a kernel
+    with RDMA.
+  score: 0
+  posted_at: '2026-12-23T19:09:12Z'
+- id: '51027562'
+  parent_id: '51025858'
+  author: david-gpu
+  text: "<i>&gt; Main thing here is that they&#x27;re one of the few people to have
+    noticed that a GPU warp _is_ a CPU vector unit, at which point all the programming
+    makes way more sense</i><p>The reason we typically don&#x27;t explain GPU warps
+    in those terms is because once you introduce conditional flow control, the programming
+    of CPU-like SIMD-heavy code becomes very different from how a GPU kernel operates.<p>It
+    is not like GPU architects are not familiar with SIMD architectures.<p>Fun fact:
+    the lead designer of CUDA Tensor units used to work on Intel SSE SIMD units back
+    in the nineties. He is a great guy, too."
+  score: 0
+  posted_at: '2026-12-23T19:15:52Z'
+- id: '51027692'
+  parent_id: '51027185'
+  author: wand3r
+  text: With $1 Trillion in organized capital they have majorly impacted the hardware
+    market and enabled billions of bytes of informational sewage to flow into the
+    open internet. Everything is much more obscure and less searchable and even well
+    meaning sites have to put up clludflare, rate limits, block vpns and issue logins
+    to stop from the onslaught of bot traffic. So yes, it is OK to begrudge the meaningful
+    negative transformation this has on people&#x27;s lives. Annas archive is now
+    gone, but its certainly represented in the weights of all these models. Priceless
+    rare books are represented in these models and nowhere else. Virtually all code
+    on the internet is represented in this code.<p>Open LLMs will (or could be) good
+    for humanity.<p>Open AI took googles whitepaper, raised money for open models
+    and AI safety, stole the worlds knowledge and then closed the loop on open models,
+    safety and being a public non profit. Anthropic is staffed by people who stole
+    that idea.<p>We are right to be skeptical
+  score: 0
+  posted_at: '2026-12-23T19:25:30Z'
+- id: '51027700'
+  parent_id: '51027189'
+  author: sunnyps
+  text: "&gt; i don&#x27;t see how &quot;partitioning the register file&quot; is farther
+    from &quot;simd unit which has vector register operands&quot; and somehow close
+    to simt because the &quot;registers&quot; in GPU land in reality are 32<i>4b ie
+    in reality they are vector registers.<p>The register file can be dynamically partitioned
+    between different warps that run on the same warp scheduler (SM sub-partition)
+    which allows them to run concurrently </i>without* register spilling. That&#x27;s
+    different from SIMD where there&#x27;s a fixed set of registers for a SIMD operation.
+    So you&#x27;re getting interleaving of different warps at almost zero cost. I
+    don&#x27;t know enough about CPU internals, but I can imagine there&#x27;s some
+    pipelining and even interleaving of SIMD operations at the HW level, but nothing
+    that you can control FWIU.<p>As a result of thus, you can do producer-consumer
+    concurrency within a warp scheduler (SM sub-partition) without register spilling
+    when the register requirements for the warps together fit under the limits."
+  score: 0
+  posted_at: '2026-12-23T19:26:05Z'
+- id: '51027722'
+  parent_id: '51027475'
+  author: mathisfun123
+  text: okay i have to acknowledge CCL is not my &quot;domain&quot; so although i
+    am aware i don&#x27;t know how they&#x27;re actually implemented. so thank you
+    for &quot;jogging my intuition&quot;.<p>&gt; but being able to ring the doorbell
+    itself is what makes warps not &quot;just SIMD units&quot;.<p>but i don&#x27;t
+    understand why this is supposed to be strong support for not &quot;just SIMD&quot;.
+    if i could do a masked load&#x2F;store on avx512 that rang a doorbell in the BAR
+    (i.e., mask out all lanes except 0) would you argue suddenly avx512 isn&#x27;t
+    just a simd unit? no you&#x27;d say it&#x27;s a hack or at least a layer on top.
+    and it&#x27;s the same thing here - they mapped the NIC BAR into the address space
+    of the SM so that the kernel could do volatile loads&#x2F;stores into that BAR.
+    that doesn&#x27;t change that the thing itself is a vector ALU with vector registers.
+    i think the biggest &quot;tell&quot; here is that until Volta there was only one
+    PC for the entire warp! post volta things are different (per thread PC and stack)
+    but if you program as if it&#x27;s &quot;simt&quot; then you&#x27;re gonna get
+    fully serialized execution.
+  score: 0
+  posted_at: '2026-12-23T19:27:13Z'
+- id: '51027724'
+  parent_id: '51027185'
+  author: XJ6w9dTdM
+  text: They are stopping everyone from reading the books they destroy, and are actively
+    trying to prevent the spread of open-weight models.
+  score: 0
+  posted_at: '2026-12-23T19:27:17Z'
+- id: '51027822'
+  parent_id: '51027700'
+  author: mathisfun123
+  text: "&gt; The register file can be dynamically partitioned between different warps
+    that run on the same warp scheduler (SM sub-partition) which allows them to run
+    concurrently without* register spilling.<p>link to docs on &quot;dynamically partitioned&quot;?
+    i work on a different GPU and we have dynamic <i>caching</i> for this exact reason
+    but that&#x27;s not the same thing. asking google&#x2F;gemini i see<p>&gt; An
+    NVIDIA CUDA SM has 2,048 32-lane vector registers in total, split into 512 vector
+    registers per sub-core (processing block)."
+  score: 0
+  posted_at: '2026-12-23T19:36:18Z'
+- id: '51028012'
+  parent_id: '51025934'
+  author: stefanka
+  text: Cool project and nice write up. I haven’t done much rust on the gpu yet but
+    I had plans to start with cubecl&#x2F;burn over the holidays. How does this compare?
+  score: 0
+  posted_at: '2026-12-23T19:51:55Z'
+- id: '51028092'
+  parent_id: '51026965'
+  author: bongofizzbuzz
+  text: It could be a cost and latency decision to use regex rather than a complicated
+    pipeline.
+  score: 0
+  posted_at: '2026-12-23T19:57:21Z'
+- id: '51028435'
+  parent_id: '51027185'
+  author: zaptheimpaler
+  text: They didn&#x27;t even pay for the source material, there are active piracy
+    court cases against them and clear admissions that they used Annas Archive, libgen
+    etc. And they are lobbying very hard to prevent open weight models from being
+    developed and used, successfully.
+  score: 0
+  posted_at: '2026-12-23T20:25:44Z'
+- id: '51028576'
+  parent_id: '51027185'
+  author: switchbak
+  text: Except when they destroy a bunch of rare books, scanning them in and destroying
+    them in the process.<p>And of course they&#x27;re directly involved in the rabid
+    slopification of the web, which drowns out all the of &quot;source material&quot;
+    of which you speak.
+  score: 0
+  posted_at: '2026-12-23T20:37:47Z'
+- id: '51028716'
+  parent_id: '51025934'
+  author: Ganipote
+  text: You cited wide and pulp, but what are you views about <a href="https:&#x2F;&#x2F;github.com&#x2F;linebender&#x2F;fearless_simd"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;linebender&#x2F;fearless_simd</a>
+    ?
+  score: 0
+  posted_at: '2026-12-23T20:50:22Z'
+- id: '51029101'
+  parent_id: '51027314'
+  author: NooneAtAll5
+  text: can you explain more? how is simd different from how programmers write for
+    it?
+  score: 0
+  posted_at: '2026-12-23T21:24:51Z'
+- id: '51029238'
+  parent_id: '51028092'
+  author: mococa
+  text: From a 300K&#x2F;year salary I would expect no minimum NLP, still ridiculously
+  score: 0
+  posted_at: '2026-12-23T21:38:16Z'
+- id: '51029275'
+  parent_id: '51027189'
+  author: jamiek88
+  text: |-
+    So perhaps you can refrain from the ‘lolol’ to start your comment and perhaps reconsider ending them with ‘you’re just
+    Spamming  buzzwords’.<p>You didn’t even have the decency to apologize for your childish initial response once  corrected. You’re speaking to humans. Not Claude.<p>Do you do this in the office too or is your lack of common respect limited to online?
+  score: 0
+  posted_at: '2026-12-23T21:41:45Z'
+- id: '51029319'
+  parent_id: '51026494'
+  author: ahartmetz
+  text: Well ISO shmISO, the standard text exists and compiler vendors are implementing
+    (uncontroversial parts of) it.
+  score: 0
+  posted_at: '2026-12-23T21:46:21Z'
+- id: '51029403'
+  parent_id: '51027376'
+  author: ahartmetz
+  text: Quite possibly the magic of cherry-picking examples. Doesn&#x27;t mean that
+    that Vectorware&#x27;s stuff isn&#x27;t good, but maybe not quite <i>that</i>
+    good.
+  score: 0
+  posted_at: '2026-12-23T21:53:33Z'
+- id: '51029462'
+  parent_id: '51029275'
+  author: mathisfun123
+  text: "&gt; Do you do this in the office too or is your lack of common respect limited
+    to online?<p>what do you think?"
+  score: 0
+  posted_at: '2026-12-23T21:56:56Z'
+- id: '51030003'
+  parent_id: '51026549'
+  author: happybd
+  text: Have you looked into Arioc or G3SA? If they&#x27;re not quite what you need,
+    I&#x27;m interested in doing an OSS bioinformatics project like this.
+  score: 0
+  posted_at: '2026-12-23T22:34:24Z'
+- id: '51030032'
+  parent_id: '51027314'
+  author: imtringued
+  text: Distrust the LLVM developer who works on GPU offloading, trust this random
+    guy whose name is a five digit number instead.<p>I&#x27;ll be honest, I can&#x27;t
+    really comprehend how someone doesn&#x27;t understand that loading data in blocks
+    is the same across CPUs and GPUs. Like what is the alternative? Have 32 parallel
+    read and write ports each accepting a different register index or memory address?<p>Ok
+    fine memory address coalescing (which I personally think is a horrible misnomer)
+    does technically simulate that by dividing your loads into as few block loads
+    as possible so they are technically different, but if you&#x27;re already starting
+    with SIMD loads you&#x27;re always loading whole blocks so that point does not
+    matter at all.
+  score: 0
+  posted_at: '2026-12-23T22:36:47Z'
+- id: '51030223'
+  parent_id: '51026257'
+  author: GZGavinZhao
+  text: I generally agree with your point, just want to add that I don&#x27;t think
+    this is <i>unique</i> to Trainium. Given the immense demand, custom silicon like
+    AWS&#x27;s Trainium or OpenAI&#x27;s Jalapeno <i>will</i> make generic-computing
+    devices like GPU obsolete for LLM inference and training. Those do take a lot
+    of time to develop though, for example Trainium wasn&#x27;t really <i>that</i>
+    good until like the last one or two generations. Software support for Trainium
+    also isn&#x27;t really that great but I&#x27;m sure with LLMs that will either
+    get solved soon or not be a problem any more before 2028.
+  score: 0
+  posted_at: '2026-12-23T22:52:59Z'
+- id: '51030284'
+  parent_id: '51026280'
+  author: GZGavinZhao
+  text: I will be fully convinced when I see a flash attention or tiled matmul kernel
+    for Trainium written in portable SIMD Rust XD
+  score: 0
+  posted_at: '2026-12-23T22:58:11Z'
+- id: '51030352'
+  parent_id: '51030032'
+  author: sunnyps
+  text: You don&#x27;t have to trust or distrust anyone but the facts and your own
+    understanding. An appeal to authority, really?<p>Are you simplifying the entire
+    CUDA programming model to just SIMD data loads and stores? What about the actual
+    computation that happens in between? Forgot about that?<p>And what about performance?
+    Sure you can simulate all of CUDA with SIMD units coupled with CPU threads and
+    control flow, but you&#x27;ll give away all the performance (latency hiding) benefits
+    of a hardware warp aware scheduler like zero-cycle warp switching which is exactly
+    where all the wins come from.
+  score: 0
+  posted_at: '2026-12-23T23:03:20Z'
+- id: '51030395'
+  parent_id: '51025934'
+  author: GZGavinZhao
+  text: The tile abstraction has become more and more popular for GPU kernels. Do
+    you envision your abstractions would be able to support tiles? If so, roughly
+    how? If you can have an elegant tile abstraction in safe Rust (for example, a
+    tiled matmul kernel), that would make me super sold as lately I&#x27;ve been seeing
+    all LLM-adjacent kernels being re-written using tile languages.
+  score: 0
+  posted_at: '2026-12-23T23:06:15Z'
+- id: '51030607'
+  parent_id: '51030352'
+  author: vlovich123
+  text: If you read the blog post the speed ups that unlocked GPU performance also
+    tended to improve CPU performance. So I think I’ll trust the compiler developer
+    that there’s a lot of similarity between GPU and CPU compute, especially since
+    GPUs are basically a huge amount of in-order non-speculating CPUs with SIMD and
+    a scheduler model.
+  score: 0
+  posted_at: '2026-12-23T23:27:01Z'
+- id: '51030611'
+  parent_id: '51030223'
+  author: reliabilityguy
+  text: 'I agree. In my opinion, in two years from now (at most), CUDA won’t be a
+    factor at all. For large users, like OpenAI and Anthropic, it is not a factor
+    at all today: they simply rewrite their stuff for Trainium, and then optimize
+    via agentic loops until they meet their performance targets.'
+  score: 0
+  posted_at: '2026-12-23T23:27:22Z'
+- id: '51030733'
+  parent_id: '51026257'
+  author: tensor
+  text: Right AWS is also doing chips. Few of these are generally available however.
+    Anyone outside the US who wants chips in their own country is still limited to
+    Nvidia and maybe amd.
+  score: 0
+  posted_at: '2026-12-23T23:38:05Z'
+- id: '51030827'
+  parent_id: '51026465'
+  author: KolmogorovComp
+  text: is there more detailed explanation of current work for running it on gpu?
+  score: 0
+  posted_at: '2026-12-23T23:48:27Z'
+- id: '51030938'
+  parent_id: '51027562'
+  author: nix0n
+  text: "&gt; The reason we typically don&#x27;t explain GPU warps in those terms
+    is because once you introduce conditional flow control, the programming of CPU-like
+    SIMD-heavy code becomes very different from how a GPU kernel operates.<p>To me,
+    the analogy makes it clear why it&#x27;s a bad idea to actually use conditional
+    flow control in CUDA kernels.<p>(At least for me, a person who does not have GPU
+    in their name.)"
+  score: 0
+  posted_at: '2026-12-24T00:00:22Z'
+- id: '51031220'
+  parent_id: '51030003'
+  author: lzqqqqqq
+  text: Didn&#x27;t know about these two projects. Thanks for point them to me.
+  score: 0
+  posted_at: '2026-12-24T00:31:29Z'
+- id: '51031333'
+  parent_id: '51027822'
+  author: sunnyps
+  text: 'I suspect you&#x27;re referring to dynamic caching on Apple Silicon, right?
+    Where you have one SRAM pool split between registers and caches on the fly (correct
+    me if I&#x27;m wrong). What I&#x27;m talking about is different.<p>setmaxnreg(<a
+    href="https:&#x2F;&#x2F;docs.nvidia.com&#x2F;cuda&#x2F;parallel-thread-execution&#x2F;index.html#miscellaneous-instructions-setmaxnreg"
+    rel="nofollow">https:&#x2F;&#x2F;docs.nvidia.com&#x2F;cuda&#x2F;parallel-thread-execution&#x2F;index...</a>)
+    is the PTX instruction.<p>The register pool partitioning is between warpgroups
+    (4 warps - 128 threads&#x2F;lanes) for a CTA (thread block). The allocation per
+    CTA is fixed at launch time, but that allocation can be &quot;dynamically&quot;
+    partitioned between warpgroups at runtime by either borrowing or donating registers
+    to the fixed pool.<p>Example: Let&#x27;s say you have a kernel that specializes
+    into 1 producer warpgroup (4 warps) and 2 consumer warpgroups (8 warps) running
+    across the 4 SM sub-partitions i.e. 3 warps (1 producer + 2 consumer) running
+    on each sub-partition. Assuming 2048 vector registers per SM i.e. 512 vector registers
+    per SM sub-partition, without dynamic partitioning, they would get distributed
+    equally across each of the 3 warps giving 168 registers per thread (allocation
+    granularity is 8 registers). Now let&#x27;s say your producer (e.g. TMA load)
+    needs 40 registers&#x2F;thread and your consumer (e.g. WGMMA) needs 232 registers&#x2F;thread,
+    since you only have a budget of 168 registers&#x2F;thread, the compiler has to
+    spill for the consumer while the producer wastes registers. With setmaxnreg, you
+    can size down the producer warpgroup register count to 40 and size up the consumer
+    to 232 keeping the total (40 + 232 + 232 = 504) under the limit (512). So now
+    your producer and consumer warps run concurrently without spilling.<p>I&#x27;m
+    not 100% sure, but I think the reason the partitioning is at the warpgroup granularity
+    is that we want the same partitioning to apply across all 4 sub-partitions. Example:
+    the producer from above runs 2 warps on sub-partitions 0, 1 while the consumer
+    runs 2 warps on sub-partitions 2, 3. You want to be able to switch between warps
+    of the same CTA launch in any order and that means the register partitioning scheme
+    has to be the same across all the warp schedulers.'
+  score: 0
+  posted_at: '2026-12-24T00:44:41Z'
+- id: '51031536'
+  parent_id: '51027722'
+  author: sunnyps
+  text: 'GPUs these days can do a lot more than just poking the doorbell, they can
+    initiate remote data&#x2F;load stores and in-network reductions, but even discounting
+    all that, the key thing is that you can specialize a warp in a kernel to do ring
+    the NIC doorbell and poll for completion, you can specialize other warps in the
+    same kernel to do the work to consume or produce data transferred from or to the
+    NIC, and you use the hardware scheduler to switch between without involving the
+    host CPU at all.<p>Re: pre-Volta vs Volta - the per-thread PC and stack don&#x27;t
+    change the underlying mechanics fundamentally. Pre-Volta, when you had divergence
+    due to control flow (conditionals), the warp would still split into two paths
+    with masking. Those &quot;warp mutants&quot;* were guaranteed to re-converge by
+    the compiler. With Volta, you can choose when to diverge and then explicitly reconverge
+    - that requires tracking different sets of program counters for the mutants. But
+    while the mutants are executing, they&#x27;re still masked SIMT execution.<p>*
+    TM - I just invented this - warp mutants sounds cooler than divergent subgroups
+    or sub-warps IMO :)'
+  score: 0
+  posted_at: '2026-12-24T01:06:34Z'
 article:
   url: https://www.vectorware.com/blog/beating-cuda-with-ordinary-rust/
   title: 'CPU: 31.3 GB/s'
@@ -549,5 +1028,5 @@ article:
 
   error:
   fetched_at: '2026-12-23T18:46:23Z'
-archived_at: '2026-12-23T18:46:29Z'
+archived_at: '2026-12-24T01:13:46Z'
 ...

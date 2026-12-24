@@ -1,0 +1,124 @@
+---
+post:
+  id: lo-zlmtd2
+  source: lobsters
+  title: Executable PNGs for bare-metal Piet programs
+  url: https://goliath32.com/blog/piet.html
+  hn_url: https://lobste.rs/s/zlmtd2
+  score: 14
+  author: goliath
+  posted_at: '2026-12-23T03:02:59Z'
+  fetched_at: '2026-12-24T01:13:47Z'
+  article_url: https://goliath32.com/blog/piet.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-24T01:13:53Z'
+  raw_comment_count: 0
+  tags:
+  - art
+  - osdev
+comments: []
+article:
+  url: https://goliath32.com/blog/piet.html
+  title: goliath32.com - Executable PNGs for bare-metal Piet programs
+  fetch_status: success
+  content: "# Executable PNGs for bare-metal Piet programs\n[![](../img/return.gif)Back
+    to the Blog Index ](index.html)\n* * *\n\n## Introduction\n\n| ![](../img/blog/piet1.jpg)
+    | ![](../img/blog/piet2.jpg) | ![](../img/blog/piet3.png) |\n| Painting by Piet
+    Mondrian | Lt. Cdr. Data is quite fond of those | A Piet program, prints \"Piet\"
+    |\n\n[Brainfuck](https://en.wikipedia.org/wiki/Brainfuck) is probably the most
+    famous among [esoteric programming languages](https://en.wikipedia.org/wiki/Esoteric_programming_language),
+    popularizing the concept of a [Turing tarpit](https://en.wikipedia.org/wiki/Turing_tarpit).\n\nThere
+    is actually a _very long_ and fascinating list of other Esolangs, cataloged on
+    the [Esolang wiki](https://esolangs.org/wiki/Main_Page).\n\nThe programming language
+    [Piet](https://www.dangermouse.net/esoteric/piet.html), developed by [David Morgan-Mar](https://en.wikipedia.org/wiki/David_Morgan-Mar),
+    took inspiration from the paintings of Dutch painter [Piet Mondrian](https://en.wikipedia.org/wiki/Piet_Mondrian),
+    who is known for his abstract art and contributions to the [De Stijl](https://en.wikipedia.org/wiki/De_Stijl)
+    movement.\n\nIn the table above, are 3 pictures: a photograph of Piet Mondrian's
+    1921 \"composition in red, yellow, blue and black\"; A screen capture from the
+    TNG episode \"The Offspring\", Data was clearly fond of paintings in this style
+    and can be seen painting his own, Mondrian style paintings in other episodes.
+    The final one is a Piet program that prints out \"Piet\".\n\nHere are a few more
+    Piet programs, even tough they might not look like paintings by Piet Mondrian,
+    they follow the rules of the language:\n\n| ![](../img/blog/piet_hw.png) | ![](../img/blog/piet_cow.png)
+    | ![](../img/blog/piet_bf.png) |\n| Fancy hello world | Cowsay | Brainfuck Interpreter
+    |\n\nYes, that's right, Matthias Ernst has implemented a Brainfuck interpreter
+    in Piet! It consumes as input a Brainfuck program and the input fed to the Brainfuck
+    program, separated by a pipe symbol. For instance, the string \",+\\>,+\\>,+\\>,+.\\<.\\<.\\<.|;sdhO\"
+    makes it print out \"Piet\"\n\nYou might be slightly dismayed right now, thinking
+    that you will need to find a Piet interpreter first to see the magic for yourself,
+    but worry not, for I have solved that problem! Just right click & save the above
+    image, then try for yourself:\n\n    $ qemu-system-i386 -kernel piet_bf.png -serial
+    stdio\n    PTLDR: 130544k available\n    PTLDR: 47k decompressed, 200 x 236 pixels\n
+    \   PTLDR: 100 x 118 codels\n    PTLDR: stack: 130532k\n    PTLDR: starting kernel...\n
+    \   \n    ? ,+>,+>,+>,+.<.<.<.|sdhO\n    Piet\n    \n    PTLDR: HALTING\n\nObviously,
+    this is simply a Multiboot compliant Piet interpreter packed into a PNG, so it
+    needs a boot loader to run on actual hardware, but last time I checked, you could
+    put PNGs inside ZIP archives, [so that is essentially a solved problem too](ziphead.html).\n\n**Beware**
+    : When waiting for input, the current version of the _Piet Loader_ busy loops
+    until a byte is received by the UART controller. While you can pause a Qemu VM,
+    real hardware might get quite hot…\n\n**WARNING** : My interpreter is but a hastily
+    written C/Assembly blob. Stack bounds are not checked, the CPU stack and Piet
+    stack share a memory region and run towards each other. The stack is executable,
+    the code is writable. It is perfectly possible for untrusted inputs to exploit
+    this and break out of the Piet VM, then go on to exploit a bug in Qemu or KVM
+    and gain code execution on the host. There is no way to statically test for this,
+    both Brainfuck and Piet are Turing complete languages. Do not feed untrusted Brainfuck
+    programs to this bootable PNG! Especially not after midnight, oh and keep it away
+    from water and sunlight too.\n\nHere is the source archive with the little Piet
+    interpreter that I cobbled together, it builds a command line tool \"gopiet\"
+    (Goliath's Piet Interpreter) that can embed a bootable version of itself inside
+    a PNG:\n\n[![](../img/download.gif) Download source archive ](../sw/piet.tar.xz)\n##
+    The rules of Piet\n\nAt it's core, Piet is a stack machine with 17 instructions.
+    Programs in Piet are encoded in a 2 dimensional grid of _codels_, where each codel
+    is a square of uniform color and 1 or more pixels in size (to allow for scaling
+    Piet programs up, so they are nice to look at).\n\nA codel can have 1 out of 18
+    _colorful_ colors. In addition, there are 2 more colors (white and black) that
+    are not considered colorful but have special meaning for a Piet interpreter, guiding
+    program flow.\n\nThe colors are grouped by **hue** (red, yellow, green, cyan,
+    blue, magenta) and come in 3 different **darkness** variants (light, normal and
+    dark). Those groupings are significant, as they are used to encode instructions.\n\n|
+    light red | light yellow | light green | light cyan | light blue | light magenta
+    |\n| red | yellow | green | cyan | | magenta |\n| dark red | dark yellow | dark
+    green | dark cyan | | dark magenta |\n| | |\n\nThe interpreter has the the following
+    internal state:\n\n- A position **(x, y)**, starting at **(0,0)**, which is the
+    top left of the image \n- A direction pointer **DP** , that can point left, right,
+    top or bottom, initially pointing to the right \n- A codel chooser **CC** , that
+    can point left or right, initially pointing to the left \n\nThe codel chooser
+    is relative to the direction pointer, imagine standing on the image and facing
+    the way of the **DP** , if the **DP** points to the right and the **CC** points
+    to the left, this effectively means to the right and then _UP_. If the **DP**
+    points to the left, the same **CC** value now means to the left and then _DOWN_.\n\nProgram
+    execution involves performing the following steps:\n\n- Find a **block** that
+    the codel at **(x, y)** is part of \n  - Perform a flood fill around **(x, y)**
+    to find all connected codels with the same color \n  - Look up/left/down/right\n
+    \ - Diagonals don't count\n- Find the axis aligned bounding box around the selected
+    codels \n- Pick the extreme edge in the direction of the **DP**\n- Walk along
+    the edge in the direction of the **CC** to the last codel on that edge \n- Now
+    step outside the **block** in the direction of the **DP**\n  - If a black pixel
+    or the edge of the image is reached: \n    - Flip **CC** and retry\n    - If that
+    doesn't help, rotate **DP** clockwise, retry\n    - After 8 failed attempts, execution
+    halts\n  - If you found a new colorful codel, that is the **(x', y')** for the
+    next iteration \n\nWhile black pixels are treated as impassable, white pixels
+    are skipped: the interpreter tries to \"slide\" across by walking in the direction
+    of the **DP** , performing the same **CC** flip and **DP** rotate song and dance
+    if it runs into an edge, continuing until it either gives up or reaches a new,
+    colorful codel.\n\nBecause of the informal specification, there has been some
+    confusion in the past how to correctly do this. Some interpreters handled white
+    pixels as if they were blocks, using the block algorithm to advance, which the
+    updated spec now explicitly calls out as wrong. But some Piet programs actually
+    came to rely on this this behavior.\n\nInstructions are encoded in the _color
+    difference_ between the current block and the newly found codel. If a region of
+    white pixels is traversed, no operation is performed. This allows to switch the
+    current color.\n\nTo decode an instruction, the _difference_ between the current
+    **block** and the newly selected codel is used, using modular arithmetic in the
+    **hue** and **darkness** groups:\n\n| | **Darkness** |\n| **Hue** | 0 | +1 | +2
+    |\n| 0 | &nbsp; | PUSH | POP |\n| +1 | Add | Subtract | Multiply |\n| +2 | Divide
+    | Modulus | Not |\n| +3 | Compare | Pointer | Switch |\n| +4 | Duplicate | Roll
+    | in (number) |\n| +5 | in (char) | out (number) | out (char) |\n\nFor the **PUSH**
+    instruction, the number of codels in the **block** is the immediate argument.\n\nThe
+    arithmetic operations take 2 arguments from the stack and push a result, the **Compare**
+    operation pushes either 1 or 0, if the 2nd argument is greater than the 1st, **Not**
+    is "
+  error:
+  fetched_at: '2026-12-24T01:13:53Z'
+archived_at: '2026-12-24T01:13:54Z'
