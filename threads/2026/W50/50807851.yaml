@@ -4,14 +4,11 @@ post:
   title: 'Surviving the RAMpocalypse: swap, zram and zswap on Linux'
   url: https://blog.bosscher.ch/posts/linux_memory_hierarchy/
   hn_url: https://news.ycombinator.com/item?id=50807851
-  score: 140
-  author: ''
+  score: 348
+  author: LaurensBER
   posted_at: '2026-12-08T13:18:55Z'
-  fetched_at: '2026-12-10T09:14:54Z'
-  article_url: https://blog.bosscher.ch/posts/linux_memory_hierarchy/
-  article_fetch_status: success
-  article_fetched_at: '2026-12-10T09:14:54Z'
-  raw_comment_count: 35
+  fetched_at: '2026-12-24T18:25:35Z'
+  raw_comment_count: 113
 comments:
 - id: '50807852'
   parent_id: '50807851'
@@ -355,6 +352,710 @@ comments:
     swap in a zvol as well, good luck on that project!
   score: 0
   posted_at: '2026-12-10T08:53:25Z'
+- id: '50835620'
+  parent_id: '50807851'
+  author: pjmlp
+  text: What is old is new again, compressed RAM, swap files, compressed disks,...<p>Hopefully
+    improved native software as well.
+  score: 0
+  posted_at: '2026-12-10T09:13:05Z'
+- id: '50835659'
+  parent_id: '50835226'
+  author: hdgvhicv
+  text: If I get a memory leak it tends to be symbolised by services becoming unresponsive
+    and being unable to connect to kill the bloated machine.<p>With no swap oom kills
+    the bad process and it immediately dies (rather than becoming unresponsive), and
+    your watchdogs can auto fix, you can log in and investigate, and you’re in a far
+    better world than swap thrashing
+  score: 0
+  posted_at: '2026-12-10T09:19:21Z'
+- id: '50835694'
+  parent_id: '50833486'
+  author: kristopolous
+  text: I had 512GB DDR5 in hand last year along with a 5090 founders edition I had
+    got for about $6,000 total and for some reason I thought &quot;whatever, this
+    is too much effort right now.&quot; and returned it all.<p>Probably about $30,000
+    today.<p>Wish it had been too much effort to return it.
+  score: 0
+  posted_at: '2026-12-10T09:24:40Z'
+- id: '50835736'
+  parent_id: '50807851'
+  author: jonathanstrange
+  text: Why is normal RAM so scarce anyway? Isn&#x27;t it VRAM that counts? I have
+    a PC with 64GB RAM and only 16GB VRAM and the system RAM seems to be pretty much
+    useless. Yesterday I tried strata with Gwen4-35B-A3B Balanced on OpenHand and
+    it just timed out. I&#x27;ve never gotten any of those fancy &quot;putting part
+    of LLVM on system RAM&quot; solutions to work. The small ones that fit into VRAM
+    are snappy, though.
+  score: 0
+  posted_at: '2026-12-10T09:31:20Z'
+- id: '50835761'
+  parent_id: '50835736'
+  author: rafaelmn
+  text: Because they use the same capacity for both HBM and DRAM production and HBM
+    consumes way more for the same amount of memory, but is way more profitable.
+  score: 0
+  posted_at: '2026-12-10T09:34:42Z'
+- id: '50835793'
+  parent_id: '50834906'
+  author: greenicon
+  text: Yes, but the important part is to use zram only if you don&#x27;t have any
+    other swap. It counts as a normal swap device, usually with higher priority. If
+    it&#x27;s full it basically ceases to function. It often happens that it&#x27;s
+    filled early with seldom used data and then your machine thrashes at the next
+    low memory situation, as it swaps actively used data to disk.<p>If you have another
+    swap device zwap is way better, as it uses some kind of least recently used approach,
+    keeping recently used data in ram and moving seldom used data to disk.
+  score: 0
+  posted_at: '2026-12-10T09:39:59Z'
+- id: '50835804'
+  parent_id: '50835226'
+  author: eru
+  text: The ideal use case for swap is to park &#x27;cold&#x27; pages that are barely
+    ever accessed on disk, so that your RAM can do more useful things, like eg caching
+    more often accessed disk contents.<p>When your working side grows bigger than
+    your RAM, swap gets ugly.  (Conversely, when you can keep eg your whole database
+    in RAM, things go fast.  Or when you can keep the whole working set for some algorithm
+    in CPU cache, it&#x27;s even faster.)
+  score: 0
+  posted_at: '2026-12-10T09:42:37Z'
+- id: '50835824'
+  parent_id: '50835181'
+  author: tremon
+  text: 'Isn&#x27;t that pretty much what zswap does, pre-7.4? The article explains
+    why that approach was abandoned:<p>&gt; As of Linux 7.4, zswap always decompresses
+    pages before writing them to disk, so the swap on disk holds uncompressed pages.
+    In practice this matters less than you might expect: zram’s compressed writeback
+    also stores every page in a full 4 KiB block, so reading a page back from disk
+    costs the same disk I&#x2F;O either way.'
+  score: 0
+  posted_at: '2026-12-10T09:44:53Z'
+- id: '50835857'
+  parent_id: '50835272'
+  author: eru
+  text: 'There&#x27;s (at least) two situations when we swap:<p>- (A) when there&#x27;s
+    plenty of memory around and we are pro-actively writing some cold pages to disk,
+    so we can drop their in-memory copies whenever we need some space, eg for disk
+    caching<p>- (B) when we are under memory pressure<p>These two situations have
+    very different trade-offs.<p>In addition, many modern systems have at least one
+    more tier: compress pages, but keep them in RAM for now.  If you eventually write
+    those out to disk, it&#x27;s useful to just keep them as they are, compressed,
+    instead of having to expand them first before writing.  You can naturally batch
+    that process.'
+  score: 0
+  posted_at: '2026-12-10T09:49:43Z'
+- id: '50835891'
+  parent_id: '50835824'
+  author: eru
+  text: Thanks for editing your comment!  I was just about to write something like
+    that.<p>Yes, basically they undid that because of other Linux limitations.  I&#x27;m
+    trying to work around those, instead of accepting them as given.<p>Out of personal
+    curiosity I&#x27;m mostly working on making all of this work with full copy-on-write
+    in bcachefs, which uses &#x27;extents&#x27; where most other filesystems use &#x27;blocks&#x27;.
+  score: 0
+  posted_at: '2026-12-10T09:54:47Z'
+- id: '50835965'
+  parent_id: '50807851'
+  author: perarneng
+  text: I don&#x27;t get why not all OS:s do like android and iOS to give suspend&#x2F;resume
+    callbacks in to apps so that they can be suspended when more ram is needed for
+    something else. Many apps needs to store very little data when they suspend but
+    if they are swapped out to disk the OS will just dump pages out without looking
+    at what it is in them. It would not have to be mandatory but for those processes
+    that implemented those callbacks they would not be swapped. they would be suspended.
+  score: 0
+  posted_at: '2026-12-10T10:03:27Z'
+- id: '50836058'
+  parent_id: '50807851'
+  author: apeci
+  text: A little off topic but why do I need to enable JavaScript to read a simple
+    blog article?
+  score: 0
+  posted_at: '2026-12-10T10:15:59Z'
+- id: '50836071'
+  parent_id: '50807851'
+  author: shevy-java
+  text: "That does not help much though. The issue is the insane\nprice. AI companies
+    should pay (us) for that increase.<p>I am no longer motivated to get a new computer
+    - which \nperhaps isn&#x27;t so bad anyway."
+  score: 0
+  posted_at: '2026-12-10T10:17:20Z'
+- id: '50836084'
+  parent_id: '50833888'
+  author: hendry
+  text: Came into the comments to make sure that resource is linked.<p>He works at
+    scale at Facebook.
+  score: 0
+  posted_at: '2026-12-10T10:18:25Z'
+- id: '50836140'
+  parent_id: '50835857'
+  author: masklinn
+  text: "&gt; If you eventually write those out to disk, it&#x27;s useful to just
+    keep them as they are, compressed, instead of having to expand them first before
+    writing. You can naturally batch that process.<p>As I noted, this is “convenient”
+    for the write back because you don’t need to decompress pages on their way to
+    disk (not much of an imposition since it’s the normal path of reading zswapped
+    pages, whether you’re LRU-ing them to disk or moving them to memory on access),
+    but when reading the pages out it becomes a pain in the ass, unless you write
+    one compressed page per disk page and then there’s no gain and you’re adding a
+    conditional decompression step out of disk swap."
+  score: 0
+  posted_at: '2026-12-10T10:23:37Z'
+- id: '50836145'
+  parent_id: '50835965'
+  author: soltrixstudios
+  text: Biggest problem is if its operational, the exact apps eating all your ram
+    (electron apps, browsers, etc) are the ones that would never bother implementing
+    it properly anyway. Mobile only puts it off because the os forces the lifecycle
+    and just kills you if you don&#x27;t play along.
+  score: 0
+  posted_at: '2026-12-10T10:24:13Z'
+- id: '50836177'
+  parent_id: '50834333'
+  author: soltrixstudios
+  text: 100% this. daily driving an 8gb laptop makes you realize pretty quick that
+    swap tuning is just band-aiding the problem. No amount of zswap fixes an idle
+    desktop app casually sitting on 2gb of ram.
+  score: 0
+  posted_at: '2026-12-10T10:30:08Z'
+- id: '50836234'
+  parent_id: '50835965'
+  author: mzajc
+  text: How well does this work in practice? On a smartphone with 4 GB of memory,
+    I was running into OOMs kills constantly. Granted, I&#x27;m not sure if processes
+    died or were told to suspend, but Fennec did lose private tabs when it happened,
+    and more or less all other applications opened from scratch to the main activity.
+  score: 0
+  posted_at: '2026-12-10T10:37:38Z'
+- id: '50836456'
+  parent_id: '50836177'
+  author: Joel_Mckay
+  text: The subtle cost of snap&#x2F;vm&#x2F;docker  is the loss of true cached shared
+    object .so libraries.  Duplicated copies are just wasteful.<p>The incremental
+    space cost of running multiple copies of software on a properly configured Linux
+    machine may exceed installed dram capacity.<p>It is not magic, but many applications
+    using the same .so libraries use very little actual additional system dram.  It
+    is another reason, some people bloat their cache to like 30% of available memory,
+    and set ridiculously high dirty-page flush times for a Desktop OS.<p>Put another
+    way, the most commonly accessed data is what you were just looking at recently.   These
+    days there are only a few valid use-cases for swap files&#x2F;partitions, and
+    most of it is poorly designed software&#x2F;builds exhausting resources.  =3
+  score: 0
+  posted_at: '2026-12-10T10:59:03Z'
+- id: '50836547'
+  parent_id: '50807851'
+  author: codedokode
+  text: I could say about memory management in Linux a lot.<p>The problem I see with
+    Linux that it is extremely difficult to figure out real memory consumption. The
+    model I expect is when we have a list of general categories (like caches, kernel
+    memory, userspace memory, unused) that add up to amount of physical memory, and
+    for every category there are sub-categories that also add up properly.<p>Sadly,
+    the article doesn&#x27;t provide such model. Following the article I tried computing
+    AnonPages + (Cached - Shmem) + SRclaim + SUnreclaim + KernelStack + Buffers. The
+    amount that I got adds up to approximately 60% of RAM. I tried comparing these
+    numbers to &quot;free&quot; program output and &quot;used&quot; from a &quot;free&quot;
+    tool is 500 Mb larger than this formula shows. Also, in &quot;free&quot; output,
+    adding &quot;used + free + shared + buff&#x2F;cache&quot; doesn&#x27;t add up
+    to &quot;total&quot; value.<p>I wish I could post clown face reaction to &#x2F;fs&#x2F;proc&#x2F;meminfo.c
+    in Linux repository.<p>Also, I notice that tools for measuring memory usage often
+    show garbage. Windows Task Manager, as I remember, shows &quot;private working
+    set&quot;, which is anonymous pages not swapped out, which doesn&#x27;t equal
+    to true memory consumption, and I couldn&#x27;t find what Mac&#x27;s task manager
+    shows, but is shows suspiciously low numbers so they must be garbage too. Still,
+    I saw people posting these garbage measurements on HN in arguments about program
+    memory consumption.<p>Another thing I do not like is Linux distributions mounting
+    &#x2F;tmp on tmpfs. This is not a bright idea because running something like &quot;yes
+    &gt; &#x2F;tmp&#x2F;1.txt&quot; reliably hangs Gnome desktop. The command writes
+    data to tmpfs at full speed and pushes all programs including Gnome desktop into
+    swap and it seems that Gnome has no protection from being swapped out and without
+    Gnome you cannot even switch to a text console.<p>Now, you could blame me for
+    running the command, but for example, AI agents like copying data to &#x2F;tmp
+    without asking, and Double Commander extracts an archive into &#x2F;tmp when you
+    try to view it. You try to open an archive and get a frozen system for good 10-20
+    minutes until OOM finally kicks in. I wish I could post clown face reaction to
+    that genius who decided to do this.<p>I understand that using tmpfs saves SSD
+    cells, but it should not hang the system. No matter how you think, this is wrong
+    approach. The proper solution would be set a limit to tmpfs so that, for example,
+    first 500 Mb go to RAM and the extra data go directly to the real &#x2F;tmp on
+    disk. Also, swap it first when there is not enough memory. Also, protect computer
+    management GUI (Gnome) and other critical software from being swapped out. Sorry
+    for writing obvious things.<p>Now, about zram. It works like tmpfs and therefore
+    can hang your computer as easily. The worse problem with it is that you cannot
+    predict how much memory it will use because you cannot predict compression ratio.
+    Zram with limit of 4Gb could use 1 Gb of RAM or 4 Gb. You cannot specify RAM size
+    limit - only the limit for uncompressed size. So I advice to not use zram and
+    use zswap with a low limit, like 10-15% or your RAM.<p>However, distributions
+    usually by default have zram for swap, and tmpfs for &#x2F;tmp. Zram is created
+    by systemd&#x27;s zram-generator [1] and it has the default limit as 1&#x2F;2
+    of RAM. And tmpfs is configured by systemd&#x27;s tmp.mount [2] and its size equals
+    to 50% of RAM as well. Now add those two figures and see that tmpfs + zram may
+    use 100% of memory in default configuration (and there is kernel memory and other
+    types of memory). This is just a recipe for disaster. They definitely deserve
+    a reaction as well.<p>[1] <a href="https:&#x2F;&#x2F;github.com&#x2F;systemd&#x2F;zram-generator&#x2F;blob&#x2F;main&#x2F;src&#x2F;config.rs"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;systemd&#x2F;zram-generator&#x2F;blob&#x2F;main&#x2F;src&#x2F;conf...</a><p>[2]
+    <a href="https:&#x2F;&#x2F;github.com&#x2F;systemd&#x2F;systemd&#x2F;blob&#x2F;main&#x2F;units&#x2F;tmp.mount"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;systemd&#x2F;systemd&#x2F;blob&#x2F;main&#x2F;units&#x2F;tmp.mount</a>
+  score: 0
+  posted_at: '2026-12-10T11:08:15Z'
+- id: '50836615'
+  parent_id: '50836234'
+  author: astafrig
+  text: The problem is that it’s up to apps to properly suspend before they’re dumped.
+    The intended mechanism is that you would, for example in a browser app, save the
+    tabs list, maybe scroll position of the current tab, and dump the tab contents
+    because you can reload that on resume.<p>But if your app is just some Electron
+    or embedded web view thing, then the contents of that web view are your entire
+    app, so… poof!
+  score: 0
+  posted_at: '2026-12-10T11:16:21Z'
+- id: '50836616'
+  parent_id: '50807851'
+  author: cubefox
+  text: '&gt; If you have a very fast NVMe drive, you should probably look into zswap.<p>If
+    you <i>don&#x27;t</i> have a very fast NVMe drive, you should probably also look
+    into zswap. In fact, you should just enable zswap no matter what. [1] The exceptions
+    are esoteric enough that you can reasonably assume they don&#x27;t apply to you.<p>1:
+    <a href="https:&#x2F;&#x2F;chrisdown.name&#x2F;2026&#x2F;03&#x2F;24&#x2F;zswap-vs-zram-when-to-use-what.html"
+    rel="nofollow">https:&#x2F;&#x2F;chrisdown.name&#x2F;2026&#x2F;03&#x2F;24&#x2F;zswap-vs-zram-when-to-use-...</a>'
+  score: 0
+  posted_at: '2026-12-10T11:16:27Z'
+- id: '50836713'
+  parent_id: '50836234'
+  author: izacus
+  text: 4GB of RAM really isn&#x27;t sufficient to run modern web on a high resolution
+    screen so there&#x27;s no magic you can do there.
+  score: 0
+  posted_at: '2026-12-10T11:26:43Z'
+- id: '50836721'
+  parent_id: '50835736'
+  author: cubefox
+  text: "&gt; Why is normal RAM so scarce anyway? Isn&#x27;t it VRAM that counts?<p>It&#x27;s
+    all RAM, just different kinds. If one kind of RAM is in high demand (HBM), then
+    there is less production capacity left for other kinds of RAM, like DDR SDRAM
+    and GDDR SDRAM. (&quot;VRAM&quot; is just a term for the latter when it&#x27;s
+    put on a consumer graphics card.)"
+  score: 0
+  posted_at: '2026-12-10T11:27:38Z'
+- id: '50836780'
+  parent_id: '50834842'
+  author: codedokode
+  text: The numbers in your flowchart do not add up. I tried computing the values
+    from &#x2F;proc&#x2F;meminfo using a Python program according to your chart:<p>AnonPages
+    + Cached - Shmem + Slab + KernelStack + Buffers + PageTables + MemFree<p>And it
+    doesn&#x27;t add up to the amount of RAM and the error is almost 2 Gb. (Inactive&#x2F;Active
+    is included in AnonPages&#x2F;Cached, Shmem and Mapped included in Cached, SReclaimable&#x2F;SUnreclaim
+    included in Slab, Unevictable&#x2F;MLocked overlap with AnonPages and Cached).<p>If
+    you look it is obvious that there is no memory for kernel code, for example.
+  score: 0
+  posted_at: '2026-12-10T11:34:16Z'
+- id: '50836790'
+  parent_id: '50807851'
+  author: JamesyJay
+  text: Optimization is OK, if you know what you are doing i.e. actually measuring
+    outcome etc, but most of these are actually harmful to computing speed in desktop
+    &#x2F; laptop setting so you are shooting yourself in foot.<p>servers can have
+    different outcomes, but having zram on debian, and intel 10 gen cpu notebook makes
+    browsing slower, in benchmarks and in &quot;feel&quot;.<p>nonsensical advice like
+    use ZFS on notebook or other nonsense like using governors for i&#x2F;o is harmful
+    to overall performance too<p>do not forget to have SWAP on encrypted FS and&#x2F;or
+    on self encrypting drive.<p>( For BTRFS use distro which have tooling to actually
+    make use of snapshots, for example Manjaro, which uses snapper and has actually
+    enabled it and with sane settings for it right from installer. So for example
+    making snapshot after every update, so if you need rollback you can do it after
+    reboot by selection of working snapshot in grub... i think fedora or alma does
+    it too if i remember it correctly. Debian for example absolutely does nothing
+    to set anything like this up. yes you can always install and set it up after but
+    i genuinely do not understand why all distros do not do this. )
+  score: 0
+  posted_at: '2026-12-10T11:34:56Z'
+- id: '50836833'
+  parent_id: '50836177'
+  author: codedokode
+  text: Try replacing zram with zswap with low limit (~0.5 Gb), move &#x2F;tmp to
+    disk instead of tmpfs and add at least 8 Gb of on-disk swap (if you have SSD,
+    swap is not that slow). Zram&#x2F;tmpfs are default now in many distributions
+    (as they are default in systemd) and they are very poorly tuned.
+  score: 0
+  posted_at: '2026-12-10T11:39:31Z'
+- id: '50836853'
+  parent_id: '50834919'
+  author: codedokode
+  text: Mounting &#x2F;tmp on tmpfs is awful idea yet systemd defaults to this. One
+    program writing to &#x2F;tmp at full speed can swap out half of your programs.
+  score: 0
+  posted_at: '2026-12-10T11:42:08Z'
+- id: '50836855'
+  parent_id: '50835891'
+  author: Schlaefer
+  text: What&#x27;s the motivation? A decompression has to take place somewhere, and
+    isn&#x27;t it better to avoid additional latency on read which are hot than on
+    hopefully cold background writes?
+  score: 0
+  posted_at: '2026-12-10T11:42:09Z'
+- id: '50836885'
+  parent_id: '50833571'
+  author: codedokode
+  text: You probably meant zram. Zswap is a small buffer in RAM, and when it fills
+    up, the data go to a disk swap. While zram fills up memory and writes nothing
+    to the disk. It seems you blame good technology for deficiencies of bad technology.
+    Or am I wrong?
+  score: 0
+  posted_at: '2026-12-10T11:45:41Z'
+- id: '50836958'
+  parent_id: '50807851'
+  author: nickjj
+  text: 'If anyone is curious, if you&#x27;re using Arch Linux and used archinstall
+    then you&#x27;re using zram by default. You can check by running `swapon --show`.
+    You can also run `zramctl`.<p>On my machine with 16 GB of RAM, it reports: &#x2F;dev&#x2F;zram0
+    zstd            4G  1.8G 452.7M 464.5M         [SWAP]<p>This is with 20 days of
+    uptime.<p>On a fresh boot my entire system uses about 1.1 GB of RAM total (not
+    swap) with niri. It&#x27;s a breath of fresh air to have an optimized system.
+    Especially since I built my machine in 2014 the hardware is no where near top
+    of the line. The entire OS + all of the tools I use only uses ~10 GB of disk as
+    well, everything included is here: <a href="https:&#x2F;&#x2F;github.com&#x2F;nickjj&#x2F;dotfriedrice"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;nickjj&#x2F;dotfriedrice</a>'
+  score: 0
+  posted_at: '2026-12-10T11:53:19Z'
+- id: '50837023'
+  parent_id: '50835694'
+  author: codedokode
+  text: This thread reminded me of the picture [1]. Capitalists bragging about how
+    much DRAM they have hoarded while most of the world have to count each byte.<p>[1]
+    <a href="https:&#x2F;&#x2F;images.meme-arsenal.com&#x2F;5bab3c1c0316adfa8fec6892495b4c5f.jpg"
+    rel="nofollow">https:&#x2F;&#x2F;images.meme-arsenal.com&#x2F;5bab3c1c0316adfa8fec6892495b...</a>
+  score: 0
+  posted_at: '2026-12-10T12:00:59Z'
+- id: '50837224'
+  parent_id: '50835965'
+  author: codedokode
+  text: Theoretically you can stop all process threads and unload the whole process
+    on the disk (it might be faster than swapping page-by-page, modern SSDs support
+    1-2 Gb&#x2F;s sequential write speed). You could even add &quot;freeze&quot; button
+    in the window title if you write the code.
+  score: 0
+  posted_at: '2026-12-10T12:23:43Z'
+- id: '50837275'
+  parent_id: '50835226'
+  author: leni536
+  text: My personal experience is that if you have swap, have a lot of it. The thrashing
+    is much worse on a small swap that is almost full. I did not measure, YMMV.
+  score: 0
+  posted_at: '2026-12-10T12:28:40Z'
+- id: '50837304'
+  parent_id: '50836958'
+  author: ignilux
+  text: According to Archwiki [1], zswap is enabled by default in supported kernels.
+    This is regardless of install method.<p>[1] Archwiki &gt; zswap &gt; 1. Toggling
+    zswap<p><a href="https:&#x2F;&#x2F;wiki.archlinux.org&#x2F;title&#x2F;Zswap#Toggling_zswap"
+    rel="nofollow">https:&#x2F;&#x2F;wiki.archlinux.org&#x2F;title&#x2F;Zswap#Toggling_zswap</a>
+  score: 0
+  posted_at: '2026-12-10T12:31:03Z'
+- id: '50837455'
+  parent_id: '50835965'
+  author: trollbridge
+  text: 'Pretty easy: send a SIGTSTP to a process, and it’s stopped.'
+  score: 0
+  posted_at: '2026-12-10T12:45:04Z'
+- id: '50837883'
+  parent_id: '50837304'
+  author: nickjj
+  text: Yep indeed but the archinstall script will enable swap by default. If you
+    run through installing Arch manually you need to do this manually.
+  score: 0
+  posted_at: '2026-12-10T13:22:23Z'
+- id: '50838573'
+  parent_id: '50834898'
+  author: ChocolateGod
+  text: I believe there&#x27;s a lot of changes going into the memory system to make
+    this kind of thing feasible, as well as allowing zswap that doesn&#x27;t rely
+    on a backing store.<p><a href="https:&#x2F;&#x2F;www.phoronix.com&#x2F;news&#x2F;Virtual-Swap-Space-Linux-v4"
+    rel="nofollow">https:&#x2F;&#x2F;www.phoronix.com&#x2F;news&#x2F;Virtual-Swap-Space-Linux-v4</a>
+  score: 0
+  posted_at: '2026-12-10T14:21:54Z'
+- id: '50838640'
+  parent_id: '50836721'
+  author: speed_spread
+  text: To be clear, VRAM uses the same silicon process as DRAM but VRAM is tuned
+    for high bandwidth while DRAM is tuned for low latency.
+  score: 0
+  posted_at: '2026-12-10T14:26:04Z'
+- id: '50838856'
+  parent_id: '50838640'
+  author: cubefox
+  text: No, DRAM is used both for main memory and VRAM. &quot;VRAM&quot; just means
+    &quot;DRAM you have put on a graphics card&quot;. The type of DRAM used for graphics
+    cards (GDDR) has higher bandwidth than the type used for main memory, though not
+    as high as the kind of DRAM used for AI accelerators, HBM.<p>The actual counterpart
+    to DRAM is SRAM, which is part of a CPU or GPU and which is used as a fast cache.
+  score: 0
+  posted_at: '2026-12-10T14:41:50Z'
+- id: '50839919'
+  parent_id: '50837883'
+  author: cubefox
+  text: Are you talking about zram, zswap, or swap?
+  score: 0
+  posted_at: '2026-12-10T15:54:04Z'
+- id: '50840248'
+  parent_id: '50835965'
+  author: dotancohen
+  text: It&#x27;s because Android (yes, I knows it&#x27;s Linux) and iOS (yes, I know
+    it&#x27;s another *nix) are the only real modern OSes. They are designed for a
+    world in which the user can not be trusted, and neither can the applications be
+    trusted.<p>Every attempt to bring this security model to the desktop has failed.
+    AppArmour, etc, none ever struck the right balance of security and ease off use.
+    Partly because ease of use was always backseat to security, and partly because
+    different desktop users have wildly different needs.
+  score: 0
+  posted_at: '2026-12-10T16:19:57Z'
+- id: '50840400'
+  parent_id: '50839919'
+  author: nickjj
+  text: The installer will enable swap by default and use zram.
+  score: 0
+  posted_at: '2026-12-10T16:31:02Z'
+- id: '50840809'
+  parent_id: '50835659'
+  author: surajrmal
+  text: oom killing is fine if there is a rational way for it happen. The way it works
+    on android is fine, but it is not fine when a system daemon is suddenly killed
+    which cannot be easily restarted. Thrashing is no good but the amount of memory
+    that needs to be low latency is often much lower than the amount of ram you have.
+    Persistenting some state to disk when it&#x27;s not necessary to need it soon
+    is fine.<p>Also worth noting that even better is to ask apps to release memory
+    more intelligently. For instance they can drop their internal caches or persist
+    important things to disk to clear up memory. Many os have these signals and applications
+    like chrome take advantage of it to great effect.
+  score: 0
+  posted_at: '2026-12-10T17:00:54Z'
+- id: '50841699'
+  parent_id: '50840248'
+  author: loufe
+  text: How can we finally fix this? I feel like this is the reason I am so paranoid
+    about using any of my home computers. The security model is pathetic compared
+    to the modern threat landscape. At least it feels like Mac is taking it slightly
+    more seriously than Windows, and Linux suffers from divergent efforts and unifying
+    source of funding and users.
+  score: 0
+  posted_at: '2026-12-10T18:05:45Z'
+- id: '50841727'
+  parent_id: '50840248'
+  author: hermitdev
+  text: "&gt; It&#x27;s because Android (yes, I knows it&#x27;s Linux) and iOS (yes,
+    I know it&#x27;s another *nix) are the only real modern OSes.<p>I vividly remember
+    the derisive term &#x27;real OS&#x27; being used against Windows (at least the
+    9x line) because it couldn&#x27;t be a &#x27;real&#x27; OS because it didn&#x27;t
+    support multiple users, multiple processors or relied on cooperative multitasking
+    instead of preemptive multitasking (think cooperative was more DOS&#x2F;Win 3.x
+    and earlier, though).<p>Now, with Android and iOS, sure you may have services
+    running as isolated users. Maybe have work vs personal profiles that might technically
+    be different users. But, the user is treated as a second-class citizen on their
+    own device. &quot;Modern&quot;, indeed.<p>Though, if the criterion for a real
+    modern OS is the consideration given to security in its design, the 800 lb. gorilla
+    in the room that&#x27;s been overlooked is the WinNT kernel. Sure, you can quibble
+    about all of the other crap that&#x27;s on top of it, but the kernel itself is
+    probably the only one with mass adoption that has security designed into it from
+    the beginning, not baked on after the fact."
+  score: 0
+  posted_at: '2026-12-10T18:07:20Z'
+- id: '50842135'
+  parent_id: '50807852'
+  author: andrepd
+  text: "&gt; <i>my</i> insights"
+  score: 0
+  posted_at: '2026-12-10T18:33:22Z'
+- id: '50842209'
+  parent_id: '50837455'
+  author: masklinn
+  text: Now you just need every application to implement a sigtstp handler, and more
+    than just terminals to send sigtstp, or at least start with that and give the
+    application some time before they fall back on SIGSTOP or cgroup freezer (assuming
+    the caller wants cooperative suspension to at least be an option).
+  score: 0
+  posted_at: '2026-12-10T18:39:33Z'
+- id: '50842429'
+  parent_id: '50840400'
+  author: olejorgenb
+  text: IIRC that is the worst combo? <a href="https:&#x2F;&#x2F;chrisdown.name&#x2F;2026&#x2F;03&#x2F;24&#x2F;zswap-vs-zram-when-to-use-what.html"
+    rel="nofollow">https:&#x2F;&#x2F;chrisdown.name&#x2F;2026&#x2F;03&#x2F;24&#x2F;zswap-vs-zram-when-to-use-...</a>
+  score: 0
+  posted_at: '2026-12-10T18:55:00Z'
+- id: '50843066'
+  parent_id: '50834898'
+  author: zahlman
+  text: "&gt; but it breaks a lot of assumptions the kernel makes and that requires
+    changes in a lot of places<p>I wouldn&#x27;t mind hearing a bit more about this."
+  score: 0
+  posted_at: '2026-12-10T19:34:16Z'
+- id: '50843085'
+  parent_id: '50841699'
+  author: birksherty
+  text: No need to &quot;fix&quot; it by locking everything up like mobiles. Just
+    keep using ipads with keyboard. Paranoids can use Whonix, Tails, ipad etc. Most
+    desktop users don&#x27;t want a locked down desktops.
+  score: 0
+  posted_at: '2026-12-10T19:35:45Z'
+- id: '50843681'
+  parent_id: '50835204'
+  author: _flux
+  text: There are options to automatically manage those files, but personally I just
+    setup systems with lvm2, and then I can just increase the volume sizes on the
+    fly.<p>Although now that I looked into it, it seems the swap system cannot increase
+    device size on the fly (lvm can of course create new volume as well). Seems like
+    it should be fixed, although it does have minor practical impact.<p>Getting swapfiles
+    working on bcachefs seems like useful, though. Good luck!
+  score: 0
+  posted_at: '2026-12-10T20:10:22Z'
+- id: '50844003'
+  parent_id: '50837224'
+  author: wiml
+  text: Before demand-paged memory was ubiquitous, this was a common technique, under
+    memory pressure entire processes would be swapped out as a whole. On a modern
+    system I&#x27;m not sure there&#x27;s much benefit to it compared to simply letting
+    the cold pages get evicted in the usual way.
+  score: 0
+  posted_at: '2026-12-10T20:33:38Z'
+- id: '50844144'
+  parent_id: '50844003'
+  author: codedokode
+  text: The benefit is that you can dump hot memory pages (no need to dump cold pages)
+    using sequential write which is many (100x?) times faster than random write&#x2F;read
+    which is used by the swap. You can also apply some lightweight compression algorithm.
+    On resume, you load them back at a fast speed.<p>You can dump pages using a low
+    priority thread so that it doesn&#x27;t interfere with work of other processes.
+  score: 0
+  posted_at: '2026-12-10T20:45:02Z'
+- id: '50848355'
+  parent_id: '50836853'
+  author: eru
+  text: How&#x27;s that different from one program allocating lots and lots of memory?
+  score: 0
+  posted_at: '2026-12-11T03:53:15Z'
+- id: '50848368'
+  parent_id: '50843681'
+  author: eru
+  text: Thanks!  I&#x27;m also trying to make swap files work on ZFS to help proxmox.  At
+    the moment, ZFS lets you do it, but then it just deadlocks your system under certain
+    easy to reproduce circumstances.
+  score: 0
+  posted_at: '2026-12-11T03:54:34Z'
+- id: '50848423'
+  parent_id: '50836855'
+  author: eru
+  text: A few different things:<p>- Reading less data from disk + decompressing can
+    be faster than reading more uncompressed data from disk.  Details depends on your
+    disk and CPU and filesystem and compression strategy.<p>- Not all cold pages ever
+    get read back in, so they never need to decompress.  (Think of stuff you did for
+    initialisation and startup that&#x27;s never touched again before the process
+    exits)<p>- A lot of swapping is done pre-emptively when you still have plenty
+    of RAM but also some idle IO capacity.  That specific page now has two copies,
+    one in RAM and one on disk.  Either can be dropped at short notice depending on
+    circumstances.  If eg the process writes to the page that&#x27;s still in RAM,
+    you can drop the on-disk copy without ever reading it back.<p>Of course, disk
+    space ain&#x27;t unlimited, either.
+  score: 0
+  posted_at: '2026-12-11T04:02:23Z'
+- id: '50851226'
+  parent_id: '50848355'
+  author: codedokode
+  text: 1) Killing the program frees the memory but doesn&#x27;t free temporary files
+    in tmpfs.<p>2) Programs usually use disk to handle large arrays of information
+    to prevent running out of memory - and this breaks the assumption. For example,
+    archive viewer unpacks large archives to disk to view them.
+  score: 0
+  posted_at: '2026-12-11T10:49:03Z'
+- id: '50853026'
+  parent_id: '50848423'
+  author: tremon
+  text: '&gt; Reading less data from disk + decompressing can be faster than reading
+    more uncompressed data from disk<p>This assumes that it&#x27;s possible to read
+    less data than a single page, but for Advanced Format disks (industry standard
+    since 2011) the sector size matches Linux&#x27; page size so there is nothing
+    to gain. These disks can never read less than a 4k block because the internal
+    error detection operates on full 4k-sized blocks, so the only gain you will have
+    (even theoretically) is a smaller DMA transfer from disk cache to main memory.<p>The
+    only devices that I know of that still support smaller sector sizes are controller-less
+    flash storage like eMMC, but these are generally not recommended for swap usage
+    due to the lack of on-device wear leveling.<p>Of course, you may be targeting
+    custom embedded boards that refuse to conform to the above generalization, I&#x27;m
+    sure there are plenty :)<p>&gt; A lot of swapping is done pre-emptively when you
+    still have plenty of RAM but also some idle IO capacity<p>Note that you can avoid
+    this by setting vm.swappiness to 0:<p><a href="https:&#x2F;&#x2F;docs.kernel.org&#x2F;admin-guide&#x2F;sysctl&#x2F;vm.html#swappiness"
+    rel="nofollow">https:&#x2F;&#x2F;docs.kernel.org&#x2F;admin-guide&#x2F;sysctl&#x2F;vm.html#swappines...</a>'
+  score: 0
+  posted_at: '2026-12-11T13:51:39Z'
+- id: '50858498'
+  parent_id: '50841727'
+  author: KMag
+  text: Well, L4 has mass adoption, but mostly in the mobile phone&#x27;s baseband
+    processor.<p>A lot of the shade cast on Win9x was properly placed.  The kernel
+    was screwed if a user space process was misbehaving.  I remember how much more
+    stable WinNT 4.0 was vs Win98 S.E.<p>It&#x27;s a real shame we don&#x27;t ship
+    a vendor-supplied hypervisor (hopefully something formally verified, like seL4)
+    as the boot firmware and have the OS kernel just making calls into the hypervisor.  DEC&#x27;s
+    PALCode for Alpha AXP was essentially a single-tenant hypervisor as boot firmware.
+  score: 0
+  posted_at: '2026-12-11T20:07:28Z'
+- id: '50862350'
+  parent_id: '50851226'
+  author: eru
+  text: "(1) is a good point.  You can work around it via some clever uses of &#x27;unshare&#x27;
+    to make the files go away when the program ends, but it&#x27;s extra hassle.<p>(2)
+    is also a good point.  Ironically, it could be avoided if programs just relied
+    on virtual memory and let the operating system worry about swapping out the unpacked
+    large archive to disk.  Honestly, That&#x27;s more complicated than I make it
+    sound like here, because the operating system only has heuristics, and wouldn&#x27;t
+    know a priori to swap your unpacked archive to disk instead of whatever else is
+    in RAM.  Of course, writing to tmpfs would give the operating system a few more
+    clues than just keeping the whole thing in &#x27;normal&#x27; memory.<p>I guess
+    overall, it depends on how much memory you have.  Eg when developing software
+    I often put all my compiler artefacts on tmpfs, but also provide plenty of swap,
+    and it&#x27;s been working well for me."
+  score: 0
+  posted_at: '2026-12-12T03:31:16Z'
+- id: '50863507'
+  parent_id: '50836140'
+  author: eru
+  text: "&gt; As I noted, this is “convenient” for the write back because you don’t
+    need to decompress pages on their way to disk (not much of an imposition since
+    it’s the normal path of reading zswapped pages, whether you’re LRU-ing them to
+    disk or moving them to memory on access),<p>Uncompressing zswap pages takes memory,
+    exactly what you might not have when you need to write them to disk.<p>&gt; but
+    when reading the pages out it becomes a pain in the ass, unless you write one
+    compressed page per disk page and then there’s no gain and you’re adding a conditional
+    decompression step out of disk swap.<p>You should probably not read single pages
+    at a time when moving stuff back into memory.  It&#x27;s unlikely you only need
+    a single page anyway."
+  score: 0
+  posted_at: '2026-12-12T07:50:04Z'
+- id: '50863510'
+  parent_id: '50853026'
+  author: eru
+  text: "&gt; This assumes that it&#x27;s possible to read less data than a single
+    page,<p>No, why?  Most of the time, you probably want to read more than a single
+    memory page back into RAM.<p>&gt; Note that you can avoid this by setting vm.swappiness
+    to 0:<p>Sure, but why would you want to?  The pre-emptive swapping is good and
+    useful!"
+  score: 0
+  posted_at: '2026-12-12T07:51:06Z'
+- id: '50870603'
+  parent_id: '50835824'
+  author: kasabali
+  text: "&gt; Isn&#x27;t that pretty much what zswap does, pre-7.4?<p>No, zswap has
+    always decompressed pages going into disk, since its introduction.<p>I understand
+    the source of your confusion ( interpreting “as of” as “after” rather than “this
+    is the version I’ve looked at”) though I have no idea why eru in the sibling thread
+    is doubling down on it because it has never worked differently."
+  score: 0
+  posted_at: '2026-12-12T22:42:23Z'
+- id: '50932131'
+  parent_id: '50870603'
+  author: eru
+  text: "&gt; though I have no idea why eru in the sibling thread is doubling down
+    on it because it has never worked differently.<p>Sorry, I just assumed the commenter
+    was telling the truth, and inferred that if it&#x27;s not in the current version,
+    it must have been removed at some point."
+  score: 0
+  posted_at: '2026-12-17T07:19:46Z'
 article:
   url: https://blog.bosscher.ch/posts/linux_memory_hierarchy/
   title: 'Surviving the RAMpocalypse: swap, zram and zswap on Linux | Laurens Bosscher'
@@ -460,4 +1161,4 @@ article:
     keep it in a RAM pool (by default at most 20% of RAM, set by `max"
   error:
   fetched_at: '2026-12-10T09:14:54Z'
-archived_at: '2026-12-10T09:14:58Z'
+archived_at: '2026-12-24T18:25:40Z'

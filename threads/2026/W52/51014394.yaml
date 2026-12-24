@@ -1,0 +1,565 @@
+---
+post:
+  id: '51014394'
+  title: Ugly (but fast) dot product
+  url: https://fedemagnani.github.io/llm/2026/12/07/ugly-but-fast-dot-product.html
+  hn_url: https://news.ycombinator.com/item?id=51014394
+  score: 109
+  author: ''
+  posted_at: '2026-12-22T21:57:43Z'
+  fetched_at: '2026-12-24T18:25:25Z'
+  article_url: https://fedemagnani.github.io/llm/2026/12/07/ugly-but-fast-dot-product.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-24T18:25:25Z'
+  raw_comment_count: 38
+comments:
+- id: '51035097'
+  parent_id: '51014394'
+  author: veqq
+  text: 'I use that trick[0] for dot and sum with 4 scalar `double` (also converting
+    f32 to doubles for accuracy although I might prefer to fit more through ram) in
+    a project [1] utilizing APL&#x2F;K implementation methods to soup up a query-like
+    syntax for Janet, itself inspired by K&#x27;s query system: `(df&#x2F;select :from
+    (range 10) :where odd? :where |(&lt; $ 5))`<p>[0] here: <a href="https:&#x2F;&#x2F;codeberg.org&#x2F;veqq&#x2F;varray&#x2F;src&#x2F;commit&#x2F;7feff474767aef13e9d617c20f7003c537733f94&#x2F;varray.c#L1215"
+    rel="nofollow">https:&#x2F;&#x2F;codeberg.org&#x2F;veqq&#x2F;varray&#x2F;src&#x2F;commit&#x2F;7feff474767aef13...</a><p>[1]
+    <a href="https:&#x2F;&#x2F;codeberg.org&#x2F;veqq&#x2F;declarative-dsls" rel="nofollow">https:&#x2F;&#x2F;codeberg.org&#x2F;veqq&#x2F;declarative-dsls</a>'
+  score: 0
+  posted_at: '2026-12-24T09:02:39Z'
+- id: '51035203'
+  parent_id: '51014394'
+  author: twiceaday
+  text: |-
+    First thought I had was that + is simply too strict here. You tell LLVM your summation order matters, but it doesn&#x27;t, so you add ugly code to optimize. It would be better to just tell it order doesn&#x27;t matter. Looking into this I learned about algebraic_ ops<p><pre><code>  let mut s = 0.0f32;
+      for (x, y) in a.iter().zip(b) {
+          s = s.algebraic_add(x.algebraic_mul(*y));
+      }
+    </code></pre>
+    should output similar assembly as in the article while being less ugly. Never tried this though.
+  score: 0
+  posted_at: '2026-12-24T09:15:28Z'
+- id: '51035421'
+  parent_id: '51035203'
+  author: priorityfill
+  text: TIL. This is correct. With algebraic ops, the compiled output at least as
+    fast as  OP&#x27;s hand rolled implementation.
+  score: 0
+  posted_at: '2026-12-24T09:47:55Z'
+- id: '51035555'
+  parent_id: '51014394'
+  author: FattiMei
+  text: I did a similar experiment with C++ and I found that with the `-ffast-math`
+    compiler flag the compiler could change the reduction order and support SIMD instructions
+  score: 0
+  posted_at: '2026-12-24T10:08:00Z'
+- id: '51035664'
+  parent_id: '51014394'
+  author: adrian_b
+  text: Much of the article is correct, but there are also a few obvious mistakes
+    (presumably caused by AI).<p>For example:<p>&gt; &quot;Matrix multiplication is
+    behind most of machine learning, and the dot product is a reasonable place to
+    start when dealing with it.&quot;<p>This is an extremely wrong sentence, which
+    demonstrates a complete lack of understanding of linear algebra.<p>The dot product
+    is emphatically not &quot;a reasonable place to start when dealing with&quot;
+    &quot;matrix multiplication&quot;.<p>Dot products must never be used to compute
+    anything else except dot products. The reason is actually explained in the article.
+    Dot products are limited by both the throughput of memory reading and the latency
+    of the FMA operation. As explained in the article, the workaround is to split
+    it in multiple smaller dot products that are done concurrently and the results
+    are summed. But even with this, the throughput of better alternatives is not normally
+    reached, because only the FMA latency is hidden, while the memory reading throughput
+    is the same.<p>For the operations on arrays with more than 1 dimension, the formulae
+    taught in schools, which are typically based on dot products, must be avoided
+    and the order of the nested loops must be rearranged, so that the operations are
+    expressed with other primitives than dot products (i.e. the innermost nested loop
+    must not be a loop that computes a dot product).<p>For instance, matrix-vector
+    products must not be expressed with dot products, but with aXpY operations (where
+    a vector multiplied by a scalar is added to another vector; the aXpY notation
+    comes from the classic BLAS linear algebra library). The destination of such aXpY
+    operations must be in processor registers, so that the ratio between arithmetic
+    operations and memory transfers becomes double in comparison with dot products
+    (only the X vector is read from the memory). For long vectors the aXpY operations
+    must be split into chunks where destinations fit in the available number of processor
+    registers.<p>For matrix-matrix multiplications (GEMM), the products must not be
+    expressed in dot products a.k.a. scalar products of 2 vectors, but in tensor products
+    of 2 vectors. Like for aXpY, the destinations of the tensor products must be in
+    processor registers, which ensures that the throughput will no longer be limited
+    by memory transfers. Big matrices must be split into blocks small enough to fit
+    in the processor registers. (the tensor product of 2 vectors with M and N elements
+    reads M+N elements from the memory, but computes M*N FMA operations; if one vector
+    has 2 or more elements and the other 3 or more elements, there are more arithmetic
+    operations than memory loads, and the ratio increases very quickly when there
+    are enough processor registers to hold a bigger matrix block).<p>When writing
+    linear algebra programs, this is probably the most basic rule, that you must never
+    use dot products whenever an alternative exists (and when matrices are involved,
+    alternatives exist), unlike in school textbooks, where dot products are overused.
+  score: 0
+  posted_at: '2026-12-24T10:21:54Z'
+- id: '51035800'
+  parent_id: '51035421'
+  author: uecker
+  text: All such versions are numerically bad though.
+  score: 0
+  posted_at: '2026-12-24T10:36:41Z'
+- id: '51035947'
+  parent_id: '51035800'
+  author: orlp
+  text: Actually, they&#x27;re far better than what you would get with the original
+    dot product.<p>With the algebraic ops the compiler can emit FMA for a dot product,
+    as well as shorter reduction chains. The naive left-to-right a + b + c + ... summation
+    order is the worst possible in general (note that for any reduction order you
+    can create a worst-case tuned for that order, so &#x27;in general&#x27; here means
+    for random data on average).<p>Of course you can do compensated summation, but
+    that&#x27;s not what the original code did either.
+  score: 0
+  posted_at: '2026-12-24T11:00:47Z'
+- id: '51035988'
+  parent_id: '51035947'
+  author: uecker
+  text: Yes, I also meant the original code.
+  score: 0
+  posted_at: '2026-12-24T11:05:29Z'
+- id: '51036066'
+  parent_id: '51035664'
+  author: Y_Y
+  text: There&#x27;s nothing wrong with dot (inner) products from an analytic point
+    of view. Everything you say is good advice and true from a numerical perspective,
+    but that&#x27;s not the only perspective!
+  score: 0
+  posted_at: '2026-12-24T11:16:29Z'
+- id: '51036087'
+  parent_id: '51035555'
+  author: orlp
+  text: "-ffast-math is also instant undefined behavior for essentially any non-trivial
+    program."
+  score: 0
+  posted_at: '2026-12-24T11:21:03Z'
+- id: '51036202'
+  parent_id: '51014394'
+  author: my123
+  text: That chip has SDOT&#x2F;UDOT (for int8&#x2F;16) and SME2. There’s still more
+    perf headroom
+  score: 0
+  posted_at: '2026-12-24T11:37:00Z'
+- id: '51036278'
+  parent_id: '51035203'
+  author: nopurpose
+  text: good old GCC --ffast-math with all of its problems
+  score: 0
+  posted_at: '2026-12-24T11:47:41Z'
+- id: '51036285'
+  parent_id: '51035203'
+  author: veqq
+  text: 'Absolutely inspiring! Previously, I used the article&#x27;s trick on dot
+    and sum, but your trick made let me vectorize all(?) reducers (sum, product, hamming,
+    argmin, max...) I have 6 implemented now, the 100 lines from here: <a href="https:&#x2F;&#x2F;codeberg.org&#x2F;veqq&#x2F;varray&#x2F;src&#x2F;commit&#x2F;a23c4fa2c155ac86864bd8b6e1f27a0a2d8aef60&#x2F;varray.c#L1207"
+    rel="nofollow">https:&#x2F;&#x2F;codeberg.org&#x2F;veqq&#x2F;varray&#x2F;src&#x2F;commit&#x2F;a23c4fa2c155ac86...</a>'
+  score: 0
+  posted_at: '2026-12-24T11:48:12Z'
+- id: '51036310'
+  parent_id: '51036066'
+  author: adrian_b
+  text: Of course, when doing symbolic linear algebra, dot products are fine, as you
+    say.<p>But whenever you must do numeric computations, you must be aware that they
+    are the least efficient way of doing operations with arrays and they must be avoided
+    whenever possible. Being accustomed to use them for everything, from symbolic
+    work, creates bad habits.<p>Avoiding dot products is actually possible most of
+    the time, because the cases when dot products are really what is desired are very
+    rare (e.g. when you want just the projection of a vector on another vector, and
+    nothing else). The most frequent operations of linear algebra that are needed
+    in applications are either matrix-vector products (i.e. evaluations of linear
+    functions) or matrix-matrix products (i.e. either compositions of linear functions
+    or inverting linear functions, i.e. the solution of systems of linear equations
+    is also based on matrix-matrix products).
+  score: 0
+  posted_at: '2026-12-24T11:50:27Z'
+- id: '51036339'
+  parent_id: '51035664'
+  author: gottheUIblues
+  text: Matrix multiplication is defined for matrices with scalars from arbitrary
+    semi rings (actually can be a bit more general than that).<p>The numerical computing
+    perspective seems a little parochial here.
+  score: 0
+  posted_at: '2026-12-24T11:53:58Z'
+- id: '51036474'
+  parent_id: '51036339'
+  author: adrian_b
+  text: The parent article was about the efficient computation of dot products, not
+    about theoretical linear algebra.<p>It does not matter from what abstract algebraic
+    structures the elements of matrices and vectors are taken, or what kind of representation
+    as bit strings is used for their elements, in order to be able to do automatic
+    computations with them.<p>The constraints of data flow, i.e. the ratios between
+    ring operations and data transfers in an automatic computer are always the same,
+    regardless of the ring to which the elements belong.<p>Therefore in all cases,
+    automatic computation requires that tensor products of vectors must always be
+    used instead of aXpY operations whenever possible (which is possible whenever
+    the tensor ranks of the multiplicands are at least 2, i.e. both are at least matrices),
+    and that aXpY operations must always be used instead of dot products whenever
+    possible (which happens when at least one of the multiplicands has a tensor rank
+    of at least 2, i.e. it is at least a matrix).<p>This leaves the dot product as
+    the acceptable operation to use only when the dot product is the final operation
+    that is requested, and never as an operation to be used when decomposing a more
+    complex operation into simpler operations, like when matrices are involved, as
+    claimed in the parent article.
+  score: 0
+  posted_at: '2026-12-24T12:07:05Z'
+- id: '51036837'
+  parent_id: '51036278'
+  author: entrope
+  text: Some significant fraction of its problems is doing so many things with one
+    switch, right?  I haven&#x27;t followed GCC development closely for a decade,
+    but there used to be debates about which approximations belonged in or out of
+    `fast-math`, and inevitably someone would cite that users got surprised that approximation
+    X was in there.
+  score: 0
+  posted_at: '2026-12-24T12:40:33Z'
+- id: '51036870'
+  parent_id: '51014394'
+  author: viktorcode
+  text: 'I love how this problem (optimisation of arithmetic operations) comes up
+    again and again! 25 years ago I felt very inspired by this blog post on the topic:
+    <a href="https:&#x2F;&#x2F;www.flipcode.com&#x2F;archives&#x2F;Faster_Vector_Math_Using_Templates.shtml"
+    rel="nofollow">https:&#x2F;&#x2F;www.flipcode.com&#x2F;archives&#x2F;Faster_Vector_Math_Using_T...</a>'
+  score: 0
+  posted_at: '2026-12-24T12:43:22Z'
+- id: '51037467'
+  parent_id: '51014394'
+  author: noduerme
+  text: Maybe I&#x27;m dumb, but why can&#x27;t you just train models to set weights
+    as doubles or integers, and avoid this whole issue from the outset?
+  score: 0
+  posted_at: '2026-12-24T13:36:17Z'
+- id: '51037527'
+  parent_id: '51037467'
+  author: adonovan
+  text: 'This article is about f32 but applies equally to f64. Using integers (or
+    fixed point) would be wasteful because they need lots more bits for the same range.
+    Consider maxfloat64 versus maxint64: the first value is much larger because floats
+    give up precision in large numbers, and still they can represent very tiny numbers.'
+  score: 0
+  posted_at: '2026-12-24T13:41:37Z'
+- id: '51037792'
+  parent_id: '51035664'
+  author: srean
+  text: I understand you but I think you are being a little too harsh here. Once you
+    have tiled the matrix to suit your caches, vectorized dot product at your innermost
+    depth of code is fine.<p>Doing it this way is of course some nontrivial amount
+    of work to do on one&#x27;s own. The recommended way is to call architecture optimized
+    GEMM (for dense matrices), just as adrian_b mentions. GEMM internally does this
+    work for you.
+  score: 0
+  posted_at: '2026-12-24T14:02:06Z'
+- id: '51037902'
+  parent_id: '51014394'
+  author: srean
+  text: 'fn dot(a: &amp;[f32], b: &amp;[f32]) -&gt; f32<p>Careful there !<p>You may
+    get away with this in some quantized DNN code but in general it is advisable to
+    accumulate in a variable that has more precision, such as a double.<p>Also I did
+    not find any discussion on fused multiply and add. It is possible I have missed
+    it as I read in a hurry.'
+  score: 0
+  posted_at: '2026-12-24T14:10:41Z'
+- id: '51038884'
+  parent_id: '51037792'
+  author: adrian_b
+  text: Vectorized dot product is never fine, because it must do 2 loads per FMA operation,
+    from the 2 source operands.<p>For the last 25 years, most high-performance CPUs
+    can do the same number of memory loads and FMA operations per clock cycle. A few
+    badly balanced CPUs, like some Arm cores (Cortex-A925 and its successors), cannot
+    even do as many loads as FMA operations, so they are memory starved when doing
+    dot products or aXpY operations.<p>Thus dot product can never reach more than
+    half of the maximum CPU throughput, in the well balanced CPUs (worse than this
+    in unbalanced CPUs). It actually reaches less than a half, because there must
+    be a final sum of the partial dot products.<p>Not even aXpY can reach the maximum
+    throughput, even if it can come close to it, because it does an equal number of
+    loads and FMA. It cannot reach the maximum throughput because after a slice of
+    the matrix is used to compute a segment of the output vector, the partial output
+    vector must be written to the memory, to make place for the computation of the
+    next vector segment.<p>Only in matrix-matrix products, where tensor products of
+    vectors can be used, it is possible to come very close to the maximum throughput,
+    because the number of loads can be much less than the number of FMAs, so a part
+    of the FMAs can be overlapped with writing results to the memory, to make place
+    for the next matrix block.<p>GEMM never does dot products or aXpY operations,
+    which is the reason for its existence. The most ancient version of BLAS had only
+    dot product and aXpY as primitive operations, and the more complex linear algebra
+    operations, like solving systems of linear equations, used dot products or aXpY
+    in the innermost loops of the algorithms.<p>This was OK a half of century ago,
+    when doing arithmetic operations was slower than accessing the memory. As soon
+    as memory transfers became the bottleneck, BLAS had to be extended with level
+    3 functions, like GEMM, which no longer use dot products or aXpY for matrix-matrix
+    operations. GEMM always uses tensor products of vectors, even when this operation
+    is not given any name.<p>Many descriptions of GEMM variants do not use any names
+    for the operations used inside them, they just describe the rearrangement of the
+    order in which the nested loops needed by a matrix-matrix product are done, but
+    in the 2 of the 6 possible orders for 3 nested loops, the innermost loop is equivalent
+    with a tensor product of 2 vectors, and one of those 2 nested loop orders is used
+    in any GEMM, to ensure that the number of memory accesses is much less than the
+    number of arithmetic operations.
+  score: 0
+  posted_at: '2026-12-24T15:32:39Z'
+- id: '51039016'
+  parent_id: '51038884'
+  author: srean
+  text: SIMD versions of FMA will do that though. Funnily enough, my active knowledge
+    is from about 25 years ago on tuning high performance linear algebra routines
+    - think FLAME, GOTO-BLAS. The absolute inner loops were written assembly but were
+    mathematically equivalent to computing fused dot products of 2d or 4d vectors.<p>I
+    agree about your larger point that without matrix matrix operations there is not
+    enough data reuse to make the best use of cache. With vector vector and matrix
+    vector operations there isn&#x27;t enough compute to do once a set of numbers
+    have been loaded
+  score: 0
+  posted_at: '2026-12-24T15:44:03Z'
+- id: '51039309'
+  parent_id: '51039016'
+  author: adrian_b
+  text: I think that there may be a terminology confusion between us.<p>The reason
+    is that many linear algebra textbooks do not even mention the tensor product of
+    2 vectors, despite the fact that this is by far the most important operation in
+    practical linear algebra, or if they mention it, they use the incorrect name &quot;outer
+    product&quot; (&quot;outer product&quot;, when correctly used, refers to a quantity
+    related to the so-called vector product of 2 vectors).<p>The tensor product of
+    2 vectors is the matrix which contains all possible products between a component
+    of the 1st vector with a component of the 2nd vector.<p>When the result is in
+    registers, both the dot product and the tensor product read 2 vectors from the
+    memory, but while the dot product does only N FMAs (N being the length of the
+    vectors), the tensor product does N^2 FMAs (for vectors with equal lengths), i.e.
+    many more FMAs when N is greater than 1.<p>It does not matter whether you write
+    it in assembly or you use SIMD instructions or you use the dedicated dot product
+    instructions of SSE&#x2F;AVX, the double number of memory reads per fused multiply-add
+    required by a dot product guarantees low performance in comparison with what is
+    achievable with a given CPU.<p>There is only one case when dot products do not
+    cause low performance, which is when you work with matrices so small that they
+    fit completely inside the CPU registers, so doing operations with them does not
+    require any accesses to the memory. This happens frequently in graphics applications
+    that work with 4 by 4 matrices that operate on the homogeneous projective coordinates.<p>For
+    such graphics applications, it does not matter whether you use dot products, aXpY
+    operations or tensor products, because the only difference between these 3 is
+    in the number of memory accesses when the source operands are in the memory, while
+    the number of arithmetic operations is the same.<p>So if the dot products that
+    you mention were dot products of such short vectors, with up to 4 components,
+    then sure, that would have been OK.<p>However, whenever the efficient computation
+    of linear algebra operations is discussed, the reference is normally to the applications
+    where the vectors and the matrices are big enough that they must be stored in
+    the memory. When vectors and matrices are small enough that they fit into a SIMD
+    register or into a couple of SIMD registers, then the algorithms used with them
+    do not differ essentially from those used for computing with scalars and they
+    do not have any of the implementation problems that appear when arithmetic operations
+    and memory transfers must be scheduled carefully for concurrent execution.<p>The
+    parent article discussed the efficient computation of dot products of vectors
+    long enough to make sense to compute concurrently multiple partial dot products.
+  score: 0
+  posted_at: '2026-12-24T16:06:43Z'
+- id: '51039496'
+  parent_id: '51036087'
+  author: marcianx
+  text: What&#x27;s UB about it? Do you mean unspecified behavior?
+  score: 0
+  posted_at: '2026-12-24T16:21:42Z'
+- id: '51039583'
+  parent_id: '51036837'
+  author: pavlov
+  text: |-
+    A problem easily solved by introducing user-friendly grades:<p><pre><code>  —-fastish-math
+      —-fasty-math
+      —-faster-math
+      —-fastest-math
+      —-more-fastest-math
+      ——fastest-math-all-final</code></pre>
+  score: 0
+  posted_at: '2026-12-24T16:28:19Z'
+- id: '51039878'
+  parent_id: '51039309'
+  author: dwoldrich
+  text: Is there a book or online resource geared for developers of performance-oriented
+    linear algebra, not the academic approaches?
+  score: 0
+  posted_at: '2026-12-24T16:49:49Z'
+- id: '51040200'
+  parent_id: '51039309'
+  author: srean
+  text: Yes outer product or rank-k update are how they are frequently referred to.
+  score: 0
+  posted_at: '2026-12-24T17:16:20Z'
+- id: '51040219'
+  parent_id: '51035664'
+  author: ilayn
+  text: Such an unnecessary and only conditionally correct rant. If your arrays fit
+    in L1 you don&#x27;t need outer products or microkernels. And dot product would
+    be just fine. Because you would not be streaming or tile copying A to have the
+    outer product with B. In fact you would be slower on certain architectures with
+    GotoBLAS way.
+  score: 0
+  posted_at: '2026-12-24T17:17:59Z'
+- id: '51040248'
+  parent_id: '51039878'
+  author: srean
+  text: If you want performance oriented <i>and</i> academic FLAME is very nice if
+    you are comfortable with linear algebra. What I like about it is the algorithms
+    are developed using operations that feel very at-home in linear algebra, that
+    is, it uses linear algebraically meaningful abstractions and yet is very competitive
+    in performance. GOTO-BLAS was from the same lab &#x2F; research group.<p><a href="https:&#x2F;&#x2F;dl.acm.org&#x2F;doi&#x2F;10.1145&#x2F;1377603.1377607"
+    rel="nofollow">https:&#x2F;&#x2F;dl.acm.org&#x2F;doi&#x2F;10.1145&#x2F;1377603.1377607</a><p><a
+    href="https:&#x2F;&#x2F;shpc.oden.utexas.edu&#x2F;libFLAME.html" rel="nofollow">https:&#x2F;&#x2F;shpc.oden.utexas.edu&#x2F;libFLAME.html</a>
+  score: 0
+  posted_at: '2026-12-24T17:20:45Z'
+- id: '51040304'
+  parent_id: '51037527'
+  author: catlifeonmars
+  text: What if you just operated on logarithms?
+  score: 0
+  posted_at: '2026-12-24T17:26:02Z'
+- id: '51040705'
+  parent_id: '51039496'
+  author: the8472
+  text: In LLVM fast-math makes these &quot;assume they don&#x27;t happen&quot; values
+    (like NaN, infinities, negative zero) produce poison (deferred UB), which gets
+    turned into immediate UB when you branch on it or feed it to operations with side-effects
+    (like IO).<p><a href="https:&#x2F;&#x2F;llvm.org&#x2F;docs&#x2F;LangRef.html#fast-math-flags"
+    rel="nofollow">https:&#x2F;&#x2F;llvm.org&#x2F;docs&#x2F;LangRef.html#fast-math-flags</a>
+  score: 0
+  posted_at: '2026-12-24T17:58:59Z'
+- id: '51040810'
+  parent_id: '51040304'
+  author: DiabloD3
+  text: Some LLMs already use non-linear scales for weights, and some also use non-linear
+    activations.
+  score: 0
+  posted_at: '2026-12-24T18:08:40Z'
+- id: '51040887'
+  parent_id: '51040248'
+  author: gnufx
+  text: Maybe also the GEMM tutorial <a href="https:&#x2F;&#x2F;github.com&#x2F;flame&#x2F;how-to-optimize-gemm"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;flame&#x2F;how-to-optimize-gemm</a><p>For
+    what it&#x27;s worth, the BLIS reference kernel in C can provide 80-something%
+    of the performance of the hand-optimized Haswell assembly if you use the right
+    block sizes with the compiler unrolling the inner loops.  (The missing performance
+    is likely due to prefetch.)
+  score: 0
+  posted_at: '2026-12-24T18:17:16Z'
+- id: '51040921'
+  parent_id: '51014394'
+  author: JonChesterfield
+  text: You can indeed do _different_ arithmetic faster than you can do the original
+    arithmetic, for any instance of arithmetic.
+  score: 0
+  posted_at: '2026-12-24T18:20:09Z'
+- id: '51040935'
+  parent_id: '51040705'
+  author: singhrac
+  text: You want -fassociative-math instead, it allows the reordering for more stable
+    summation (and optimal register use). Whether it does so in practice I can’t remember.
+  score: 0
+  posted_at: '2026-12-24T18:21:29Z'
+- id: '51040967'
+  parent_id: '51036278'
+  author: gnufx
+  text: "[delayed]"
+  score: 0
+  posted_at: '2026-12-24T18:23:28Z'
+article:
+  url: https://fedemagnani.github.io/llm/2026/12/07/ugly-but-fast-dot-product.html
+  title: Ugly (but fast) dot product
+  fetch_status: success
+  content: "[..](/)\n\n# Ugly (but fast) dot product\n\n## TL;DR\n\n- The dot product
+    is a memory-bound operation.\n- The roofline model shows the headroom left to
+    optimize the naive dot product.\n- Floating-point addition is not associative
+    (IEEE 754), so `((a + b) + c) + d != (a + b) + (c + d)`:\n- In the naive dot product,
+    we have `((a + b) + c) + d`, which is one long dependency chain: \n  - LLVM cannot
+    autovectorize the intermediate sums of the naive dot product.\n  - The naive dot
+    product cannot be split into independent chains, so the CPU cannot pipeline its
+    intermediate sums.\n- In the ugly dot product, we have `(a + b) + (c + d)`, which
+    is multiple independent chains: \n  - LLVM can autovectorize the dot product.\n
+    \ - Each accumulator is an independent chain, which the CPU can pipeline.\n- The
+    benefits of splitting the dot product into more accumulators stop when: \n  -
+    memory bandwidth hits its ceiling\n  - registers spill to the stack\n  - the final
+    horizontal sum over the accumulators dominates the cost.\n\n* * *\n\nMatrix multiplication
+    is behind most of machine learning, and the dot product is a reasonable place
+    to start when dealing with it. Take two vectors \\(a, b \\in \\mathbb{R}^{N}\\):
+    their dot product multiplies the entries pairwise and adds up the results.\n\n\\[\\langle
+    a, b \\rangle = \\sum\\_{i=0}^{N-1} a\\_i b\\_i\\]\n\nThe simplest dot product
+    in Rust looks like this:\n\n    fn dot(a: &[f32], b: &[f32]) -> f32 {\n        a.iter().zip(b).map(|(x,
+    y)| x * y).sum()\n    }\n\nI benchmarked it on two `f32` slices of 5,120 elements
+    on an Apple M4 Pro. It runs at about **4.2 GFLOP/s**. I will explain GFLOP/s in
+    a moment (for now, read it as a measure of speed).\n\nHere is a much uglier version
+    of the same math:\n\n    fn dot<const TOT_LANES: usize>(a: &[f32], b: &[f32])
+    -> f32 {\n        let (a_chunks, a_tail) = a.as_chunks::<TOT_LANES>();\n        let
+    (b_chunks, b_tail) = b.as_chunks::<TOT_LANES>();\n    \n        let mut acc =
+    [0.0f32; TOT_LANES];\n        for (a_chunk, b_chunk) in a_chunks.iter().zip(b_chunks)
+    {\n            for lane in 0..TOT_LANES {\n                acc[lane] += a_chunk[lane]
+    * b_chunk[lane];\n            }\n        }\n    \n        let mut sum = 0.0f32;\n
+    \       for (x, y) in a_tail.iter().zip(b_tail) {\n            sum += x * y;\n
+    \       }\n        for lane in acc {\n            sum += lane;\n        }\n        sum\n
+    \   }\n\nWith `TOT_LANES = 16`, throughput goes from **4.2 GFLOP/s** to **49.7
+    GFLOP/s** : 11.7 times faster for the same computation. WTF???\n\n## Roofline
+    model and arithmetic intensity\n\nReading memory is expensive, so a good algorithm
+    tries to get as much work as it can out of every byte it loads. Two things decide
+    how much work that is: the size of the numeric type (since higher precision takes
+    more bytes) and what the operation does with the numbers.\n\nSome operations do
+    a lot of math per byte. Others move a lot of bytes for very little math. We count
+    the math in **FLOPs** : a FLOP is a **fl** oating-point **op** eration, such as
+    one addition or one multiplication between two floats. The ratio between FLOPs
+    and bytes moved is called **arithmetic intensity** , and it is measured in FLOP/byte.
+    It splits workloads into two groups:\n\n- **Memory-bound** : FLOP/byte is low,
+    so the CPU spends most of its time waiting for data.\n- **Compute-bound** : FLOP/byte
+    is high, so the CPU spends most of its time doing arithmetic.\n\nKnowing which
+    group you are in tells you where to spend effort: for a memory-bound operation,
+    memory layout and access patterns matter much more than saving a few instructions,
+    while for a compute-bound operation it pays to do fewer operations or run them
+    faster, even if that costs extra memory to cache intermediate results.\n\n###
+    Arithmetic intensity of the naive dot product\n\nTake the [naive dot product](#naive-kernel)
+    of two `f32` vectors of length \\(N\\), and count the bytes it touches:\n\n- An
+    `f32` is 4 bytes.\n- Each vector has \\(N\\) values, so each vector takes \\(4N\\)
+    bytes.\n- The operation reads two vectors, so the input is \\(4N + 4N = 8N\\)
+    bytes.\n- The sum of the products is accumulated in a single `f32` variable, which
+    is another 4 bytes.\n\nSo the total for the naive dot product of `f32` vectors
+    is \\(8N + 4 = 4(2N + 1)\\) bytes. If the type were `f64` instead, every value
+    would be 8 bytes and the total would be \\(8(2N + 1)\\) bytes.\n\nThe math is
+    \\(N\\) multiplications and \\(N - 1\\) additions, so \\(2N - 1\\) FLOPs. The
+    arithmetic intensity is:\n\n\\[\\frac{2N - 1}{4(2N + 1)} \\xrightarrow{N \\to
+    \\infty} \\frac{1}{4} = 0.25\\text{ FLOP/byte}\\]\n\nHowever large \\(N\\) gets,
+    the ratio never goes above `0.25 FLOP/byte`. That is low, so the naive dot product
+    is memory-bound. More precision makes it worse: with 8-byte `f64` the ratio halves
+    to `0.125 FLOP/byte`.\n\n### The naive dot product on the roofline\n\nMultiply
+    arithmetic intensity by memory bandwidth and you get the highest floating-point
+    rate the memory can feed. FLOP/byte times GB/s gives **GFLOP/s** : billions of
+    floating-point operations per second. Add the CPU’s peak compute speed and you
+    have the **roofline model** :\n\n\\[\\text{Throughput (GFLOP/s)} \\le \\min\\!\\big(\\text{Peak
+    Compute},\\; \\text{Bandwidth (GB/s)} \\times \\text{Arithmetic Intensity (FLOP/byte)}\\big)\\]\n\nThe
+    formula also works backwards: it tells us how much of the hardware we are using.
+    At 4.2 GFLOP/s and 0.25 FLOP/byte, the [naive dot product](#naive-kernel) streams
+    data at only **~16.8 GB/s**. The two slices take 40 KB and fit in the M4 Pro’s
+    128 KB L1 cache, which can deliver about **200 GB/s** : at 0.25 FLOP/byte, that
+    puts the roof near 50 GFLOP/s. The naive version is far below it, so something
+    else is slowing it down.\n\nThe roofline is easier to read as a chart: the vertical
+    gap between a kernel and the roof is the speed it has left to gain. For the naive
+    kernel that gap is about 12x.\n\n## SIMD, LLVM, and autovectorization\n\nA CPU
+    does not do arithmetic directly on main memory: it first loads numbers into **registers**
+    , which are small, fast storage slots inside the core. In plain scalar code, one
+    instruction handles one number: it loads a single `f32` into a register like `s0`,
+    does one multiply or add, and writes one result back.\n\nMost modern processors,
+    Apple Silicon included, also ship with special registers called **vector registers**
+    , which pack multiple values into the same register. Apple Silicon has 32 of them,
+    `v0` through `v31`, each 128 bits long. The number of values a register can pack
+    is called its number of **lanes** , and it depends on the size of the type:\n\n-
+    16 lanes of `u8`\n- 8 lanes of `u16`\n- 4 lanes of `u32` or `f32`\n- 2 lanes of
+    `u64` or `f64`\n\nVector registers are used by special instructions called **SIMD**
+    , which stands for “Single Instruction, Multiple Data”: a SIMD instruction takes
+    vector registers as operands and processes all the packed values at once, so one
+    instruction performs several operations. The SIMD instruction set on Apple Silicon
+    is called **NEON** , and it was designed by ARM. For example, `fadd.4s v1, v6,
+    v1` performs four additions at once: it adds the four `f32` values packed in `v6`
+    to the four packed in `v1`, and writes the four results to `v1`. The `.4s` suffix
+    says how the register is split: four single-precision lanes.\n\nSIMD works best
+    on **vertical** operations, where each lane only talks to the same lane in another
+    register. Adding the lanes of one register together is a **horizontal** operation,
+    and it is a separate, slower step. A good SIMD loop stays vertical as long as
+    it can and collapses the lanes once, at the end.\n\nUsually you do not write SIMD
+    instructions by hand. `rustc` translates your code into an intermediate form and
+    hands it to **LLVM**. LLVM is the compiler backend that optimizes the code and
+    emits assembly. One of its jobs is **autovectorization** : it takes ordinary scalar
+    loops and tries to rewrite them with SIMD instructions. There is a catch: LLVM
+    may only do this if it can prove the vectorized loop gives exactly the same result
+    as the scalar one.\n\nYou cannot tell from the Rust co"
+  error:
+  fetched_at: '2026-12-24T18:25:25Z'
+archived_at: '2026-12-24T18:25:28Z'

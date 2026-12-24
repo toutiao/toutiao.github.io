@@ -1,0 +1,135 @@
+---
+post:
+  id: lo-wtxxgm
+  source: lobsters
+  title: Lock SSH keys to your laptop by using its Trusted Platform Module
+  url: https://mkir.ch/2026-12-23/ssh-keys-with-tpm.html
+  hn_url: https://lobste.rs/s/wtxxgm
+  score: 18
+  author: Guinness
+  posted_at: '2026-12-24T08:18:22Z'
+  fetched_at: '2026-12-24T18:25:28Z'
+  article_url: https://mkir.ch/2026-12-23/ssh-keys-with-tpm.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-24T18:25:31Z'
+  raw_comment_count: 7
+  tags:
+  - security
+comments:
+- id: lo-6pywyj
+  parent_id: '0'
+  author: michiel
+  text: |-
+    A lot of these guides immediately jump into the howto, which is fine as long as these things are fairly hairy and not well-known.  But I always wonder what kind of scenario the TPM is supposed to prevent.
+    With a yubikey ssh key, it's clear what's being made difficult: you need to steal both my laptop and my keychain to use the ssh key.  That's more difficult than just stealing my laptop.
+    What's the scenario a TPM defends against?  Stealing and decrypting just the hard drive?  An attacker getting control of your laptop and copying your ssh keys to a USB stick?
+  score: 3
+  posted_at: '2026-12-24T16:22:41Z'
+- id: lo-7kxqxp
+  parent_id: '0'
+  author: oliverpool
+  text: |-
+    An infostealer which remotely steals your private key.
+    Edit: stated at the beginning of the article:
+
+    leaking my ~/.ssh would not be a problem
+  score: 5
+  posted_at: '2026-12-24T16:45:49Z'
+- id: lo-aa1nou
+  parent_id: '0'
+  author: lucabtz
+  text: There is no way to backup the keys though, what happens if the laptop breaks?
+  score: 1
+  posted_at: '2026-12-24T17:23:17Z'
+- id: lo-gcyccj
+  parent_id: '0'
+  author: Verfeuil
+  text: 'I guess it''s like the yubikey : a second laptop, or other keys that are
+    stored on some usb key of some sort and kept offline.'
+  score: 2
+  posted_at: '2026-12-24T17:34:17Z'
+- id: lo-s0dq0r
+  parent_id: '0'
+  author: lucabtz
+  text: |-
+    Makes sense. Thank you!
+    The post is very was a fun read
+  score: 1
+  posted_at: '2026-12-24T17:43:49Z'
+- id: lo-quvyg4
+  parent_id: '0'
+  author: ems
+  text: |-
+    As with anything important, two is one and one is none. You set multiple authorised keys, e.g. a second computer, multiple yubikeys, a printed-out one stored in a safety deposit box…
+    An interesting question with conventional keys is "what happens if you hit your head and forget the passphrase to your key and its backup(s)?"
+  score: 1
+  posted_at: '2026-12-24T18:19:09Z'
+- id: lo-luxnpi
+  parent_id: '0'
+  author: singpolyma
+  text: The other way, which I use, is to use *-sk keys backed by the tpm
+  score: 1
+  posted_at: '2026-12-24T18:19:38Z'
+- id: lo-mtw4vt
+  parent_id: '0'
+  author: clintonb
+  text: This protects against data theft, not hardware theft. If someone gets a clone
+    of your disk, they can't use your SSH key because it's encrypted by a device physically
+    inside your computer.
+  score: 1
+  posted_at: '2026-12-24T18:24:38Z'
+article:
+  url: https://mkir.ch/2026-12-23/ssh-keys-with-tpm.html
+  title: Lock SSH keys to your laptop by using its Trusted Platform Module
+  fetch_status: success
+  content: "This december we've seen regular advices to upgrade our cryptography standards
+    because some encryption methods might be broken by \"well-resourced state actors\".
+    So I thought it's time to share my setup (while I'm upgrading my keys).\n\n##
+    How I went to TPM-sealed keys and what they provide\n\nI have spent years using
+    (long) SSH keys without passwords and, as far as I know, did not suffer any breach.
+    But I knew that was a bit risky, and wondered from time to time if I should buy
+    a Yubikey... but those seem too expensive for something that's too easy to lose.
+    And attaching it to my keychain is annoying because I'd have to move that clinky
+    set of metal every time I want to ssh.\n\nThen I heard about Foxboron's ssh-tpm-agent.
+    It allows keys to be created and verified by the laptop's Trusted Platform Module
+    (TPM). So each key pair would be cryptographically bound to the laptop that produced
+    it, which means that\n\n- leaking my ~/.ssh would not be a problem, because a
+    part of the key is in the TPM. That's why the author even displays his password-less
+    private key in public presentations.\n\n- losing the laptop would be a problem,
+    if thiefs manage to decrypt its storage... but OK, I'm using a passphrase now.\n\n-
+    my SSH authentication would be much more robust. The traffic itself may be decrypted
+    in a near future... if the quantum computer delivers, and if someone cares to
+    do that.\n\nThe price is the mildly advanced SSH setup that follows, which sometimes
+    requires rebooting the ssh agent. It currently allows to use the P-384 elliptic
+    curve, which is not the holy grail of post-quantum so it should probably be updated
+    again before 2030, but is believed to be NSA-robust in the meantime.\n\n## Dependencies\n\nTo
+    enable user-level access to your TPM, on linux you need the TPM Software Stack
+    (tss), available as the Debian or Fedora package tpm2-tools. This ensures the
+    tss group can access /dev/tpmrm0, so add youself to this group (sudo usermod -aG
+    tss $USER) and re-log-in (found thanks to this FOSDEM'26 talk).\n\nI also had
+    to install the openssh-askpass package, because the agent will ask (once) for
+    the passphrase using its interactive pop-up.\n\n## Setting up ssh-tpm-agent\n\nIt's
+    packaged in Debian testing and archlinux. You can also download a tarball from
+    https://github.com/Foxboron/ssh-tpm-agent/releases. Assuming ~/.local/bin is already
+    in your $PATH:\n\ntar xvzf ssh-tpm-agent-v*.tar.gz mv ssh-tpm-agent/ssh-tpm-*
+    ~/.local/bin\n\nThe agent runs as a systemd socket-activated service; enable it
+    by running:\n\nssh-tpm-agent --install-user-units systemctl --user enable --now
+    ssh-tpm-agent.socket\n\nThen generate a key pair with ssh-tpm-keygen -t 384 (we
+    force using P-384, until it becomes the default).\n\nThen I configured SSH to
+    use the new key and agent by editing ~/.ssh/config:\n\nIdentityFile ~/.ssh/id_ecdsa.pub
+    IdentityAgent /run/user/1000/ssh-tpm-agent.sock\n\nThe second line exists because
+    I have Gnome's agent forcing it own socket into the SSH_AUTH_SOCK environment
+    variable.\n\nThen the public key ~/.ssh/id_ecdsa.pub can be registered anywhere
+    you need.\n\nSometimes, like after updating keys or configuaration, you'll have
+    to restart the agent:\n\nsystemctl --user restart ssh-tpm-agent.service\n\n##
+    Bonus: unlocking without GUI\n\nIn a very weird setting I wanted to unlock a key
+    from a machine accessed via SSH, so it cannot display the pop-up from ssh-askpass.
+    It turns out that systemd (!) provides a password input: edit ssh-tpm-agent's
+    service file, ~/.config/systemd/user/ssh-tpm-agent.service, so the Service block
+    starts as follows:\n\n[Service] Environment=SSH_ASKPASS_REQUIRE=force Environment=SSH_ASKPASS=/usr/bin/systemd-ask-password\n\nThen
+    restart the agent, and in parallel of the first call to ssh you'd have to run
+    systemd-tty-ask-password-agent --query to enter the passphrase. Which makes that
+    setup even weirder.\n\nNow I can't wait to know if P256 is really breakable \U0001F37F."
+  error:
+  fetched_at: '2026-12-24T18:25:31Z'
+archived_at: '2026-12-24T18:25:31Z'
