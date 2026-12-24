@@ -4,14 +4,14 @@ post:
   title: Beating optimized CUDA with ordinary Rust
   url: https://www.vectorware.com/blog/beating-cuda-with-ordinary-rust/
   hn_url: https://news.ycombinator.com/item?id=51025260
-  score: 291
+  score: 361
   author: ''
   posted_at: '2026-12-23T16:29:20Z'
-  fetched_at: '2026-12-24T01:13:38Z'
+  fetched_at: '2026-12-24T09:55:38Z'
   article_url: https://www.vectorware.com/blog/beating-cuda-with-ordinary-rust/
   article_fetch_status: success
   article_fetched_at: '2026-12-23T18:46:23Z'
-  raw_comment_count: 121
+  raw_comment_count: 128
 comments:
 - id: '51025858'
   parent_id: '51025260'
@@ -959,6 +959,153 @@ comments:
     or sub-warps IMO :)'
   score: 0
   posted_at: '2026-12-24T01:06:34Z'
+- id: '51032170'
+  parent_id: '51030395'
+  author: LegNeato
+  text: 'Yes'
+  score: 0
+  posted_at: '2026-12-24T02:18:24Z'
+- id: '51032176'
+  parent_id: '51028716'
+  author: LegNeato
+  text: It is a good project and I should have cited it too.
+  score: 0
+  posted_at: '2026-12-24T02:19:00Z'
+- id: '51032561'
+  parent_id: '51025934'
+  author: equinumerous
+  text: You may have answered this already, but what exactly is vectorware? Is it
+    a compiler? Is it a cloud platform for general-purpose GPU programming? Is it
+    generally available&#x2F;open-source and can be installed, or is it closed-source?
+  score: 0
+  posted_at: '2026-12-24T03:05:52Z'
+- id: '51032582'
+  parent_id: '51030607'
+  author: sunnyps
+  text: If you speed up CPU performance for some code with high-level data-parallelism
+    techniques like operator fusion, contiguous layouts, etc., the GPU translated
+    version of that code with the same optimizations will likely also perform better,
+    and vice-versa. But that doesn&#x27;t imply that the way we optimize for peak
+    GPU performance is the same as what we do for CPU.<p>Take an example like FlashAttention.
+    The underlying idea of fusing a bunch of operations to avoid HBM&#x2F;DRAM round-trips
+    improves both CPU and GPU performance, right? But that doesn&#x27;t mean that
+    you&#x27;re done there for GPU. Real FlashAttention kernels[1] heavily utilize
+    warp specialization, shared memory staging, CTA-scoped barriers, async TMA, etc.
+    which aren&#x27;t how you would go about optimizing for CPU.<p>[1] <a href="https:&#x2F;&#x2F;github.com&#x2F;openxla&#x2F;tokamax&#x2F;blob&#x2F;main&#x2F;tokamax&#x2F;_src&#x2F;ops&#x2F;attention&#x2F;pallas_mosaic_gpu_vjp_kernel_sm100.py#L503"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;openxla&#x2F;tokamax&#x2F;blob&#x2F;main&#x2F;tokamax&#x2F;_src&#x2F;op...</a>
+  score: 0
+  posted_at: '2026-12-24T03:08:24Z'
+- id: '51032681'
+  parent_id: '51030938'
+  author: sunnyps
+  text: Conditionals aren&#x27;t necessarily bad in GPU kernels - in fact warp-uniform
+    conditionals are how you would do warp specialization at all and that doesn&#x27;t
+    cause divergence.<p>What&#x27;s bad in particular is intra-warp control flow divergence
+    for long stretches which can hurt throughput. There are still valid use cases
+    for limited intra-warp divergence like electing a single lane to initialize barriers,
+    kick off async operations like TMA copy, or issue Blackwell tensor core matrix
+    multiplication. In the limit, you definitely don&#x27;t want each lane of a warp
+    to be executing its own mini program on the GPU.
+  score: 0
+  posted_at: '2026-12-24T03:21:03Z'
+- id: '51032768'
+  parent_id: '51027562'
+  author: JonChesterfield
+  text: The x86-64 and amdgpu chips give the really strong impression that the two
+    hardware teams do talk to each other a bit. GPR on one and SGPR on the other,
+    AVX on one and VGPR on the other, everything works rather well if you branch on
+    the scalar register and mask on the vector register. Running code written for
+    one on the other works fine in either direction, albeit as a bit of a stress test
+    for your compiler optimizer.
+  score: 0
+  posted_at: '2026-12-24T03:33:41Z'
+- id: '51034303'
+  parent_id: '51026648'
+  author: Lvl999Noob
+  text: It&#x27;s not actually. Just being lower level code doesn&#x27;t make things
+    fast. Lower level code is harder to write than higher level code and humans are
+    worse at micro optimizations than compilers.<p>In the limit, rust should be exactly
+    as fast but never faster than cuda because whatever the rust compiler can generate,
+    cuda can just write directly. In practice, because of the above, it is possible
+    for rust to be faster.<p>It&#x27;s the same as how C code compiled with GCC&#x2F;clang
+    can be faster than the same program in hand written assembly (the assembly needs
+    to be readable and followable by a human) or how Rust code compiled with rustc
+    can be faster than the same program in hand written C (the C code needs defensiveness
+    around unsynchronized access, data ownership, etc)
+  score: 0
+  posted_at: '2026-12-24T06:57:30Z'
+- id: '51034359'
+  parent_id: '51026195'
+  author: elendilm
+  text: Why? Dictating how one writes is silly. I, for one, like the contrast. Keeps
+    the mental model simple.
+  score: 0
+  posted_at: '2026-12-24T07:06:55Z'
+- id: '51034967'
+  parent_id: '51032681'
+  author: ezwoodland
+  text: Just like cpu SIMD?
+  score: 0
+  posted_at: '2026-12-24T08:44:00Z'
+- id: '51035100'
+  parent_id: '51030032'
+  author: dapperdrake
+  text: Lots of Fortran code also does this already.
+  score: 0
+  posted_at: '2026-12-24T09:02:54Z'
+- id: '51035111'
+  parent_id: '51032582'
+  author: dapperdrake
+  text: Pipelining has always been interesting, but seemingly applied by few.
+  score: 0
+  posted_at: '2026-12-24T09:04:15Z'
+- id: '51035157'
+  parent_id: '51027357'
+  author: dapperdrake
+  text: No.  CPU Hyperthreads are for independent control flow a.k.a. Instruction
+    pointers and call stacks.  L1 data cache and L1 instruction cache are &quot;often&quot;
+    split up between the two hyperthreads.  They also <i>compete</i> for ALU and out-of-order
+    buffer space.<p>Thermally they are in the same physical clock domain, which is
+    bad for clocking down.
+  score: 0
+  posted_at: '2026-12-24T09:09:17Z'
+- id: '51035201'
+  parent_id: '51026189'
+  author: dapperdrake
+  text: C++ and Fortran are not quite the same.<p>Isn’t there also cuda-Fortran?
+  score: 0
+  posted_at: '2026-12-24T09:15:14Z'
+- id: '51035220'
+  parent_id: '51029403'
+  author: dapperdrake
+  text: If the niche is small enough, then oddly it isn’t quite cherry picking.  The
+    scientists who aren’t programmers appreciate speedups, even or especially if there
+    aren’t many programmers who are interested in the same topic or the same computations.
+  score: 0
+  posted_at: '2026-12-24T09:18:37Z'
+- id: '51035287'
+  parent_id: '51027085'
+  author: adrian17
+  text: 'Nit: From nvidia’s programming guide,<p>&gt; On GPUs with compute capability
+    lower than 7.0, warps used a single program counter shared amongst all 32 threads
+    in the warp together with an active mask specifying the active threads of the
+    warp.  (…) In GPUs of compute capability 7.0 and later, independent thread scheduling
+    allows full concurrency between threads, regardless of warp. With independent
+    thread scheduling, the GPU maintains execution state per thread, including a program
+    counter and call stack (…).<p>That said, yeah, it’s usually better to think of
+    them as not independent.'
+  score: 0
+  posted_at: '2026-12-24T09:27:57Z'
+- id: '51035317'
+  parent_id: '51035111'
+  author: ahartmetz
+  text: 'Something I&#x27;ve been doing recently is optimizing branchy code for out-of-order
+    execution: Having dependency chains with fewer nodes that are further apart. In
+    the extreme, one can have sequential code with separate dependency chains that
+    an OoO CPU executes in parallel - it&#x27;s called braiding.<p>These are techniques
+    more commonly used to get from low to moderate IPC though, not high to very high.'
+  score: 0
+  posted_at: '2026-12-24T09:33:02Z'
 article:
   url: https://www.vectorware.com/blog/beating-cuda-with-ordinary-rust/
   title: 'CPU: 31.3 GB/s'
@@ -1028,5 +1175,5 @@ article:
 
   error:
   fetched_at: '2026-12-23T18:46:23Z'
-archived_at: '2026-12-24T01:13:46Z'
+archived_at: '2026-12-24T09:55:46Z'
 ...

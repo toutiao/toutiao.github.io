@@ -4,14 +4,14 @@ post:
   title: Firecracker vs. GVisor for AI Agent Sandboxes
   url: https://e2b.dev/resources/firecracker-vs-gvisor-for-ai-agent-sandboxes
   hn_url: https://news.ycombinator.com/item?id=51028083
-  score: 109
+  score: 170
   author: ''
   posted_at: '2026-12-23T19:56:25Z'
-  fetched_at: '2026-12-24T01:13:43Z'
+  fetched_at: '2026-12-24T09:55:42Z'
   article_url: https://e2b.dev/resources/firecracker-vs-gvisor-for-ai-agent-sandboxes
   article_fetch_status: success
   article_fetched_at: '2026-12-24T01:13:43Z'
-  raw_comment_count: 58
+  raw_comment_count: 79
 comments:
 - id: '51028687'
   parent_id: '51028083'
@@ -532,6 +532,26 @@ comments:
     into how other microvms can fit in the model but I doubt it fits well.
   score: 0
   posted_at: '2026-12-24T00:24:04Z'
+- id: '51031176'
+  parent_id: '51031099'
+  author: otterley
+  text: Thanks! Here&#x27;s the key detail:<p>&quot;There are two ways x86 KVM translates
+    a guest virtual address into a host physical address. One is hardware two-stage
+    paging (Intel EPT, AMD NPT), where the guest page tables are left as they are
+    and the hardware handles the second stage from GPA to HPA. This path is the default
+    on modern hosts (kvm-intel.ept=1, tdp_mmu=Y), and in that case KVM uses the TDP
+    MMU. The other is shadow paging, where KVM shadows the guest page tables in software
+    and keeps them as shadow pages (struct kvm_mmu_page, whose backing is the sp-&gt;spt
+    4KB page). The shadow MMU follows the page table tree managed by the guest, creating
+    and linking a shadow page for each level.<p>&quot;The key here is nested virtualization.
+    When a guest (L1) itself becomes a hypervisor and runs another guest (L2) inside
+    it with EPT&#x2F;NPT, the hardware two-stage paging has only one stage, so L0
+    (the host) must shadow in software the EPT&#x2F;NPT that L1 built for L2. Because
+    this nested EPT&#x2F;NPT shadowing shadows page tables controlled by the guest,
+    it goes through the legacy shadow MMU rather than the TDP MMU. This bug lies in
+    that process where the shadow MMU shadows guest page tables.&quot;
+  score: 0
+  posted_at: '2026-12-24T00:26:37Z'
 - id: '51031328'
   parent_id: '51028083'
   author: epolanski
@@ -556,6 +576,212 @@ comments:
     Nitro seems to be applicable only if you are using AWS.'
   score: 0
   posted_at: '2026-12-24T00:47:35Z'
+- id: '51031599'
+  parent_id: '51030083'
+  author: philsnow
+  text: The &quot;tenants&quot; are you and whoever supply-chain-piggybacks code into
+    your dependencies, I guess?
+  score: 0
+  posted_at: '2026-12-24T01:14:21Z'
+- id: '51031603'
+  parent_id: '51030434'
+  author: naishoya
+  text: In nested KVM (L0 to L1 to L2 - potentially with Docker or other containers
+    in L2) there is essentially a massive layer of abstraction handling device virtualization
+    in order to present virt devices which are normally managed by L0 hypervisor with
+    a minimal and well tested attack surface.<p>That has resulted in improper context
+    resets or memory handling to allow L2 guests direct read and write of L0 host
+    physical memory, and with the possible compromise of other L1 or L2 instances&#x27;
+    data.<p><a href="https:&#x2F;&#x2F;aviatrix.ai&#x2F;threat-research-center&#x2F;linux-kernel-cve-2026-89775-arm64-kvm-nested-virtualization&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;aviatrix.ai&#x2F;threat-research-center&#x2F;linux-kernel-cve-...</a><p><a
+    href="https:&#x2F;&#x2F;docs.virtfusion.com&#x2F;6.2&#x2F;security&#x2F;cve-2026-99312&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;docs.virtfusion.com&#x2F;6.2&#x2F;security&#x2F;cve-2026-99312&#x2F;</a><p><a
+    href="https:&#x2F;&#x2F;ubuntu.com&#x2F;blog&#x2F;januscape-linux-vulnerability-mitigations-available"
+    rel="nofollow">https:&#x2F;&#x2F;ubuntu.com&#x2F;blog&#x2F;januscape-linux-vulnerability-mitiga...</a><p>And
+    this point in a normal discussion with clients I use these and similar points
+    to explain why I pretty much only use Xen instead of KVM.  When you use bare-metal
+    pricing as the baseline &#x27;cloud&#x27; cost at ~40% or greater utilization,
+    the argument for lease rack space and owned hardware, or on-prem is a bit clearer.<p>If
+    a (potential) client is pricing against cents per hour with flexibility and low
+    utilization for non-private functionality, then basic cloud KVM at some provider
+    can work and I&#x27;m happy to help them find someone else to handle those tasks
+    (which really only seem to be easier and easier to delegate to some LLM instead
+    of hiring skilled professionals).
+  score: 0
+  posted_at: '2026-12-24T01:15:17Z'
+- id: '51031615'
+  parent_id: '51028855'
+  author: zmmmmm
+  text: '&gt; you want to give your agent more control and more capability<p>this
+    .... I keep advocating for strong sandboxes and people think I&#x27;m hyper conservative.
+    It&#x27;s the opposite : you need the handbrake all the way off to extract the
+    potential from AI. And that means the strongest isolation you can get.<p>But yes,
+    you need more - something like Microsandbox that gives you the rest of the pieces
+    [0]<p>[0] <a href="https:&#x2F;&#x2F;github.com&#x2F;superradcompany&#x2F;microsandbox"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;superradcompany&#x2F;microsandbox</a>'
+  score: 0
+  posted_at: '2026-12-24T01:16:56Z'
+- id: '51032317'
+  parent_id: '51031603'
+  author: otterley
+  text: You had me till the Xen vs KVM discussion. Why would Xen be better at nested
+    virtualization? Or is that not the point you’re making?
+  score: 0
+  posted_at: '2026-12-24T02:39:50Z'
+- id: '51032334'
+  parent_id: '51028687'
+  author: insanitybit
+  text: Probably worth noting that gvisor performance has improved since that post
+    and I think there are expectations of further improvements in the near future.
+    IO will still take a big hit today though even with the current tune-ups, we&#x27;ll
+    have to wait for a bit longer to see real change there I think.<p>I think more
+    companies should default to gvisor. If they really can&#x27;t handle the performance
+    hit, consider using the direct-network path, which substantially reduces security
+    but removes the overhead for network IO (or the disk equivalent) and hedge with
+    improved seccomp or other hardening. You can even put gvisor into a docker container,
+    fun fun.
+  score: 0
+  posted_at: '2026-12-24T02:41:15Z'
+- id: '51032477'
+  parent_id: '51032334'
+  author: tptacek
+  text: Certainly, any company doing multitenant shared-kernel containers should immediately
+    upgrade to GVisor.
+  score: 0
+  posted_at: '2026-12-24T02:56:01Z'
+- id: '51032553'
+  parent_id: '51028083'
+  author: v3ss0n
+  text: instead of those fancy sandboxes , I found incus&#x2F;lxc works very well
+    for AI Harnesses.
+  score: 0
+  posted_at: '2026-12-24T03:05:16Z'
+- id: '51032631'
+  parent_id: '51028972'
+  author: joehuangsweden
+  text: 'In fact, agent contains two parts: the reasoning loop(agent itself code)
+    is trust part, the generated tool call(including scripts&#x2F;code to execute)
+    is untrusted part.<p>The trust part can run in traditional logical multi-tenant
+    way, just like e-commerce, no one will allocate one dedicate microVM for one transaction,
+    it&#x27;s too expensive to do so.<p>But for untrusted part, the tool calls it
+    should be executed in microVM level isolation, of course the egress traffic should
+    be handled with unforgeable identity and processed outside the microVM, for example
+    key injection to access web services'
+  score: 0
+  posted_at: '2026-12-24T03:15:10Z'
+- id: '51032654'
+  parent_id: '51030130'
+  author: jpeeler
+  text: You may enjoy nono then. Jailing one&#x27;s current development environment
+    seems to be the best security&#x2F;convenience trade off to me.<p>That said, I
+    get that technically you&#x27;d get more isolation by using a microVM. What I
+    never see mentioned is how people are provisioning that environment to be ready
+    for work (because the harness is just the start). I never really liked using a
+    devcontainer either though.
+  score: 0
+  posted_at: '2026-12-24T03:17:25Z'
+- id: '51032815'
+  parent_id: '51032654'
+  author: smashed
+  text: There&#x27;s multiple valid approaches I think.<p>The layperson is running
+    Claude desktop and yolo&#x27;ing it with zero operational security. Anything that
+    gets you organized and in control of your data is a step in the right direction.
+  score: 0
+  posted_at: '2026-12-24T03:41:10Z'
+- id: '51032859'
+  parent_id: '51032317'
+  author: refibrillator
+  text: Xen doesn’t really support nested virtualization, he is saying this is precisely
+    what makes it more secure.
+  score: 0
+  posted_at: '2026-12-24T03:49:09Z'
+- id: '51032869'
+  parent_id: '51032859'
+  author: otterley
+  text: That’s not an apples-to-apples comparison, then. Isn’t KVM without nested
+    virtualization on equal or stronger footing?
+  score: 0
+  posted_at: '2026-12-24T03:50:43Z'
+- id: '51032990'
+  parent_id: '51030083'
+  author: boulos
+  text: Even when you&#x27;re the only tenant, you should be careful about things
+    like headless browsers which then run JavaScript and similar. You&#x27;re basically
+    doing intentional RCE :). Chrome and V8 are pretty good at this, but would you
+    put your bank account info in text file or in memory next to this same agent?
+  score: 0
+  posted_at: '2026-12-24T04:05:06Z'
+- id: '51033001'
+  parent_id: '51032869'
+  author: refibrillator
+  text: Right it’s not apples to apples, just two fundamentally different virtualization
+    approaches with respective tradeoffs.<p>There’s a lot to unpack regarding “equal
+    or stronger footing”. To spare you a rant I’ll just say in theory Xen can be more
+    secure due to the ability to disaggregate system components into trust boundaries,
+    but there’s a lot of onus on the operator to configure that correctly. The downside
+    of KVM is you are essentially running a Linux kernel, which has a lot of surface
+    area if done naively.<p>Xen was used by AWS EC2 for many years until they developed
+    Nitro. GCE uses their own hardened KVM fork. In practice both can be reasonably
+    secure in the right hands.
+  score: 0
+  posted_at: '2026-12-24T04:06:05Z'
+- id: '51033494'
+  parent_id: '51028083'
+  author: ghm2180
+  text: Has anyone tried gondolin for agents? It&#x27;s hook system is very nice.
+    Its ideal for agents you kick off that need access to a resource(like a file or
+    ssh) and the policy is host side js code. This host side code is a great alternative
+    to fiddling with secret enclaves or writing extension code to limit access because
+    it can be made harness independent, it&#x27;s also ideal if you have a varied
+    agent templates that have different policies e.g. one agent manages your local
+    development another manages your tooling, another one can be for running workloads
+    for CI&#x2F;CD
+  score: 0
+  posted_at: '2026-12-24T05:09:31Z'
+- id: '51033596'
+  parent_id: '51031599'
+  author: necovek
+  text: Unless you review all dependency upgrades fully, you are at the same risk
+    no matter what you do.
+  score: 0
+  posted_at: '2026-12-24T05:23:07Z'
+- id: '51034159'
+  parent_id: '51028083'
+  author: fessguid
+  text: |-
+    My mental model for isolations, starting from the strongest:
+      - Hardware isolation - KVM&#x2F;Firecracker
+      - Virtual kernel - pretty much only gVisor
+      - Containers, app armour, etc - shared kernel, controlled syscalls
+      - SFI (software isolation) - you run guests inside same process and isolate via custom boundaries, V8 and CloudFlare workers is the example
+      - Regular Linux process - OS provides isolation as well, but almost always not enough
+  score: 0
+  posted_at: '2026-12-24T06:38:28Z'
+- id: '51034355'
+  parent_id: '51028083'
+  author: abbbi
+  text: |-
+    qemu with -microvm option, a custom kernel with all things disabled not required, a small ext4 filesystem. Init starts sshd. Firewalling using passt.
+    A wrapper script around this and a simple &quot;cd project&#x2F;&quot; spawns and ssh&#x27;s into the microvm, sharing the directory where i continue using claude or whatever agent i want. I dont care so much about breakouts, i just dont want to run the agent on my workstation directly. <a href="https:&#x2F;&#x2F;github.com&#x2F;abbbi&#x2F;claude-sandbox" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;abbbi&#x2F;claude-sandbox</a>
+  score: 0
+  posted_at: '2026-12-24T07:06:07Z'
+- id: '51034867'
+  parent_id: '51028083'
+  author: pmontra
+  text: The solution to share code between one&#x27;s editor and an agent running
+    inside a Firecracker VM is NFS, right? Then if I&#x27;m developing a web app,
+    the app could run inside Firecracker and that would contain whatever the agent
+    does.
+  score: 0
+  posted_at: '2026-12-24T08:28:19Z'
+- id: '51035370'
+  parent_id: '51032990'
+  author: dns_snek
+  text: What do you mean - what scenario do you have in mind? Why headless browsers
+    in particular?<p>Are you talking about accessing potentially malicious content
+    served from a VM using a browser outside the VM?
+  score: 0
+  posted_at: '2026-12-24T09:41:00Z'
 article:
   url: https://e2b.dev/resources/firecracker-vs-gvisor-for-ai-agent-sandboxes
   title: Firecracker vs. gVisor for AI Agent Sandboxes | E2B
@@ -616,4 +842,4 @@ article:
     | Start time | [Up to 125&nbsp;ms](https://github.com/firecracker-microvm/firecracker/blob/main/SPECIFICATION.md) from the InstanceStart API call to guest `/sbin/init`, with 1&nbsp;vCPU, 128&nbsp;MiB, a minimal kernel and ro
   error:
   fetched_at: '2026-12-24T01:13:43Z'
-archived_at: '2026-12-24T01:13:47Z'
+archived_at: '2026-12-24T09:55:47Z'

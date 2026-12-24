@@ -1,0 +1,135 @@
+---
+post:
+  id: lo-xertbr
+  source: lobsters
+  title: If You Give a Module a Subtype
+  url: https://blog.polybdenum.com/2026/12/19/if-you-give-a-module-a-subtype.html
+  hn_url: https://lobste.rs/s/xertbr
+  score: 10
+  author: jez
+  posted_at: '2026-12-24T01:50:45Z'
+  fetched_at: '2026-12-24T09:55:47Z'
+  article_url: https://blog.polybdenum.com/2026/12/19/if-you-give-a-module-a-subtype.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-24T09:55:53Z'
+  raw_comment_count: 1
+  tags:
+  - ml
+  - plt
+comments:
+- id: lo-d4atic
+  parent_id: '0'
+  author: jonsterling
+  text: |-
+    At a quick glance, this seems to be a problem that would be solved by (1) moving to bidirectional elaboration, and (2) treating subtyping under the hood as coherent coercion. This would no longer be ML (since not everything is inferred), but that ship has sailed and I think the evidence very strongly points to ML being a poor fit for subtyping of this kind.
+    Sometimes when you hit a problem like this it is better to think different about it, than to try and beat the system into shape.
+  score: 1
+  posted_at: '2026-12-24T09:01:45Z'
+article:
+  url: https://blog.polybdenum.com/2026/12/19/if-you-give-a-module-a-subtype.html
+  title: If You Give a Module a Subtype | Considerations on Codecrafting - words are
+    my own, not an LLM’s
+  fetch_status: success
+  content: "Earlier this year, I released the programming language [1SubML](https://github.com/Storyyeller/1subml),
+    which aims to support OCaml-like modules with a unified module and value language,
+    subtyping, and complete type inference for monomorphic code. Unfortunately, these
+    properties interact in a way that has unexpectedly far-reaching consequences,
+    as I’ll explain in this post.\n\n## I. Module alias members\n\nOCaml allows modules
+    to contain _type aliases_:\n\n    module M = struct \n        type t = int \n
+    \   end\n    \n    (* M.t and int are interchangeable *)\n    let x: M.t = 42\n
+    \   let y: int = x\n\nIn this case, the alias member `M.t` is a transparent reference
+    to another type, `int`. Writing `M.t` in a type annotation is just like if you
+    had written `int` instead (ignoring shadowing issues).\n\nNaturally, 1SubML supports
+    this too:\n\n    mod M = {\n        alias t=int;\n    };\n    \n    (* M.t and
+    int are interchangeable *)\n    let x: M.t = 42;\n    let y: int = x;\n\n## II.
+    Subtyping\n\nIn 1SubML, modules are ordinary values with ordinary types. 1SubML
+    also has _subtyping_, with the bottom type written `never`. `never` is a _subtype_
+    of every other type, and represents unreachable code.\n\nIt is impossible to ever
+    construct a value with type `never`, but you can still write code that works with
+    values of type `never`. It will just be impossible to _execute_ that code. But
+    even dead code still has to typecheck.\n\nNow comes the problem. What should happen
+    if you access a type member of a module value with type `never`?\n\n    let _
+    = fun n: never -> (\n        mod M = n;\n    \n        // What should happen here?\n
+    \       let x: M.t = 32;\n    );\n\nWhat should `M.t` do here? You can’t just
+    look up the type members in `M`’s type, because `M`’s type is `never`, not a specific
+    record type.\n\nOne idea is to just make this a compile error. However, that would
+    be a violation of subtyping. `never` is a subtype of every type, including record
+    types like, say, `{alias t: int}`. And if `M` were interpreted as that supertype,
+    it would definitely be valid:\n\n    let _ = fun n: never -> (\n        mod M:
+    {alias t: int} = n;\n    \n        // M.t is int here\n        let x: M.t = 32;\n
+    \   );\n\nSince this code typechecks with `M: {alias t: int}` and `never` is a
+    subtype of `{alias t: int}`, it needs to typecheck with `M: never` as well, so
+    making this a compile error is not an option.\n\nAnother possible idea is to just
+    _not typecheck_ dead code in the first place. That approach is consistent with
+    typing rules, but it is a poor user experience. Generally, users expect that even
+    unreachable code is still subject to typechecking and the compiler will hence
+    still highlight bugs in their code, even if the code isn’t called from anywhere.\n\n##
+    III. Alias inference\n\nIn the above example, `M.t` could be `int`. But `never`
+    is not just a subtype of `{alias t: int}`. It is a subtype of _every_ record type.
+    The above example could have just as easily been something like this:\n\n    let
+    _ = fun n: never -> (\n        mod M = n;\n        let x: M.t = \"Hello\";\n    );\n\nIn
+    this example, you might want `M.t` to be `str`, while `int` would result in a
+    false type error.\n\nA `never` module needs to be compatible with _any possible
+    usage_ later in the code, but `M.t` has to be interpreted upfront. Or does it?\n\nOne
+    possible approach would be to just create a fresh _type inference variable_ whenever
+    `M.t` is referenced, instead of creating a type. However, that approach also has
+    flaws that made it a nonstarter for 1SubML.\n\nA key feature of 1SubML is that
+    to make complicated type inference errors more ergonomic, [the compiler will suggest
+    places](https://blog.polybdenum.com/2025/02/14/designing-type-inference-for-high-quality-type-errors.html#rule-3-ask-the-user-to-clarify-intent)
+    to add an explicit type annotation to narrow down the cause of a type mismatch.
+    But this means that it needs to be possible to replace _any type inference variable_
+    by an explicit annotation. Imagine a user being told to replace `M.t` with an
+    explicit type annotation. `M.t` already looks like an explicit type annotation!
+    It would be very confusing and not user friendly.\n\nA secondary problem is the
+    violation of expectations. While 1SubML’s powerful type inference means that type
+    annotations are only _necessary_ in a limited set of circumstances, users may
+    still add optional explicit type annotations in order to constrain the bounds
+    of type inference, to narrow down the scope of type mismatches and improve the
+    performance of type checking. A user writing `M.t` presumably _thinks_ that they
+    are writing an explicit type annotation and expects to get these benefits, and
+    thus would be very surprised that the annotation is silently replaced by an inference
+    variable, defeating the entire purpose.\n\n## IV. Poison aliases\n\nSo what does
+    1SubML _actually_ do then?\n\n`M.t` has to be compatible with any downstream code,
+    and it can’t be inferred. Are there any types that will work in all circumstances?
+    What about the top type, `any`?\n\nUsing `any` would be _half_ correct. There
+    are two sides to any type - what _values_ it can hold and what operations it allows.
+    1SubML makes this distinction explicit by representing every type as a _pair_
+    of types internally, a _value type_ which constrains its values and a _use type_
+    which constrains its _uses_.\n\nThe top type `any` allows any value, and hence
+    is incompatible with every _use_ (other than the generic `==`). Meanwhile, the
+    bottom type `never` allows _no_ values, and hence allows every use.\n\nNo single
+    type works in every possible context, but if you construct a pair directly, there
+    is an answer: use `any` for the value half and `never` for the use half. Such
+    a pair is invalid and unsound (because it fails to guarantee that its values and
+    uses are compatible), but in this case there are no soundness issues because the
+    existence of a `never` module proves that the code being checked is unreachable
+    anyway.\n\nTherefore, in 1SubML, accessing a type member on a `never` module results
+    in such an invalid `never/any` pair. I call this a “poison type”, although it
+    actually isn’t a type at all, as there is no valid type that results in that pair.
+    These “poison” aliases are guaranteed to work in every possible context, thus
+    solving the module subtyping problem.\n\nSo that’s it then, right? Not so fast.
+    This is what the original version of 1SubML did, but it turns out that this violates
+    the _annotation erasability_ property.\n\n## V. Erasability\n\nAn important property
+    for type inference systems is that type inference always infers the most general
+    possible type. In particular, it should never be _worse_ than writing explicit
+    type annotations. Adding explicit type annotations can make the program use a
+    _less_ general type so that it no longer typechecks, but it should never do the
+    opposite.\n\nTo ensure that the type inference actually works, 1SubML thus guarantees
+    the erasability property: For any program that typechecks and any explicit type
+    annotation in that program, the same program with that annotation changed to `_`
+    (an inference variable) _still typechecks_ .\n\nUnfortunately, the poison alias
+    scheme described above violates erasability, because poison isn’t a type and hence
+    can’t be inferred. In the original version of 1SubML, this compiles:\n\n    let
+    _ = fun n: never -> (\n        mod M = n;\n        let x: M.t = \"Hello\";\n        x
+    + 12\n    );\n\nbut the same program with the `M.t` annotation removed,\n\n    let
+    _ = fun n: never -> (\n        mod M = n;\n        let x = \"Hello\";\n        x
+    + 12\n    );\n\ndoesn’t compile, violating erasability.\n\n    TypeError: Value
+    is required to have type int by the + operator expression here:\n        mod M
+    = n;\n        let x = \"Hello\";\n        x + 12\n        ^      \n    );\n    However,
+    that value may have type str here:\n    let _ = fun n: never -> (\n        mod
+    M = n;\n        let x = \"Hello\";\n                ^ ~~~~~~  \n        x + 12\n
+    \   );\n\n## VI. The fix\n\nIn order to fix this issue while still preserving
+    as much type"
+  error:
+  fetched_at: '2026-12-24T09:55:53Z'
+archived_at: '2026-12-24T09:55:53Z'
