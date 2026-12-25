@@ -1,0 +1,149 @@
+---
+post:
+  id: lo-dwk7u1
+  source: lobsters
+  title: Roc is sans-io
+  url: https://arjunbajaj.com/roc-is-sans-io/
+  hn_url: https://lobste.rs/s/dwk7u1
+  score: 27
+  author: asymmetric
+  posted_at: '2026-12-24T23:17:34Z'
+  fetched_at: '2026-12-25T09:58:23Z'
+  article_url: https://arjunbajaj.com/roc-is-sans-io/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-25T09:58:25Z'
+  raw_comment_count: 2
+  tags:
+  - programming
+comments:
+- id: lo-levnxb
+  parent_id: '0'
+  author: alexandria
+  text: "I wish more languages would adopt erlang's way of thinking- for example,\n
+    \       step : Phase, Event -> Phase\n\tstep = |phase, event| match (phase, event)
+    {\n\t\t(Green, Pressed) => Yellow\n\t\t(Yellow, Elapsed) => Red(Walk)\n\t\t(Red(Walk),
+    Elapsed) => Red(DontWalk)\n\t\t(Red(DontWalk), Elapsed) => Green\n\t\t_ => phase\n\t}\n\nwould
+    be much simpler in an roc-erlang frankensyntax, where pattern matching is implicit
+    in how function argument lists are constructed, and therefore a lot of the boilerplate
+    around pattern matching, that are more or less completely unnecessary, is removed:\n
+    \       step/2 : Phase, Event -> Phase\n        step(green, pressed) -> \n          yellow;\n
+    \       step(yellow, elapsed) ->\n          red(walk);\n        step(red(walk),
+    elapsed) ->\n          red(dont_walk);\n        step(red(dontwalk), elapsed) ->\n
+    \         green;\n        step(Phase, _) -> Phase.\n\nWhile this might seem like
+    a trivial change, making functions do this sort of pattern matching by default
+    syntactically changes a lot about how you think about programming, and makes a
+    lot of state machines completely explicit in how you're constructing and writing
+    the program"
+  score: 9
+  posted_at: '2026-12-25T04:21:29Z'
+- id: lo-xgcuok
+  parent_id: '0'
+  author: hibachrach
+  text: I’m not sure I agree—they seem quite similar to me, and the non-overloading
+    version makes the non-total function case a bit clearer.
+  score: 2
+  posted_at: '2026-12-25T08:13:16Z'
+article:
+  url: https://arjunbajaj.com/roc-is-sans-io/
+  title: Roc is sans-io · Arjun Bajaj
+  fetch_status: success
+  content: "[Roc](https://www.roc-lang.org) is a new programming language that just
+    hit [v0.1](https://rtfeldman.com/roc-0.1.0). As its landing page would tell you,
+    it is a fast, friendly, functional language. Roc was created by Richard Feldman.
+    He is also the host of the fantastic podcast [Software Unscripted](https://shows.acast.com/software-unscripted),
+    likely where I first heard about Roc many years ago.\n\nI have been following
+    Roc from afar for a few years, but never quite tried it out. It was going through
+    a lot of design and syntax changes, and the compiler and standard library were
+    being rewritten. Listening to Richard talk about Roc in his podcast, I was interested
+    in its design, focus, and choices. Once I saw Roc v0.1 released, I decided to
+    try it out for real by going through the [tutorial](https://www.roc-lang.org/tutorial/).\n\nRoc
+    has a lot of interesting aspects that make it powerful:\n\n- automatic [tag unions](https://www.roc-lang.org/tutorial/#tag-union-types)\n-
+    elegant [error handling](https://www.roc-lang.org/tutorial/#error-handling)\n-
+    [nominal types and type modules](https://www.roc-lang.org/tutorial/#nominal-types)\n-
+    [really good performance](https://rtfeldman.com/roc-0.1.0#fast-programs)\n- very
+    few ways a Roc program can actually [crash](https://www.roc-lang.org/tutorial/#crashing)\n-
+    compiles to binaries, static/shared libraries, and Wasm\n\nThe most interesting
+    one to me, however, is that Roc itself is a pure language, and to do any side
+    effects, you need to provide it a [`platform`](https://www.roc-lang.org/tutorial/#platforms).
+    The purity is enforced by the compiler: an _ **effectful** _ function (one that
+    leads to a side effect) in Roc needs to end with an `!`, like `echo!` (which would
+    print to `stdout`, an IO interface). And a pure function cannot call an effectful
+    function at all.\n\nBut there are no side effects inside Roc’s standard library
+    or language, so you cannot do `Time.sleep_ms!(1000)` or `Tcp.connect!()`. To do
+    this, your `platform` needs to provide those functions.\n\nA Roc platform’s main
+    job is to essentially expose function calls from the host to your program. The
+    host, however, can be anything. It could be a program exposing modules and functions
+    from a standard library, packages/crates, or your own code, written in a systems
+    language like Rust, Zig, Go, or C/C++. All Roc needs from the host are a few functions
+    for memory management, and `crash/expect/dbg` handlers. The rest is IO functions
+    that you need for your app.\n\nThis allows for a design where:\n\n1. all pure
+    logic stays in Roc, a statically typed and ergonomic language\n2. the interface
+    between your Roc program and the host is as narrow as possible\n3. the side-effect
+    code in the host language: \n  - can have a much smaller surface area\n  - is
+    easier to reason about\n  - is easier to test for bugs\n  - can be swapped for
+    a simulated/mock interface\n\nWe could write our own platforms or use one of the
+    many being developed by others. Check out [`roc-awesome`](https://lukewilliamboswell.github.io/roc-awesome)
+    for platforms, packages, and other resources.\n\nWhat this adds up to is that
+    Roc has no _ambient IO_. There is no clock, socket, or file that a function or
+    a deeply nested library can reach for on its own. Every effect comes from the
+    host, every function that uses an effect has to be marked as effectful in its
+    name and its type, and you need to pass or call those effects in the topmost layers
+    of your code.\n\nThis makes Roc a natural fit for the `sans-io` programming model.
+    The idea is to write pure functions and state machines that encapsulate deterministic
+    behavior, and then expose IO only at the topmost layers to drive it.\n\nIn most
+    large applications, DST (deterministic simulation testing) and verifying correctness
+    are extremely hard to achieve after the fact unless every part of the application
+    is designed with it in mind from the start. The usual causes are calling IO functions
+    such as clocks, random number generators, and networking, in deeply nested supposedly
+    pure functions. Due to the enforced separation of the platform and your code in
+    Roc, you could swap a real host for a simulated host or pure Roc code and ensure
+    end-to-end determinism.\n\nWe can see this trend in other languages as well. Zig
+    0.16 introduced the [`std.Io` interface](https://ziglang.org/download/0.16.0/release-notes.html#IO-as-an-Interface).
+    Just like its memory allocator interface, you pass an IO interface to functions
+    that need it. You can swap that `Io` implementation with another one in tests,
+    for example.\n\nKeeping IO out of libraries is not just a default in Roc, it is
+    the only way to write libraries that can work across different platforms. The
+    [`http` library](https://github.com/roc-lang/http) only implements data structures.
+    A platform would bring the functions required to actually open connections and
+    send the packets over the wire. Another example is [`roc-pg`](https://github.com/niclas-ahden/roc-pg),
+    a Postgres client. The library itself is implemented in Roc, but it takes effectful
+    functions (that need to come from the host) for establishing TCP connections and
+    generating random numbers. They demonstrate different styles: the `http` library
+    is `sans-io` in the strict sense, where it doesn’t have anything to do with IO
+    at all, and the `roc-pg` library drives IO by itself, but only through the IO
+    functions you hand it, much like passing an `Io` in Zig.\n\nHere is an example
+    of a pure Roc module implementing a traffic light and pedestrian crossing state
+    machine.\n\n    Crossing := [].{\n    \tPedestrians : [Walk, DontWalk]\n    \tEvent
+    : [Pressed, Elapsed]\n    \tTimer : [NoTimer, After(U64)]\n    \n    \tPhase :=
+    [Green, Yellow, Red(Pedestrians)].{\n    \t\tis_eq : _\n    \n    \t\tto_inspect
+    : Phase -> Str\n    \t\tto_inspect = |phase| {\n    \t\t\t(cars, people) = Crossing.lights(phase)\n
+    \   \t\t\t\"Cars: ${Str.inspect(cars)}\\tPedestrians: ${Str.inspect(people)}\"\n
+    \   \t\t}\n    \t}\n    \n    \tstep : Phase, Event -> Phase\n    \tstep = |phase,
+    event| match (phase, event) {\n    \t\t(Green, Pressed) => Yellow\n    \t\t(Yellow,
+    Elapsed) => Red(Walk)\n    \t\t(Red(Walk), Elapsed) => Red(DontWalk)\n    \t\t(Red(DontWalk),
+    Elapsed) => Green\n    \t\t_ => phase\n    \t}\n    \n    \tlights : Phase ->
+    ([Green, Yellow, Red], Pedestrians)\n    \tlights = |phase| match phase {\n    \t\tGreen
+    => (Green, DontWalk)\n    \t\tYellow => (Yellow, DontWalk)\n    \t\tRed(pedestrians)
+    => (Red, pedestrians)\n    \t}\n    \n    \ttimer : Phase -> Timer\n    \ttimer
+    = |phase| match phase {\n    \t\tGreen => NoTimer\n    \t\tYellow => After(1000)\n
+    \   \t\tRed(Walk) => After(2000)\n    \t\tRed(DontWalk) => After(500)\n    \t}\n
+    \   }\n    \n    Cx : Crossing\n    \n    expect Cx.step(Green, Elapsed) == Green\n
+    \   expect Cx.step(Yellow, Pressed) == Yellow\n    expect Cx.step(Red(Walk), Pressed)
+    == Red(Walk)\n    \n    expect Cx.lights(Red(DontWalk)) == (Red, DontWalk)\n    expect
+    Cx.lights(Cx.step(Red(DontWalk), Elapsed)) == (Green, DontWalk)\n    expect Cx.lights(Cx.step(Yellow,
+    Elapsed)) == (Red, Walk)\n    \n    expect Cx.timer(Green) == NoTimer\n    expect
+    Cx.timer(Cx.step(Green, Pressed)) == After(1000)\n    expect Cx.timer(Cx.step(Red(Walk),
+    Elapsed)) == After(500)\n\nNotice what this module does not do. It never sleeps
+    or reads any clocks. The `timer` function only returns its desired effect (waiting
+    for a time period, or not waiting at all). The execution of the effect is up to
+    the caller. Because of this, the tests above can walk through the state machine
+    step by step and assert correctness.\n\nHere is a `main.roc` file which prints
+    the signal status, accepts input on the CLI, and does the actual sleeping.\n\n
+    \   app [main!] {\n    \tpf: platform \"https://github.com/roc-lang/basic-cli/releases/download/0.28.1/7brgwR8YUqfeGrkdfF1V4GPPN7DnP7ftqub9KcrTEZtr.tar.zst\"\n
+    \   }\n    \n    import Crossing\n    \n    import pf.OsStr\n    import pf.Sleep\n
+    \   import pf.Stdout\n    import pf.Stdin\n    \n    main! : List(OsStr) => Try({},
+    _)\n    main! = |_| run!(Crossing.Phase.Green)\n    \n    run! : Crossing.Phase
+    => Try({}, _)\n    run! = |phas"
+  error:
+  fetched_at: '2026-12-25T09:58:25Z'
+archived_at: '2026-12-25T09:58:25Z'

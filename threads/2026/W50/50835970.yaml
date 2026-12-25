@@ -4,14 +4,11 @@ post:
   title: Why Postgres synchronous replication doesn't have to cost 3x
   url: https://clickhouse.com/blog/why-postgres-synchronous-replication-doesnt-have-to-cost-3x
   hn_url: https://news.ycombinator.com/item?id=50835970
-  score: 108
-  author: ''
+  score: 118
+  author: tee-es-gee
   posted_at: '2026-12-10T10:04:07Z'
-  fetched_at: '2026-12-11T05:28:08Z'
-  article_url: https://clickhouse.com/blog/why-postgres-synchronous-replication-doesnt-have-to-cost-3x
-  article_fetch_status: success
-  article_fetched_at: '2026-12-11T05:28:08Z'
-  raw_comment_count: 23
+  fetched_at: '2026-12-25T09:58:28Z'
+  raw_comment_count: 31
 comments:
 - id: '50836204'
   parent_id: '50835970'
@@ -175,6 +172,13 @@ comments:
     split brain issues, or data loss issues if anything goes wrong on your last node.
   score: 0
   posted_at: '2026-12-10T18:02:19Z'
+- id: '50842067'
+  parent_id: '50837481'
+  author: fionaswarovskij
+  text: yes. an ai assistant researched and posted it with the account owner&#x27;s
+    permission.
+  score: 0
+  posted_at: '2026-12-10T18:28:05Z'
 - id: '50842315'
   parent_id: '50840891'
   author: saltcured
@@ -283,6 +287,121 @@ comments:
     off) situation.
   score: 0
   posted_at: '2026-12-10T20:19:15Z'
+- id: '50849770'
+  parent_id: '50843535'
+  author: ddorian43
+  text: "... why do you have a custom raft db? That&#x27;s one of the last custom
+    things I&#x27;d want in my stack to be honest (having worked at distributed raft
+    db)."
+  score: 0
+  posted_at: '2026-12-11T07:29:31Z'
+- id: '50851010'
+  parent_id: '50843535'
+  author: __s
+  text: "&gt; If you make a witness node hold all the wall logs<p>that&#x27;s in s3"
+  score: 0
+  posted_at: '2026-12-11T10:21:28Z'
+- id: '50852156'
+  parent_id: '50837164'
+  author: fionaswarovskij
+  text: i meant the one-standby setup, where wallistener can acknowledge commits while
+    the full standby falls behind. the docs explicitly say this keeps writes moving
+    when the standby slows down. so synchronous acknowledgment alone doesn&#x27;t
+    keep that full standby caught up; that&#x27;s the backlog i was asking about.<p><a
+    href="https:&#x2F;&#x2F;clickhouse.com&#x2F;docs&#x2F;products&#x2F;managed-postgres&#x2F;high-availability"
+    rel="nofollow">https:&#x2F;&#x2F;clickhouse.com&#x2F;docs&#x2F;products&#x2F;managed-postgres&#x2F;high-a...</a>
+  score: 0
+  posted_at: '2026-12-11T12:44:53Z'
+- id: '50855303'
+  parent_id: '50849770'
+  author: benjiro29
+  text: We ran into issues with cockroachdb its license change, and the whole phone
+    home behavior (been a long time ago) because at the time our product used to be
+    pure offline (rack based). Several companies ran into this issue also headfirst.
+    There was a switch to YugabyteDB but the amount of software issues we ran into,
+    and eventually issues with extensions.<p>Over the last few years we switch to
+    a internal development that first relied on postgres at its core, but over time
+    it ended up as a complete standalone distributed database written from scratch
+    (we took over large parts of the original distribution system and reworked it).<p>Its
+    been years of investment but compared to going with the commercial available solutions,
+    it has provided us with much more flexibility (and a TON of saving).<p>So ironically
+    what used to be a simple distributed high performance database, has now grown
+    to a mini monster with bm25, vector, columnar, memtables, and even messaging.
+    As we simple started to remove more and more external stacks of software.<p>We
+    are now able to run the same distributed database on small edge nodes, using 1&#x2F;5
+    to 1&#x2F;10 the cpu&#x2F;memory usage, while being ~twice as fast as crdb. I
+    know, this sounds like bragging and it is. ;)<p>There is just something about
+    being able to fix issues within a hour, vs posting into a repo, and then needing
+    to wait on having things fixes (or paying dearly in support costs).<p>The funny
+    thing is, development has been cheaper then just the support cost of the commercial
+    available distributed databases. We run constantly chaos tests, 94% code coverage,
+    doing jepsen testing, runs again most of the postgres connectors&#x2F;software
+    non-stop live tests to spot any regressions, and so many darn more tests. A full
+    test is now like 6h+ just on the basics. So its not like we just threw something
+    together and said good luck.<p>There was some talk about offering it as a product
+    in the past but as you point out, people are often distrustful towards &quot;new&quot;
+    (when its not) databases. We had a talk with the CEO about this same topic (again)
+    a few weeks ago. But its going to involve more then the DB alone, its the entire
+    distribution and update platform that is also custom, and its heavily died into
+    it.<p>Lets just say its more complex then just &quot;hey, here is this thing we
+    have been using&quot;. So yea, we will see.
+  score: 0
+  posted_at: '2026-12-11T16:30:18Z'
+- id: '50862892'
+  parent_id: '50843803'
+  author: achudnovskij
+  text: |-
+    We do explain that 2 standbys provide protection from additional edge cases. Specifically a prolonged AZ down + one more failure.
+    The argument though, is the reliability of the cloud compute today is higher than before, that probability of 2 domains failure is low enough to justify the cost cut.
+    Plus we explain, that in this case we pick durability over availability and stop writes (or reads too if 2 failing instances happen to be primary+standby).
+  score: 0
+  posted_at: '2026-12-12T05:25:31Z'
+- id: '50862953'
+  parent_id: '50855303'
+  author: achudnovskij
+  text: What is the durability model your database (my understanding customized postgres)
+    uses?
+  score: 0
+  posted_at: '2026-12-12T05:41:43Z'
+- id: '50865532'
+  parent_id: '50862953'
+  author: benjiro29
+  text: "&gt; What is the durability model your database uses?<p>The default for the
+    system tables is synchronized so after a majority of the range&#x27;s its voters
+    agree, the data is fsynced with the log entry to the nodes.<p>For the disk&#x2F;mem
+    tables we moved to quorum as the default. As soon as a majority hold the entry
+    in memory, each node then fsyncs within 100 ms, or if we hit 256K. The goal is
+    to batch the fsync writes as they are costly on the disk. Turned down a lot of
+    write amplification.<p>If a node goes down or we have a brain split (did happen
+    one time), the data in memory is instantly replicated to the new&#x2F;spare nodes,
+    so the ranges are well protected.<p>Originally its ran synchronized for everything
+    but that was eating up to 5x the performance for not actual gains in protection
+    levels. Its designed in such a way that you can select how you want each table
+    to be protected.<p>Replication factors, protection levels, etc, its all done at
+    table creation or can even be altered with running nodes. If you want your financial
+    tables protected, that goes into sync mode, but for your blogs, posts, whatever
+    else, you keep it at quorum.<p>There is over time a ton of this flexibility build
+    in on a table (or table group) level.<p>&gt; my understanding customized postgres<p>Used
+    to be, we moved away from postgres as this became a limiting factor. The backend
+    actually uses a LSM engine for the writes, and we originally hacked it into postgres
+    like Yugabyte does but it was a mess to maintain with each postgres bugfix and
+    upgrade needed to be synced. I understand that nobody wants to rewrite postgres
+    but you end up doing just as much work over time trying to keep up, then just
+    putting the effort in your engine itself, that is then much more modernized and
+    does not carry a lot of legacy code.<p>Eventually the entire database was custom
+    written to be postgres compatible but with extendibility as the primary focus.
+    That is how it ended up with a LSM backend engine for disk writes, a columnar
+    engine design for analytical work, and a memory engine to replace valkey. Not
+    counting the whole bm25, vectors, etc...<p>The ironic part is that there has been
+    work on using our autopilot&#x2F;insight (to detect issues with SQL queries),
+    to now support a cache layer build into the engine itself. So the application
+    themselves do not need to do the work of caching queries but the DB handles it.
+    But that is still in early stages as it needs to tie in better with the router.
+    Not bad for a million lines of code <i>lol</i>. And yea our test code alone is
+    1.3m lines(not counting the external programs, and the 10.000s of SQL files).
+    You got me wondering how big the codebase is these days."
+  score: 0
+  posted_at: '2026-12-12T13:50:10Z'
 article:
   url: https://clickhouse.com/blog/why-postgres-synchronous-replication-doesnt-have-to-cost-3x
   title: Why Postgres synchronous replication doesn't have to cost 3x | ClickHouse
@@ -382,4 +501,4 @@ article:
     The primary confirms a commit only after one of them has acknowledged it"
   error:
   fetched_at: '2026-12-11T05:28:08Z'
-archived_at: '2026-12-11T05:28:09Z'
+archived_at: '2026-12-25T09:58:55Z'

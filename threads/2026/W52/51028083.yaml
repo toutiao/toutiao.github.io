@@ -4,14 +4,14 @@ post:
   title: Firecracker vs. GVisor for AI Agent Sandboxes
   url: https://e2b.dev/resources/firecracker-vs-gvisor-for-ai-agent-sandboxes
   hn_url: https://news.ycombinator.com/item?id=51028083
-  score: 211
+  score: 214
   author: ''
   posted_at: '2026-12-23T19:56:25Z'
-  fetched_at: '2026-12-25T01:07:25Z'
+  fetched_at: '2026-12-25T09:58:18Z'
   article_url: https://e2b.dev/resources/firecracker-vs-gvisor-for-ai-agent-sandboxes
   article_fetch_status: success
   article_fetched_at: '2026-12-24T01:13:43Z'
-  raw_comment_count: 99
+  raw_comment_count: 107
 comments:
 - id: '51028687'
   parent_id: '51028083'
@@ -1016,6 +1016,188 @@ comments:
     of podman, libkrun, and us uphold that bar seriously.
   score: 0
   posted_at: '2026-12-25T00:51:23Z'
+- id: '51045216'
+  parent_id: '51028847'
+  author: fcarraldo
+  text: Nitro Sandboxes open up a ton of new options for efficient microVM based systems,
+    and I’m excited about their use.<p>Right now, the lack of support for huge pages,
+    snapshots&#x2F;pause&#x2F;resume, and memory overcommit (via balloon or pmem)
+    are limiting the use cases I have for them.<p>If any one of these three changes
+    it will open some doors.
+  score: 0
+  posted_at: '2026-12-25T01:52:28Z'
+- id: '51045223'
+  parent_id: '51031363'
+  author: fcarraldo
+  text: Nitro replaces KVM, not the VMM.
+  score: 0
+  posted_at: '2026-12-25T01:53:07Z'
+- id: '51045253'
+  parent_id: '51028922'
+  author: fcarraldo
+  text: "&gt; Performance is about 50% slower for startup&#x2F;shutdown but that is
+    to be expected.<p>Why is that to be expected? I’d expect startup from snapshot
+    to be faster."
+  score: 0
+  posted_at: '2026-12-25T01:56:42Z'
+- id: '51045468'
+  parent_id: '51041752'
+  author: naishoya
+  text: 'There are varying levels of &#x27;paranoid&#x27; when it comes to security.  Some
+    use cases find AWS to be an unmitigatedly lax approach, with headlines over the
+    years that use blaming the user for &#x27;misconfiguration&#x27; which very much
+    doesn&#x27;t count as a security success for many levels of &#x27;Paranoid&#x27;.  But
+    we&#x27;ve already covered this in [<a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50809209">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=50809209</a>].<p>I
+    do agree that AWS does offer a management front end that can appear to simplify
+    VM, network, and storage management.  Those aren&#x27;t necessarily heavy lifting
+    for some of us &#x27;bag-full-of-hammers&#x27; types.<p>Euca2ools only supports
+    foundational AWS Infrastructure-as-a-Service (IaaS) equivalents: compute (EC2),
+    object storage (S3&#x2F;Walrus), block storage (EBS), identity management (IAM),
+    load balancing (ELB), auto-scaling, and monitoring (CloudWatch). The AWS Management
+    Console manages those services plus hundreds of higher-level managed platforms:
+    serverless Lambda, RDS&#x2F;DynamoDB, AI&#x2F;ML suites, global CDNs and other
+    features that do not exist in Eucalyptus, and which are distinct from the core
+    services needed when running a single organization&#x27;s requirements on bare
+    metal if that org is not reselling those kinds of features.<p>Many subsets of
+    these AWS managed platforms can be &#x27;roll-your-own&#x27; for configurations
+    which require them, and although Euca2ools is command line instead of browser
+    based, it can be pretty simple to make a customer facing, mouse-driven, well featured
+    front-end overlay with interactive graph and statistics, logging, and stateful
+    visibility features.  Pick the GUI flavor that the client&#x27;s in-house talent
+    is most comfortable developing and maintaning has been my preferred approach instead
+    of one-size-fits-all.<p>Where the AWS Console is  tailored strictly to Amazon&#x27;s
+    public cloud, Euca2ools gives a scriptable command-line toolkit with a lightweight
+    web console built for hybrid setups that can do on-prem or AWS from the same interface.
+    Euca2ools has registering nodes, cluster controllers, and hypervisors in user
+    control, and instead of global region selectors has explicit endpoint routing
+    and control of the bare metal.<p>For &#x27;serverless&#x27; event-driven stuff
+    where Lambda resides, custom-built MirageOS&#x2F;OCaml unikernels on Xen scratch
+    the same itch in a fraction of the RCE risk exposure and working RAM.  Under the
+    hood, Lambda boots a Firecracker microVM with a stripped-down Linux kernel and
+    language runtime and tens to hundreds MB of RAM alongside a lot of general-purpose
+    OS baggage. Compiling just the logic and bare-minimum libraries into single, type-safe
+    OCaml unikernel images strips out everything that is unnecessary: shells, dynamic
+    linkers, and user&#x2F;kernel boundaries.  Equivalent workloads can consume just
+    a few MBs of RAM. This approach does require ownership of the spin-up and spin-down
+    lifecycle.  Wiring up triggers via SaltStack or Euca2ools calls aimed at dedicated
+    Mirage-management domU instances with delegated narrow capabilities is one way
+    to keep dom0 out of the line-of-fire.  A clean &#x27;default basic&#x27; Mirage
+    image with basic logging, routing, and only the necessary plumbing baked in enables
+    adding customer-specific workloads with sub-50ms boots.<p>Most of the time the
+    on-site staff develops a high level of comfort with these command line and Mirage&#x2F;OCaml
+    compilation layers during a project&#x27;s spin-up and ends up with an interface
+    which meets the daily requirements for &gt;80% of the organization in pretty quick
+    order, and with the capability to script and bash the remaining 20% when they
+    discover that that last 20% of interface refinement is going to double the time
+    to &#x27;final completion&#x27;.  For me, if a client&#x27;s IT doesn&#x27;t have
+    that much capacity, the conversation trends toward &#x27;what does your in-house
+    team(s) do?&#x27; and we usually get to a point where they realize a need for
+    a hybrid of in-house upskilling, hiring a new team or team lead, and committing
+    to some external per-project contracting to build a base of capability for those
+    upskilled team(s) to take over for &#x27;last 20%&#x27; of fitting and ongoing
+    maintenance.<p>I have most client conversations reach a junction where &#x27;we
+    can use SharePoint&#x27; or &#x27;but AWS offers all these things AND is 0.5 cents
+    per unit of compute per unit of time&#x27; arises, and it&#x27;s interesting to
+    see at what stage in the process this happens, as each is a unique progression
+    to reach that point.<p>A funny event in that flavor was when I once had the head
+    of a separate division at a major corporation join a meeting, with the express
+    stated reason for attendance was to say &#x27;NO!&#x27; to the whole idea of doing
+    it in-house. During the first hour of my &#x27;presentation&#x27; they asked a
+    few on-point questions, and went from the planned &quot;NO&quot; to &quot;Well,
+    maybe&quot; to &quot;How much more to add my department on this plan?&quot;  The
+    delta in cost was ~ zero.  It was going to take one or two more mouse clicks,
+    and adding a few more existing documents to the &#x27;include these&#x27; script
+    for ingestion into the datastore, but no extra cost from me and maybe extra support
+    time for in-house IT.<p>The funnier thing is that the head of the originating
+    division still went with SharePoint and the &quot;NO&quot; person ended up connecting
+    me to an orthogonal project at a separate company that was an order of magnitude
+    larger.  That external project eventually sold some of the results back to the
+    original major corporation for something close to another zero on the bill.  I
+    am pretty sure the original team could have reached all of the results for both
+    objectives at about one and a half orders of magnitude less cost, but &quot;Microsoft
+    products are supported&quot; was the justification by middle management at the
+    decision point.<p>Later when the first admin wanted to walk back the SharePoint
+    decision and asked to restart the proposed approach was how I built a new rule:  shops
+    that have been shown the method to define the correct choices instead skip to
+    the SharePoint|AWS options, only to call back after a year and ~two point five
+    mil USD in actual costs beyond the imagined savings get an automatic 2x up-front
+    fee, because that turns out to be how much extra cruft they will have accumulated
+    in the interim.<p>I am strange;  I would much rather &#x27;teach them to fish&#x27;
+    a few weeks every year than work at a fishmongers every day.<p>A successful client
+    in my books is not a perpetual income stream, but a freestanding reference for
+    other shops.  I don&#x27;t ever disclose any clients by name, and really only
+    take references from contacts at good clients.  The &#x27;so and so told me I
+    should talk to you&#x27; only works if the source has given me the heads-up first
+    and vouched for them, otherwise that&#x27;s a signal that a past client is breaking
+    the first rule of fight club.  The better flow is a client tells me about a collateral
+    or related organization with a need to resolve issues similar or orthogonal to
+    the solved problems without identifying details, we discuss how what we already
+    did might be adapted to that problem and what the potential timelines are for
+    my workload and the demand for a solution.  If that seems to be a good fit, then
+    we put together a three sided conversation to discuss what the real issues might
+    look like and how to explore the problem space(s) until there can be clear definitions
+    of scope, scale, and skills. Having a participant in that conversation who is
+    a known quantity for both myself and the new potential client, and has working
+    knowledge of at least one successful process really helps get to a &#x27;how to
+    explore&#x27; resolution.  It saves much back and forth-ing before billing can
+    start and usually cuts through the &#x27;I need to check with management for approval&#x27;
+    by actually being management with no-one higher to ask.<p>It&#x27;s about 10&#x2F;50&#x2F;40%
+    for the M$&#x2F;AWS&#x2F;Eucalyptus vectors for the subset of clients I have observed,
+    and where  AWS proves to be the right choice, I&#x27;m happy to recommend that
+    and take my fee for helping them define the problem and find product that fits.  The
+    ones that don&#x27;t&#x2F;won&#x27;t work through an understanding of the problem
+    space and then come back are a whole different crowd, and they mostly balk at
+    the price jump and this saves me the grief without having to tell them &#x27;no
+    thank you&#x27;.  A minor subset of those realize that taking the time to fully
+    develop a reliable solution usually falls between 2 and 4x of the original quote,
+    where much of that cost is spent in-house on the upskilling part of the plan as
+    now the process can include unskilling that cruft as well.<p>Admittedly, I pretty
+    much worked myself nearly to the nub in my twenties and early thirties taking
+    as many clients as I could, and trying to do it all for them.  But for the last
+    twenty-ish years now, I&#x27;m more into doing a little bit of heavy explaining
+    with a bit of code-lifting from time to time.  So long as I don&#x27;t mortgage
+    myself to the nines, live in a swanky neighborhood, then I don&#x27;t have to
+    deal with rushed production deadlines set by marketing or react to crisis manufactured
+    through poor planning practices just to pay those bills.  Better work-life balance;
+    I get to go spearfishing, or spend a whole day baking, or a week to get from grain
+    to hand toasted malt for a batch of beer, or even take up rice farming in Japan
+    as a change of living space.<p>&#x2F;mini-TED for the holidays.'
+  score: 0
+  posted_at: '2026-12-25T02:35:56Z'
+- id: '51045630'
+  parent_id: '51045468'
+  author: otterley
+  text: Sounds like you&#x27;ve set yourself up for satisfaction with your life. Not
+    many can say they&#x27;ve achieved the same. All the best to you, and happy holidays!
+  score: 0
+  posted_at: '2026-12-25T03:01:22Z'
+- id: '51046347'
+  parent_id: '51030019'
+  author: NickyHeC
+  text: 'I work on smolvm. For most local dev I think it&#x27;s a reasonable proxy:
+    every sandbox is a real VM with its own guest kernel, and it runs straight on
+    your mac, linux or windows machine.<p>Where it&#x27;d mislead you: it&#x27;s a
+    different VMM (libkrun, not firecracker), so the guest kernel, startup times and
+    snapshots won&#x27;t match prod. I&#x27;d still run the final tests on E2B. the
+    E2B runtime linked in the other reply is closer to prod, since it&#x27;s actual
+    firecracker.<p>Which E2B features do you need locally? Running commands and editing
+    files is pretty different from pause&#x2F;resume or forking.'
+  score: 0
+  posted_at: '2026-12-25T05:12:19Z'
+- id: '51046350'
+  parent_id: '51042869'
+  author: NickyHeC
+  text: Oh nice, i work on smolvm and didn&#x27;t expect to find someone building
+    on our libkrun fork directly!<p>Curious which parts of smolvm you kept and which
+    you replaced. Was there something it didn&#x27;t do that you needed?
+  score: 0
+  posted_at: '2026-12-25T05:12:46Z'
+- id: '51046607'
+  parent_id: '51045630'
+  author: naishoya
+  text: Thanks and Cheers, Happy Holidays!
+  score: 0
+  posted_at: '2026-12-25T06:06:01Z'
 article:
   url: https://e2b.dev/resources/firecracker-vs-gvisor-for-ai-agent-sandboxes
   title: Firecracker vs. gVisor for AI Agent Sandboxes | E2B
@@ -1076,4 +1258,4 @@ article:
     | Start time | [Up to 125&nbsp;ms](https://github.com/firecracker-microvm/firecracker/blob/main/SPECIFICATION.md) from the InstanceStart API call to guest `/sbin/init`, with 1&nbsp;vCPU, 128&nbsp;MiB, a minimal kernel and ro
   error:
   fetched_at: '2026-12-24T01:13:43Z'
-archived_at: '2026-12-25T01:07:37Z'
+archived_at: '2026-12-25T09:58:23Z'

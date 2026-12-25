@@ -1,0 +1,126 @@
+---
+post:
+  id: lo-vzghrd
+  source: lobsters
+  title: AirDrop Me If You Can
+  url: https://calif.io/research/airdrop
+  hn_url: https://lobste.rs/s/vzghrd
+  score: 12
+  author: vaguelytagged
+  posted_at: '2026-12-24T22:22:00Z'
+  fetched_at: '2026-12-25T09:58:23Z'
+  article_url: https://calif.io/research/airdrop
+  article_fetch_status: success
+  article_fetched_at: '2026-12-25T09:58:26Z'
+  raw_comment_count: 1
+  tags:
+  - security
+comments:
+- id: lo-tqgyup
+  parent_id: '0'
+  author: cmcaine
+  text: Their claimed PDF -> kernel exploit chain is more concerning than the airdrop
+    stuff, imo.
+  score: 4
+  posted_at: '2026-12-25T02:50:45Z'
+article:
+  url: https://calif.io/research/airdrop
+  title: AirDrop Me If You Can | Calif
+  fetch_status: success
+  content: "[← Research](/research)\n# AirDrop Me If You Can\n\nA full 0-click AirDrop
+    chain from a TLS bug, plus a second attack using stolen device credentials.\n\nStefan
+    Esser\n\nDecember 24, 2026\n\n[apple](/research/apple)[zero-click](/research/zero-click)\n\nContents\n
+    ![AirDrop Me If You Can poster showing a pilot in glasses holding a phone in an
+    airport terminal, with a plane taking off and a traveler in the background](/poster.41db8641.jpeg)\n\nA
+    few days ago, Apple fixed [CVE-2026-114015](https://support.apple.com/en-us/150281)
+    which allows an attacker to man-in-the-middle TLS connections and intercept network
+    traffic. Kudos to the researchers at Substrate, OpenAI, Anthropic, and Katherine
+    Joan Leaver. For this bug, most people are thinking about how it can be used to
+    read plaintext data. At Calif, we tend to think differently. We researched other
+    attack paths and concluded that _it can also be abused for 0-click attacks via
+    AirDrop, even if the security setting is set to “Contacts Only”_. Since we are
+    a bunch of overachievers and have bugs to spare, we also developed it into a full
+    0-click chain for iOS 27.3. You can watch the Calif-style video demo below.\n\nHere
+    is a brief description of the video. You see our test phone, an iPhone 18 Pro
+    on iOS 27.3 with AirDrop set to Contacts Only. A laptop sends it a Christmas card.
+    The laptop does not have any key that belongs to the owner of the phone. Nobody
+    touches the phone after the settings screen. The card is a PDF, and as you can
+    imagine, it is not a harmless one.\n\n ![The five-stage exploit chain from AirDrop
+    impersonation to kernel code execution](/demo-chain-overview.b591cd86.png)\n\nWhat
+    the recording shows is a complete 0-click chain, five links long:\n\n1. The TLS
+    bug lets the laptop pass as the phone's owner.\n2. Because of that, AirDrop accepts
+    the PDF and opens it.\n3. The PDF exploits the viewer that opened it.\n4. A second
+    stage gets out of the sandbox of the viewer.\n5. A kernel exploit then takes over
+    the phone.\n\nThe snow that starts falling over the home screen is drawn by our
+    code. The last three links are our own exploits for iOS 27.3 and we won't describe
+    them here. They are in the video because a PDF that merely opens looks like a
+    nuisance, and it isn't one. Any exploit that needs its victim to open a document
+    gets that for free from the first two links, thus turning a 1-click attack into
+    a 0-click attack.\n\nIn this blog, we will share our investigation into the attack
+    and explain how the chain works. We will release technical details of the other
+    bugs in the future.\n\nOh yeah, we also provide indicators of compromise (IoCs)
+    for this attack for unified logs and sysdiagnose. See the [detection section](#finding-out-whether-it-happened-to-you-indicators-of-compromise)
+    for details. Costin and Mateusz: you are welcome.\n\n## Technical bug details\n\nWe
+    diffed the iPhone 18 Pro firmware of 27.3 (24C69) against 27.3.1 (24C101) with
+    ipsw. Most of that was waiting for the two downloads. Only a few dozen libraries
+    in the shared cache changed, most of them WebKit and its relatives. One of the
+    others is libboringssl:\n\n    libboringssl.dylib 583.62.1 -> 583.62.2\n\nlibboringssl.dylib
+    is [BoringSSL](https://boringssl.googlesource.com/boringssl/) plus a thick layer
+    of Apple’s glue code that connects Google's BoringSSL library to Network.framework
+    on one side and to Security.framework on the other. Apple publishes [Security](https://github.com/apple-oss-distributions/Security)
+    and the old [coreTLS](https://github.com/apple-oss-distributions/coreTLS).\n\nOnly
+    one function in the glue code changed: `boringssl_helper_copy_certificates_from_CRYPTO_BUFFERs`.
+    Figure 1 shows the pseudo-code for the diff (the reconstruction is ours and the
+    variable names are guesses).\n\nA `CRYPTO_BUFFER` is how BoringSSL holds a certificate
+    when it doesn't want to parse it, a reference-counted blob of bytes. This function
+    walks the list of blobs the peer sent and turns each one into a `SecCertificateRef`.
+    That is the type that the rest of the system works with.\n\n    for (size_t i
+    = 0; i < sk_CRYPTO_BUFFER_num(buffers); i++) {\n         CRYPTO_BUFFER *buffer
+    = sk_CRYPTO_BUFFER_value(buffers, i);\n         SecCertificateRef cert = SecCertificateCreateWithBytes(kCFAllocatorDefault,\n
+    \            CRYPTO_BUFFER_data(buffer), CRYPTO_BUFFER_len(buffer));\n         if
+    (cert == NULL) {\n    + if (i == 0) {\n    + os_log_error(log, \"Failed to extract
+    certificate #%zu\", (size_t)0);\n    + CFRelease(certificates);\n    + return
+    NULL;\n    + }\n             os_log_error(log, \"Failed to extract certificate
+    #%zu\", i);\n             continue;\n         }\n         CFArrayAppendValue(certificates,
+    cert);\n         CFRelease(cert);\n     }\n\n_Figure 1: Pseudo-code of the patch_\n\nIn
+    the diagram, X is the malformed certificate, V is the valid certificate that follows
+    it, and I is an intermediate certificate.\n\n ![The vulnerable certificate conversion
+    drops the malformed leaf, while the patched version aborts](/bssl-loop.e11697c4.png)\n\nThe
+    leaf is the peer's own certificate, and it is certificate number 0. In the old
+    code, if certificate number 0 disappears from the list, certificate number 1 moves
+    into its place. Everybody downstream then calls that one the leaf. The patch makes
+    a parse failure fatal at position 0 and leaves the other positions alone.\n\n##
+    Who reads the first certificate\n\nBy the time the leaf is dropped, BoringSSL
+    has already used it. Apple runs BoringSSL in what upstream calls buffers mode
+    (`TLS_with_buffers_method`), in which the library does no X.509 validation at
+    all and leaves it to whoever installed the verify callback. But a handshake can't
+    run without the peer's public key, because the peer signs the handshake and that
+    signature has to be checked against something. So even in buffer mode BoringSSL
+    opens the first certificate a little, with this function:\n\n_upstream BoringSSL,
+    [ssl/ssl\\_cert.cc](https://boringssl.googlesource.com/boringssl/+/44fd7610cb31e1be32736ed9028073f446cc6976/ssl/ssl_cert.cc)_\n\n
+    \   static bool ssl_cert_skip_to_spki(const CBS *in, CBS *out_tbs_cert) {\n      CBS
+    buf = *in;\n    \n      CBS toplevel;\n      if (!CBS_get_asn1(&buf, &toplevel,
+    CBS_ASN1_SEQUENCE) ||\n          CBS_len(&buf) != 0 ||\n          !CBS_get_asn1(&toplevel,
+    out_tbs_cert, CBS_ASN1_SEQUENCE) ||\n          // version\n          !CBS_get_optional_asn1(\n
+    \             out_tbs_cert, nullptr, nullptr,\n              CBS_ASN1_CONSTRUCTED
+    | CBS_ASN1_CONTEXT_SPECIFIC | 0) ||\n          // serialNumber\n          !CBS_get_asn1(out_tbs_cert,
+    nullptr, CBS_ASN1_INTEGER) ||\n          // signature algorithm\n          !CBS_get_asn1(out_tbs_cert,
+    nullptr, CBS_ASN1_SEQUENCE) ||\n          // issuer\n          !CBS_get_asn1(out_tbs_cert,
+    nullptr, CBS_ASN1_SEQUENCE) ||\n          // validity\n          !CBS_get_asn1(out_tbs_cert,
+    nullptr, CBS_ASN1_SEQUENCE) ||\n          // subject\n          !CBS_get_asn1(out_tbs_cert,
+    nullptr, CBS_ASN1_SEQUENCE)) {\n        return false;\n      }\n    \n      return
+    true;\n    }\n\nLook at the second argument of those calls. `nullptr` means \"I
+    don't want the contents\". The function checks that there is an INTEGER where
+    the serial number goes and four SEQUENCEs after it, and steps over them. After
+    that comes the public key, and that one is parsed properly. The signature on the
+    certificate isn't looked at and neither is anything behind it.\n\nApple Security's
+    parser, `SecCertificateParse`, reads the whole certificate and gives up at the
+    first thing it doesn't like. A serial number that is too long is such a thing:\n\n_Apple
+    Security, [OSX/sec/Security/SecCertificate.c](https://github.com/apple-oss-distributions/Security/blob/main/OSX/sec/Security/SecCertificate.c)_\n\n
+    \   __Require_Quiet(tbsCert.serialNum.data != NULL &&\n                    tbsCert.serialNum.length
+    >= 1 &&\n                    tbsCert.serialNum.length <= 37, badCert);\n\n ![BoringSSL
+    reads the public key from the leaf while Security.framework parses the entire
+    certificate](/bssl-leaf-anatomy.19a02050.png)\n\nSo put your own key into "
+  error:
+  fetched_at: '2026-12-25T09:58:26Z'
+archived_at: '2026-12-25T09:58:26Z'
