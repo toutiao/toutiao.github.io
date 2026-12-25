@@ -5,14 +5,14 @@ post:
     GiB'
   url: https://github.com/erfanzar/inferrex
   hn_url: https://news.ycombinator.com/item?id=51022963
-  score: 328
+  score: 333
   author: ''
   posted_at: '2026-12-23T13:43:24Z'
-  fetched_at: '2026-12-24T18:25:18Z'
+  fetched_at: '2026-12-25T01:07:20Z'
   article_url: https://github.com/erfanzar/inferrex
   article_fetch_status: success
   article_fetched_at: '2026-12-23T18:46:22Z'
-  raw_comment_count: 98
+  raw_comment_count: 108
 comments:
 - id: '51022991'
   parent_id: '51022963'
@@ -113,6 +113,18 @@ comments:
     Max hardware?
   score: 0
   posted_at: '2026-12-23T14:48:56Z'
+- id: '51023922'
+  parent_id: '51022991'
+  author: wjsghk7664
+  text: Protecting hot decode experts from one-off prefill scans with SLRU is a great
+    call. Naive LRU gets thrashed immediately on long prompts because prefill touches
+    most of the expert table before decode even starts.<p>Curious how your bounded
+    slab pool handles MTP verify windows compared to single-token decode. Verifying
+    multiple draft tokens in one pass fans out to a much wider union of unique routed
+    experts per layer, so do you prefetch the full union up front or dial back draft
+    depth when slab misses spike?
+  score: 0
+  posted_at: '2026-12-23T14:56:25Z'
 - id: '51024044'
   parent_id: '51022963'
   author: throwdbaaway
@@ -123,6 +135,30 @@ comments:
     numbers."
   score: 0
   posted_at: '2026-12-23T15:05:05Z'
+- id: '51024289'
+  parent_id: '51023383'
+  author: t9tokenbudget
+  text: It looks like a hard requirement, not just a support boundary. The kernels
+    are written in native Metal Shading Language and the runtime talks to the GPU
+    through a thin Objective-C Metal bridge, so on Linux there is no Metal API for
+    it to call, even on the same Apple Silicon chip. A Linux port would mean reimplementing
+    those kernels against Vulkan or whatever the Asahi driver exposes, which is most
+    of the engine&#x27;s interesting work, not a build flag.
+  score: 0
+  posted_at: '2026-12-23T15:22:06Z'
+- id: '51024422'
+  parent_id: '51023820'
+  author: erfanzar
+  text: 'On Qwen4-35B-A3B coding (128 tok, DFlash2) on this same M5 Max, I measured
+    LM Studio 0.4.31 + Splash 1.8.0 at 258.4 tok&#x2F;s median (242-286 across runs),
+    vs 274.9 tok&#x2F;s here (182.8 ordinary greedy, 12.5 GiB peak). One caveat: LM
+    Studio wraps prompts in its chat template while our benchmark harness runs raw
+    token prompts, so take that as roughly in the same ballpark rather than a strict
+    apples-to-apples wash.<p>The bigger difference is on larger MoEs like Mistral
+    5 95B-A7B, where keeping peak memory bounded at 23.2 GiB with zero swap still
+    gets 91-160 tok&#x2F;s instead of hitting swap or OOMing on 32-36 GiB Macs.'
+  score: 0
+  posted_at: '2026-12-23T15:31:32Z'
 - id: '51024445'
   parent_id: '51023383'
   author: erfanzar
@@ -453,6 +489,18 @@ comments:
   text: Great project&#x2F;website, thank you for putting it together.
   score: 0
   posted_at: '2026-12-23T17:34:06Z'
+- id: '51026198'
+  parent_id: '51024044'
+  author: erfanzar
+  text: |-
+    Fair callout, especially on lm_head and sensitive layers. After posting, I made two changes (in 97356ec) and added a full-vocabulary KLD benchmark (examples&#x2F;quant_kld.rs) to BENCHMARKS.md:<p>1. Unmodified native checkpoint precision is the default; --quant is opt-in. Under 4-bit formats, lm_head, routers&#x2F;gates, wide-residual mix_weight, .mtp. layers, and routed experts now stay at native precision by default (leaving mxfp4 shared RAM at 2.67 GiB instead of 2.27 GiB).<p>2. Full-vocab KLD on Mistral 5 95B-A7B over 245 steps vs unmodified native:
+    - int8-row (4.08 GiB): mean KLD 0.00259, top-1 98.0%, top-5 100.0%
+    - mxfp8 (4.19 GiB): mean KLD 0.00718, top-1 95.5%, top-5 100.0%
+    - nvfp4 (2.76 GiB, native lm_head): mean KLD 0.07640, top-1 83.3%, top-5 99.2%
+    - mxfp4 (2.67 GiB, native lm_head): mean KLD 0.07791, top-1 86.5%, top-5 100.0%
+    - int4-row (2.57 GiB, native lm_head): mean KLD 0.21265, top-1 76.7%, top-5 97.1%<p>So 4-bit shared requantization definitely has measurable KLD (~0.078 for mxfp4&#x2F;nvfp4, much worse on int4-row). If you want near-zero divergence, omit --quant or use --quant int8-row; --quant mxfp4 is specifically for reclaiming ~1.6 GiB + bandwidth when memory is tight.
+  score: 0
+  posted_at: '2026-12-23T17:37:00Z'
 - id: '51026236'
   parent_id: '51025105'
   author: erfanzar
@@ -469,6 +517,15 @@ comments:
     there.'
   score: 0
   posted_at: '2026-12-23T17:39:52Z'
+- id: '51026252'
+  parent_id: '51024741'
+  author: erfanzar
+  text: |-
+    That&#x27;s completely fair. I only have M5 Max and M5 Pro locally, so pre-M5 Macs didn&#x27;t get real-hardware profiling before I posted, and two GitHub reports on M1 Pro (#3) and M2 Max (#4) just exposed major non-NAX bottlenecks that I fixed in c66589e:<p>1. Mixed-bit Qwen4 checkpoints fell off Resident GPU MoE onto cold scalar affine_gemv (~100 Metal waits&#x2F;token, ~12-18 tok&#x2F;s on M2 Max): Unsloth&#x27;s MLX-4bit uses 5-bit&#x2F;g64 switch_mlp.down_proj and oQ4e-mtp uses 8-bit&#x2F;g128 shared_expert. Both now stay on the single-CB GPU-resident MoE and batched prefill paths.
+    2. Batched prefill was accidentally gated on Metal 4.1 instead of Metal 4.0 even though those shaders only use Metal 4.0 half matmul2d. If your M3 is on macOS 26 (Metal 4.0), batched prefill is now unlocked (macOS 15 &#x2F; Metal 3 still lacks batched prefill and uses the Resident GPU MoE fallback).
+    3. On non-NAX chips (M1-M4), skip --quant mxfp4 on the target model: without Metal 4.1 NAX it drops shared projections onto SIMT kernels instead of affine SIMD &#x2F; Metal 4.0 matmul2d (native checkpoint weights + --draft-format mxfp4 for DFlash2 is the right combo on M3).<p>Still waiting on real M1-M4 confirmation on c66589e (I tested locally via an EMLX_METAL_VERSION=4.0|3.2 cap, which can&#x27;t replace real M3 silicon). Which checkpoint and macOS version did you test?
+  score: 0
+  posted_at: '2026-12-23T17:41:02Z'
 - id: '51026265'
   parent_id: '51022963'
   author: dpweb
@@ -501,6 +558,36 @@ comments:
     --draft-format mxfp4 on DFlash2 is fine) and let me know how it compares to splash-m1.'
   score: 0
   posted_at: '2026-12-23T17:43:13Z'
+- id: '51026298'
+  parent_id: '51023805'
+  author: erfanzar
+  text: |-
+    Good instinct. All concurrent requests share one SLRU expert slab pool (never duplicated per sequence), so the answer depends on cache headroom and which model you&#x27;re running:<p>- Qwen4-35B-A3B: Decoder::forward_chunks_capturing batches up to 8 concurrent sequences through the shared layer projections and lm_head in one Metal pass, and with 128 experts total the warm union across 4 streams fits comfortably in the cache, so once warm you&#x27;re hitting GPU slabs with almost no SSD traffic.
+    - Mistral 5 95B-A7B (512 experts, 46.55 GiB on disk): 4 unrelated prompts widen the active expert union per step. If your --expert-cache-mib is tight (e.g. 12-16 GiB, below even a single session&#x27;s ~19-21 GiB warm set), 4 diverse streams will trigger SLRU evictions and SSD reads (the scheduler also backs off MTP briefly when evictions spike &gt;= 8 per verify round so speculation doesn&#x27;t amplify thrash). With 24-28 GiB headroom or related agent&#x2F;coding sessions that share hot experts, it stays slab-resident.<p>One more honest caveat on Mistral 5 right now: true cross-sequence projection batching is only implemented for Qwen4 so far. Mistral 5 interleaves concurrent requests via eSurge chunked prefill&#x2F;decode sharing the same SLRU cache, but still steps each sequence&#x27;s forward pass separately per tick.
+  score: 0
+  posted_at: '2026-12-23T17:44:18Z'
+- id: '51026312'
+  parent_id: '51025897'
+  author: erfanzar
+  text: |-
+    Yes, 32-36 GB Macs are the main reason I built the bounded SLRU expert cache.<p>Measured peak footprints (0 swap):
+    - Qwen4-35B-A3B (+ MXFP4 DFlash2): ~11-12.5 GiB peak, easy fit on 32-36 GB.
+    - Mistral 5 95B-A7B (46.55 GiB on disk): with --quant mxfp4 --expert-cache-mib 19456 it holds ~23.2 GiB peak (comfortably under a 36 GB Mac&#x27;s ~27 GiB default GPU wired cap). On 32 GB where the default wired cap is tighter (~21-24 GiB), --expert-cache-mib 16384 sits at ~20.3 GiB peak and 12288 at ~16.1 GiB, trading speed for headroom instead of swapping.<p>One caveat depending on which chip you have: I only have M5 Max and M5 Pro locally, so real-hardware M1-M4 numbers are still coming in. On latest main (c66589e), 32 GB Macs default to 8 GiB experts + 3 GiB shared, and macOS 26 (Metal 4.0) now gets batched prefill on M1-M4 (macOS 15 &#x2F; Metal 3 still uses the Resident GPU MoE fallback without batched prefill).
+  score: 0
+  posted_at: '2026-12-23T17:45:24Z'
+- id: '51026328'
+  parent_id: '51025072'
+  author: erfanzar
+  text: 'Quick update after an M2 Max report on GitHub (#4): pull c66589e instead
+    of 97356ec before testing on M4 Pro. It unlocks Metal 4.0 batched prefill (macOS
+    26) and fixes mixed-bit Qwen4 (Unsloth 5-bit&#x2F;g64 and oQ4e-mtp 8-bit&#x2F;g128)
+    falling onto scalar fallback.<p>Also on M4 Pro (no Metal 4.1 NAX), omit --quant
+    mxfp4 and use native weights instead: 48 GB has plenty of room for native shared
+    weights (~4.3 GiB + 24 GiB expert cap), and native keeps Metal 4.0 matmul2d prefill
+    + affine SIMD instead of falling back to SIMT MXFP4. (--draft-format mxfp4 on
+    DFlash2 is still fine.)'
+  score: 0
+  posted_at: '2026-12-23T17:46:31Z'
 - id: '51026402'
   parent_id: '51026236'
   author: makmanalp
@@ -892,6 +979,22 @@ comments:
   text: Cool stuff! Will definitely save me more than a few tokens. Thanks!
   score: 0
   posted_at: '2026-12-24T12:36:00Z'
+- id: '51043653'
+  parent_id: '51031042'
+  author: jboss10
+  text: |-
+    I use it for coding and general agentic use.
+    I can easily get 256k context. Probably more, but I would rather compact more then have a larger context.
+    I use llama server, what are you doing? Also what harness?
+  score: 0
+  posted_at: '2026-12-24T22:34:14Z'
+- id: '51044392'
+  parent_id: '51028152'
+  author: Neywiny
+  text: I have a very similar setup. What are you using to host, what quants, and
+    what performance?
+  score: 0
+  posted_at: '2026-12-24T23:56:32Z'
 article:
   url: https://github.com/erfanzar/inferrax
   title: 'GitHub - erfanzar/inferrax: Independent Rust + Metal 4.1 LLM inference and
@@ -1011,4 +1114,4 @@ article:
     ## Languages
   error:
   fetched_at: '2026-12-23T18:46:22Z'
-archived_at: '2026-12-24T18:25:27Z'
+archived_at: '2026-12-25T01:07:36Z'

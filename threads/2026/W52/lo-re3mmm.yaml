@@ -1,0 +1,172 @@
+---
+post:
+  id: lo-re3mmm
+  source: lobsters
+  title: Rendering HTML with SXML and GNU Guile (2015)
+  url: https://dthompson.dev/posts/rendering-html-with-sxml-and-gnu-guile.html
+  hn_url: https://lobste.rs/s/re3mmm
+  score: 10
+  author: FedericoSchonborn
+  posted_at: '2026-12-24T13:05:37Z'
+  fetched_at: '2026-12-25T01:07:37Z'
+  article_url: https://dthompson.dev/posts/rendering-html-with-sxml-and-gnu-guile.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-25T01:07:40Z'
+  raw_comment_count: 4
+  tags:
+  - lisp
+  - web
+comments:
+- id: lo-chclca
+  parent_id: '0'
+  author: insom
+  text: |-
+    I use this approach for my blog's views (heavily inspired from reading this post years ago).
+    One of the most interesting things about Scheme, for me, is the idea that I can avoid using a template language -- I've used so many over the years and they are often nerfed to make them more "safe" (i.e. can't just call functions without creating helpers) or they are CPU hogs on busy sites.
+    Even fast templating languages, like JSP and PHP have unpleasant syntax because they are string interpolation and not tree manipulation.
+    Being able to use quasiquoting in SXML means my HTML generation looks like Scheme, has the full power of the language, is the same speed (for better or worse) and is aware that we're manipulating a real tree structure. I love it.
+  score: 2
+  posted_at: '2026-12-24T15:53:53Z'
+- id: lo-6gnwzb
+  parent_id: '0'
+  author: e3bc54b2
+  text: Bit unrelated, but what would be a good resource to learn Guile for a mid-level
+    software engineer? I know about car and cdr from years of Elisp interactions,
+    I know basics of programming, even GC so most of the books start off really boring.
+    Something that comes with problem solving with gradual ramp up, maybe, with some
+    gentle guidance on what docs to refer? Is there something like rustlings? SICP
+    in scheme was... brutal, I no longer have the time and attention span to work
+    out their problems. Sorry for going off topic, but I've been eyeing Guile as medium
+    to long term plan for migration to Guix, and I'd rather get a hang of the language
+    before migrating, because again, I don't have time to explore the way I was able
+    to with Nix back in college.
+  score: 2
+  posted_at: '2026-12-24T17:15:04Z'
+- id: lo-w57cew
+  parent_id: '0'
+  author: insom
+  text: |-
+    FWIW I found Exercism's Scheme track helped me "think in Scheme" -- https://exercism.org/tracks/scheme -- it sounds like you already know enough to solve things by brute force and are maybe looking for something which shows you canonical Scheme ways to do things (such that they exist).
+    Since implementing a bunch of SFRI's, I'd say Guile itself isn't something you need to learn specifically, vs. generic Scheme. (There still exist ice-9 libraries which are Guile specific, but many have SRFI equivalents).
+  score: 1
+  posted_at: '2026-12-24T17:27:54Z'
+- id: lo-lpbj4u
+  parent_id: '0'
+  author: drudru
+  text: i have seen a few lisp s-exp to xml/html schemes over the years. how they
+    deal with attributes is the key differentiator between all of them. the technique
+    used by this post is one i have not seen before. i think it is clever.
+  score: 1
+  posted_at: '2026-12-24T23:56:56Z'
+article:
+  url: https://dthompson.dev/posts/rendering-html-with-sxml-and-gnu-guile.html
+  title: Rendering HTML with SXML and GNU Guile — dthompson
+  fetch_status: success
+  content: "# Rendering HTML with SXML and GNU Guile\n\nApril 10, 2015\n\nTags:\n-
+    [gnu](/feeds/tags/gnu.xml)\n- [guile](/feeds/tags/guile.xml)\n- [wsu](/feeds/tags/wsu.xml)\n\nGNU
+    Guile provides modules for working with XML documents called SXML. SXML provides
+    an elegant way of writing XML documents as s-expressions that can be easily manipulated
+    in Scheme. Here’s an example:\n\n    (sxml->xml '(foo (bar (@ (attr \"something\")))))\n\n
+    \   <foo><bar attr=\"something\" /></foo>\n\nI don’t know about you, but I work
+    with HTML documents much more often than XML. Since HTML is very similar to XML,
+    we should be able to represent it with SXML, too!\n\n    (sxml->xml\n     '(html\n
+    \      (head\n        (title \"Hello, world!\")\n        (script (@ (src \"foo.js\"))))\n
+    \      (body\n        (h1 \"Hello!\"))))\n\n    <html>\n      <head>\n        <title>Hello,
+    world!</title>\n        <script src=\"foo.js\" /> <!-- what? -->\n      </head>\n
+    \     <body>\n        <h1>Hello!</h1>\n      </body>\n    </html>\n\nThat `<script>`
+    tag doesn’t look right! Script tags don’t close themselves like that. Well, we
+    could hack around it:\n\n    (sxml->xml\n     '(html\n       (head\n        (title
+    \"Hello, world!\")\n        (script (@ (src \"foo.js\")) \"\"))\n       (body\n
+    \       (h1 \"Hello!\"))))\n\n    <html>\n      <head>\n        <title>Hello,
+    world!</title>\n        <script src=\"foo.js\"></script>\n      </head>\n      <body>\n
+    \       <h1>Hello!</h1>\n      </body>\n    </html>\n\nNote the use of the empty
+    string in `(script (@ (src \"foo.js\")) \"\")`. The output looks correct now,
+    great! But what about the other void elements? We’ll have to remember to use the
+    empty string hack each time we use one. That doesn’t sound very elegant.\n\nFurthermore,
+    text isn’t even escaped properly!\n\n    (sxml->xml \"Copyright © 2015 David Thompson
+    <davet@gnu.org>\")\n\n    Copyright © 2015 David Thompson &lt;davet@gnu.org&gt;\n\nThe
+    `<` and `>` braces were escaped, but `©` should’ve been rendered as `&copy;`.
+    Why does this fail, too? Is there a bug in SXML?\n\nThere’s no bug. The improper
+    rendering happens because HTML, while similar to XML, has some different syntax
+    rules. Instead of using`sxml->xml`, a new procedure that is tailored to the HTML
+    syntax is needed. Introducing `sxml->html`:\n\n    (define* (sxml->html tree #:optional
+    (port (current-output-port)))\n      \"Write the serialized HTML form of TREE
+    to PORT.\"\n      (match tree\n        (() *unspecified*)\n        (('doctype
+    type)\n         (doctype->html type port))\n        ;; Unescaped, raw HTML output\n
+    \       (('raw html)\n         (display html port))\n        (((? symbol? tag)
+    ('@ attrs ...) body ...)\n         (element->html tag attrs body port))\n        (((?
+    symbol? tag) body ...)\n         (element->html tag '() body port))\n        ((nodes
+    ...)\n         (for-each (cut sxml->html <> port) nodes))\n        ((? string?
+    text)\n         (string->escaped-html text port))\n        ;; Render arbitrary
+    Scheme objects, too.\n        (obj (object->escaped-html obj port))))\n\nIn addition
+    to being aware of void elements and escape characters, it can also render `'(doctype
+    \"html\")` as `<!DOCTYPE html>`, or render an unescaped HTML string using `'(raw
+    \"frog &amp; toad\")`. If we replace`sxml->xml` with `sxml->html` in the failing
+    example above we can see that it does the right thing.\n\n    (sxml->html\n     '((script
+    (@ (src \"foo.js\")))\n       \"Copyright © 2015 David Thompson <davet@gnu.org>\"))\n\n
+    \   <script src=\"foo.js\"></script>\n    Copyright &copy; 2015 David Thompson
+    &lt;davet@gnu.org&gt;\n\nHere’s the full version of my `(sxml html)` module. It’s
+    quite brief, if you don’t count the ~250 lines of escape codes! This code requires
+    Guile 2.0.11 or greater.\n\nHappy hacking!\n\n    ;; Copyright © 2015 David Thompson
+    <davet@gnu.org>\n    ;;\n    ;; This library is free software; you can redistribute
+    it and/or\n    ;; modify it under the terms of the GNU Lesser General Public License\n
+    \   ;; as published by the Free Software Foundation; either version 3 of\n    ;;
+    the License, or (at your option) any later version.\n    ;;\n    ;; This library
+    is distributed in the hope that it will be useful,\n    ;; but WITHOUT ANY WARRANTY;
+    without even the implied warranty of\n    ;; MERCHANTABILITY or FITNESS FOR A
+    PARTICULAR PURPOSE. See the GNU\n    ;; Lesser General Public License for more
+    details.\n    ;;\n    ;; You should have received a copy of the GNU Lesser General
+    Public\n    ;; License along with this library. If not, see\n    ;; <http://www.gnu.org/licenses/>.\n
+    \   \n    define-module (sxml html)\n     #:use-module (sxml simple)\n     #:use-module
+    (srfi srfi-26)\n     #:use-module (ice-9 match)\n     #:use-module (ice-9 format)\n
+    \    #:use-module (ice-9 hash-table)\n     #:export (sxml->html))\n    \n    define
+    %void-elements\n     '(area\n       base\n       br\n       col\n       command\n
+    \      embed\n       hr\n       img\n       input\n       keygen\n       link\n
+    \      meta\n       param\n       source\n       track\n       wbr))\n    \n    define
+    (void-element? tag)\n     \"Return #t if TAG is a void element.\"\n     (pair?
+    (memq tag %void-elements)))\n    \n    define %escape-chars\n     (alist->hash-table\n
+    \     '((#\\\" . \"quot\")\n        (#\\& . \"amp\")\n        (#\\' . \"apos\")\n
+    \       (#\\< . \"lt\")\n        (#\\> . \"gt\")\n        (#\\¡ . \"iexcl\")\n
+    \       (#\\¢ . \"cent\")\n        (#\\£ . \"pound\")\n        (#\\¤ . \"curren\")\n
+    \       (#\\¥ . \"yen\")\n        (#\\¦ . \"brvbar\")\n        (#\\§ . \"sect\")\n
+    \       (#\\¨ . \"uml\")\n        (#\\© . \"copy\")\n        (#\\ª . \"ordf\")\n
+    \       (#\\« . \"laquo\")\n        (#\\¬ . \"not\")\n        (#\\® . \"reg\")\n
+    \       (#\\¯ . \"macr\")\n        (#\\° . \"deg\")\n        (#\\± . \"plusmn\")\n
+    \       (#\\² . \"sup2\")\n        (#\\³ . \"sup3\")\n        (#\\´ . \"acute\")\n
+    \       (#\\µ . \"micro\")\n        (#\\¶ . \"para\")\n        (#\\· . \"middot\")\n
+    \       (#\\¸ . \"cedil\")\n        (#\\¹ . \"sup1\")\n        (#\\º . \"ordm\")\n
+    \       (#\\» . \"raquo\")\n        (#\\¼ . \"frac14\")\n        (#\\½ . \"frac12\")\n
+    \       (#\\¾ . \"frac34\")\n        (#\\¿ . \"iquest\")\n        (#\\À . \"Agrave\")\n
+    \       (#\\Á . \"Aacute\")\n        (#\\Â . \"Acirc\")\n        (#\\Ã . \"Atilde\")\n
+    \       (#\\Ä . \"Auml\")\n        (#\\Å . \"Aring\")\n        (#\\Æ . \"AElig\")\n
+    \       (#\\Ç . \"Ccedil\")\n        (#\\È . \"Egrave\")\n        (#\\É . \"Eacute\")\n
+    \       (#\\Ê . \"Ecirc\")\n        (#\\Ë . \"Euml\")\n        (#\\Ì . \"Igrave\")\n
+    \       (#\\Í . \"Iacute\")\n        (#\\Î . \"Icirc\")\n        (#\\Ï . \"Iuml\")\n
+    \       (#\\Ð . \"ETH\")\n        (#\\Ñ . \"Ntilde\")\n        (#\\Ò . \"Ograve\")\n
+    \       (#\\Ó . \"Oacute\")\n        (#\\Ô . \"Ocirc\")\n        (#\\Õ . \"Otilde\")\n
+    \       (#\\Ö . \"Ouml\")\n        (#\\× . \"times\")\n        (#\\Ø . \"Oslash\")\n
+    \       (#\\Ù . \"Ugrave\")\n        (#\\Ú . \"Uacute\")\n        (#\\Û . \"Ucirc\")\n
+    \       (#\\Ü . \"Uuml\")\n        (#\\Ý . \"Yacute\")\n        (#\\Þ . \"THORN\")\n
+    \       (#\\ß . \"szlig\")\n        (#\\à . \"agrave\")\n        (#\\á . \"aacute\")\n
+    \       (#\\â . \"acirc\")\n        (#\\ã . \"atilde\")\n        (#\\ä . \"auml\")\n
+    \       (#\\å . \"aring\")\n        (#\\æ . \"aelig\")\n        (#\\ç . \"ccedil\")\n
+    \       (#\\è . \"egrave\")\n        (#\\é . \"eacute\")\n        (#\\ê . \"ecirc\")\n
+    \       (#\\ë . \"euml\")\n        (#\\ì . \"igrave\")\n        (#\\í . \"iacute\")\n
+    \       (#\\î . \"icirc\")\n        (#\\ï . \"iuml\")\n        (#\\ð . \"eth\")\n
+    \       (#\\ñ . \"ntilde\")\n        (#\\ò . \"ograve\")\n        (#\\ó . \"oacute\")\n
+    \       (#\\ô . \"ocirc\")\n        (#\\õ . \"otilde\")\n        (#\\ö . \"ouml\")\n
+    \       (#\\÷ . \"divide\")\n        (#\\ø . \"oslash\")\n        (#\\ù . \"ugrave\")\n
+    \       (#\\ú . \"uacute\")\n        (#\\û . \"ucirc\")\n        (#\\ü . \"uuml\")\n
+    \       (#\\ý . \"yacute\")\n        (#\\þ . \"thorn\")\n        (#\\ÿ . \"yuml\")\n
+    \       (#\\Œ . \"OElig\")\n        (#\\œ . \"oelig\")\n        (#\\Š . \"Scaron\")\n
+    \       (#\\š . \"scaron\")\n        (#\\Ÿ . \"Yuml\")\n        (#\\ƒ . \"fnof\")\n
+    \       (#\\ˆ . \"circ\")\n        (#\\˜ . \"tilde\")\n        (#\\Α . \"Alpha\")\n
+    \       (#\\Β . \"Beta\")\n        (#\\Γ . \"Gamma\")\n        (#\\Δ . \"Delta\")\n
+    \       (#\\Ε . \"Epsilon\")\n        (#\\Ζ . \"Zeta\")\n        (#\\Η . \"Eta\")\n
+    \       (#\\Θ . \"Theta\")\n        (#\\Ι . \"Iota\")\n        (#\\Κ . \"Kappa\")\n
+    \       (#\\Λ . \"Lambda\")\n        (#\\Μ . \"Mu\")\n        (#\\Ν . \"Nu\")\n
+    \       (#\\Ξ . \"Xi\")\n        (#\\Ο . \"Omicron\")\n        (#\\Π . \"Pi\")\n
+    \       (#\\"
+  error:
+  fetched_at: '2026-12-25T01:07:40Z'
+archived_at: '2026-12-25T01:07:41Z'
