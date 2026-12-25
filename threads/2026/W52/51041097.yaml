@@ -4,14 +4,14 @@ post:
   title: An Ode to Header Files (2025)
   url: https://blog.reverberate.org/2025/01/27/an-ode-to-header-files.html
   hn_url: https://news.ycombinator.com/item?id=51041097
-  score: 125
+  score: 142
   author: ''
   posted_at: '2026-12-24T18:33:57Z'
-  fetched_at: '2026-12-25T09:58:21Z'
+  fetched_at: '2026-12-25T18:26:46Z'
   article_url: https://blog.reverberate.org/2025/01/27/an-ode-to-header-files.html
   article_fetch_status: success
   article_fetched_at: '2026-12-25T01:07:31Z'
-  raw_comment_count: 96
+  raw_comment_count: 114
 comments:
 - id: '51041351'
   parent_id: '51041097'
@@ -1065,6 +1065,220 @@ comments:
     less thing to synchronize however is high value."
   score: 0
   posted_at: '2026-12-25T08:56:08Z'
+- id: '51048556'
+  parent_id: '51047204'
+  author: tialaramex
+  text: This is only kinda sorta true. Ada itself doesn&#x27;t solve the problem Rust&#x27;s
+    borrow checker solves. With Ada you&#x27;d use SPARK to get there, but SPARK is
+    much newer than Ada itself and so now instead of decades you&#x27;re talking about
+    a few years at most.
+  score: 0
+  posted_at: '2026-12-25T11:50:36Z'
+- id: '51048748'
+  parent_id: '51042313'
+  author: Joker_vD
+  text: |-
+    &gt; However, I think the author is wrong that it&#x27;s not part of the public API: the reason you have to declare them in the header is that it contributes to the size of the object, and the size of the object <i>is</i> part of its public API.<p>&gt; There&#x27;s no real easy way to solve this without introducing trade-offs.<p><pre><code>    foo.iface:
+
+            export class Foo {
+            public:
+                &#x2F;&#x2F; a bunch of methods
+            };
+
+            export sizeof(class Foo) = 96;  &#x2F;&#x2F; hey, we already have &quot;= 0&quot; syntax, right?
+            export alignof(class Foo) = 8;
+    </code></pre>
+    On importing such an interface, generate a .cpp file full of<p><pre><code>        static_assert(sizeof(class Foo), 96);
+            static_assert(alignof(class Foo), 8);
+    </code></pre>
+    so that during the build, your compiler would catch if the layout of the imported class changed. Maybe only generate those asserts if you ever use that class as an automatic&#x2F;static variable&#x2F;field, instead of always working with Foo&amp; etc. But that&#x27;s still a language change, so you may as well use a language like Swift which already does all of that and much more: IIRC, Swift does something very fancy with type descriptors so that it can still stack-allocate types from the dynamic libraries, with no hardcoding of the sizes&#x2F;alignments.
+  score: 0
+  posted_at: '2026-12-25T12:19:20Z'
+- id: '51049104'
+  parent_id: '51042387'
+  author: OskarS
+  text: For the member functions, that’s true, but it would violate encapsulation
+    if just anyone could define private member functions. However, there are other
+    hacky ways to violate encapsulation in C++, so maybe that’s worth it, I dunno.<p>The
+    private char array is the worst of all worlds. Rule-of-zero and automatic constructors&#x2F;destructors&#x2F;operators
+    are out of the window, alignment is wrong, and in general it’s just a nightmarish
+    minefield of potential UB.<p>Private members being in headers is the worst solution,
+    except for all the others. Everything else introduces some trade-off that makes
+    it an inferior solution.
+  score: 0
+  posted_at: '2026-12-25T13:02:58Z'
+- id: '51049151'
+  parent_id: '51045999'
+  author: OskarS
+  text: "&gt; The important thing, i don&#x27;t want user to depend on the size of
+    object.<p>I mean, that’s just silly. Unless you want everything to be stored behind
+    a pointer like most dynamic&#x2F;garbage collected languages, your consumers have
+    to know the size of objects. How much memory should std::vector allocate to store
+    10 of your objects? How many bytes do you pass to memcpy? Etc etc.<p>The size
+    and alignment of objects is extremely important API&#x2F;ABI information."
+  score: 0
+  posted_at: '2026-12-25T13:07:21Z'
+- id: '51049203'
+  parent_id: '51048556'
+  author: debugnik
+  text: SPARK has been available since the 90s, but admittedly Ada 2012 and SPARK
+    2014 were when they actually became great with the introduction of contracts and
+    aspects. Still, it&#x27;s been a bit over a decade now though.
+  score: 0
+  posted_at: '2026-12-25T13:13:46Z'
+- id: '51049249'
+  parent_id: '51048748'
+  author: OskarS
+  text: Yeah, that could work, though you are losing a lot of ergonomics having to
+    do all this math yourself. I also imagine there&#x27;s also a ton of linking questions
+    that are very tricky to deal with. On the other hand, you&#x27;re gaining a clean
+    separation of interface&#x2F;implementation, might be worth it.<p>As you say,
+    at that point it might be time to just pick a new language. I do agree with the
+    original article though, it&#x27;s a little bit of a shame that &quot;modern&quot;
+    languages (Rust comes to mind) generally don&#x27;t do this separation, and I
+    kinda wish they would have.
+  score: 0
+  posted_at: '2026-12-25T13:19:21Z'
+- id: '51049307'
+  parent_id: '51042596'
+  author: OskarS
+  text: 'Yeah, I mention PIMPL in my post, that is indeed my favorite way of doing
+    it (though abstract classes is a fine solution as well), but it&#x27;s very much
+    not zero-cost: you have to allocate your impl object, and every call gets an extra
+    indirection, which is bad for optimization (less of an issue with LTO, though)
+    and terrible for cache locality.'
+  score: 0
+  posted_at: '2026-12-25T13:25:17Z'
+- id: '51049560'
+  parent_id: '51049249'
+  author: Joker_vD
+  text: |-
+    &gt; Yeah, that could work, though you are losing a lot of ergonomics having to do all this math yourself.<p><pre><code>    export sizeof(class Foo) = default;
+        export alignof(class Foo) = default;
+    </code></pre>
+    But at this point it&#x27;s really package management: generating the static asserts serves basically the same purpose as writing the version and the hash to the lockfile, etc., which makes sense, I guess, since separate compilation, linking (in the wide sense: static, dynamic, and run-time), and package management are all really about solving the same problem in the end. So it all should probably belong to the compiler-adjacent build system à la Cargo.<p>&gt; I also imagine there&#x27;s also a ton of linking questions that are very tricky to deal with.<p>Off the top of my head, I can&#x27;t think of any.<p>&gt; On the other hand, you&#x27;re gaining a clean separation of interface&#x2F;implementation, might be worth it.<p>There were several times in C when I wished I could declare, in the client code, a static&#x2F;automatic variable of some &quot;cookie&quot; type without having to expose its fields in the API, and that&#x27;s actually where my proposal comes from, because the closest I could come up with was:<p><pre><code>    &#x2F;&#x2F; tty.h
+        #define TTY_COOKIE_SIZE 60  &#x2F;&#x2F; autogenerated by .&#x2F;config, do not edit
+        #define TTY_COOKIE_ALIGNMENT 4  &#x2F;&#x2F; autogenerated by .&#x2F;config, do not edit
+
+        typedef struct TtyCookie {
+            alignas(TTY_COOKIE_ALIGNMENT) unsigned char blob[TTY_COOKIE_SIZE];
+        } TtyCookie;
+
+        errno_t init_tty_cookie(TtyCookie *opaque, int fd);
+        &#x2F;&#x2F; etc...
+
+
+        &#x2F;&#x2F; tty.c
+        #include &quot;tty.h&quot;
+
+        typedef struct TtyCookieReal {
+            &#x2F;&#x2F; bunch of fields
+        } TtyCookieReal;
+
+        static_assert(TTY_COOKIE_SIZE == sizeof(TtyCookieReal), &quot;TtyCookie has wrong size&quot;);
+        static_assert(TTY_COOKIE_ALIGNMENT == alignof(TtyCookieReal), &quot;TtyCookie has wrong alignment&quot;);
+
+        union TtyCookieUnion {
+            TtyCookie blob;
+            TtyCookieReal real;
+        };
+
+        #define RECAST TtyCookieReal *cookie = &amp;((union TtyCookieUnion*)opaque)-&gt;real
+
+        errno_t init_tty_cookie(TtyCookie *opaque, int fd) {
+            RECAST;
+            &#x2F;&#x2F; from this point on, you can use cookie-&gt;...
+        &#x2F;&#x2F; etc...
+    </code></pre>
+    Of course, such force-casting between TtyCookie* and TtyCookieReal* is actually UB in C (not the cast itself, but the attempt to read&#x2F;write TtyCookieReal&#x27;s fields from&#x2F;to a TtyCookie object), and memcpying data to and for isn&#x27;t always optimized away so eh. A shame, really: in C++ there is placement new and std::launder for this scenario.
+  score: 0
+  posted_at: '2026-12-25T13:49:55Z'
+- id: '51050240'
+  parent_id: '51049560'
+  author: OskarS
+  text: "&gt;&gt; I also imagine there&#x27;s also a ton of linking questions that
+    are very tricky to deal with.<p>&gt; Off the top of my head, I can&#x27;t think
+    of any.<p>I haven&#x27;t thought it through quite thoroughly, but there seems
+    to me there would be something like the equivalent of ODR-issues but for types?
+    Like, you have that interface, presumably the implementation with the private
+    field details is defined in a translation unit somewhere. What if you link two
+    different translation units with different definitions? It&#x27;s kind-of a thing
+    the C&#x2F;C++ linking model never had to deal with before, because the compiler
+    has always known the full definition of a type when compiling code using it, but
+    it wouldn&#x27;t in this scenario, because it&#x27;s tucked away in a different
+    TU.<p>Another issue I just thought of is that it would totally destroy the very
+    sophisticated machinery C++ has to synthesize methods. Like, rule-of-zero is right
+    out the window, you&#x27;d have to be extremely explicit about whether or not
+    the type is movable, copyable, move-assignable and copy-assignable. All of that
+    would just be inferred by the compiler based on the private fields. So you&#x27;d
+    have to specify these four things about the class in addition to the alignment
+    and size. I&#x27;m starting to lean towards having private fields in the header
+    is actually fine :)<p>&gt; Of course, such force-casting between TtyCookie* and
+    TtyCookieReal* is actually UB in C<p>Actually, is that true? In C++ it&#x27;s
+    certainly UB to type-pun with unions like this, but the rules in C are laxer,
+    i think this might be fine. There&#x27;s also special rules for char arrays, they&#x27;re
+    magically allowed to alias anything. I think as long as you avoid trap representations
+    you&#x27;re good, and I don&#x27;t see how you would ever encounter them, since
+    all modifications of TtyCookie happens through TtyCookieReal. I suppose someone
+    &quot;outside&quot; your implementation TU can mess with the array, but really,
+    that&#x27;s their problem then.<p>These are some dark waters to swim in, so I&#x27;m
+    not certain at all, but I think you&#x27;re ok in C, but not C++."
+  score: 0
+  posted_at: '2026-12-25T15:03:12Z'
+- id: '51050866'
+  parent_id: '51049203'
+  author: tialaramex
+  text: Rust 1.0 shipped in 2015.<p>I don&#x27;t think there was SPARK last century.
+    When they did initially ship SPARK it was designed for last century&#x27;s Ada
+    but it was not itself from the 1990s. And as you say that earlier SPARK is not
+    so useful as what exists today thanks to Aspects
+  score: 0
+  posted_at: '2026-12-25T16:09:56Z'
+- id: '51051380'
+  parent_id: '51042284'
+  author: sitzkrieg
+  text: you answered why the MSIL doesnt have a &#x27;header file&#x27; without realizing
+    why? Why would you need source to use a .NET library? LOL
+  score: 0
+  posted_at: '2026-12-25T17:03:18Z'
+- id: '51051561'
+  parent_id: '51050240'
+  author: Joker_vD
+  text: "&gt; but there seems to me there would be something like the equivalent of
+    ODR-issues but for types?<p>Oh, that. That can only be fixed by not having an
+    anemic linker. Like, make it actually check if the different type descriptors
+    equal before throwing all of them except one out.<p>&gt; Like, rule-of-zero is
+    right out the window, you&#x27;d have to be extremely explicit about whether or
+    not the type is movable, copyable, move-assignable and copy-assignable. All of
+    that would just be inferred by the compiler based on the private fields.<p>Well,
+    <i>technically</i> C++ modules have to work around those very problems as well,
+    right? Although maybe not, maybe you need module&#x27;s full text before you can
+    import it, I only skimmed that spec. But yeah, you&#x27;d probably need to stick
+    the type descriptions into the object file in the format that the compiler could
+    read back — when you compile the TU with the class&#x27;s implementation, all
+    this knowledge goes into the object file, and when you import it, the compiler
+    would be able to check if it exports the constructors it&#x27;s interested in...
+    at which point having a separate textual interface (human-written and incomplete)
+    is kinda pointless — which is already rather well-known point in the Java and
+    .NET ecosystems: to link again a Jar file&#x2F;.NET assembly, you need only the
+    binary file itself and nothing more. That is why I don&#x27;t really see C++ ever
+    moving in that direction; it could work for C because its object model is <i>way</i>
+    simpler, but not for C++.<p>&gt; since all modifications of TtyCookie happens
+    through TtyCookieReal.<p>This part is literally UB is C. Those structs are not
+    compatible types — and if types A and B are not compatible, doing any access through
+    (A*)ptr_to_object_that_is_actually_b is UB, unless A is a char plus some other
+    very minor exceptions. And the object actually has type TtyCookie, because the
+    client can&#x27;t allocate any other type.<p>Now, if the client <i>could</i> allocate
+    a &quot;union TtyCookieUnion&quot; object instead of merely TtyCookie, and then
+    pass a recast pointer to <i>that</i> object — that&#x27;d be well defined. Alas,
+    unless the definition of TtyCookie is fully visible, the TtyCookieUnion is an
+    incomplete type that a client can&#x27;t allocate, and we&#x27;re back to square
+    one. But in my very inconclusive testing I found that mere existence of definition
+    of such a union somehow forces the compiler to assume that those two types <i>may</i>
+    actually overlap, so they effectively turn off their strict aliasing detector
+    for those two particular types... but maybe it was just a fluke."
+  score: 0
+  posted_at: '2026-12-25T17:21:11Z'
 article:
   url: https://blog.reverberate.org/2025/01/27/an-ode-to-header-files.html
   title: An Ode to Header Files
@@ -1172,4 +1386,4 @@ article:
     function that is"
   error:
   fetched_at: '2026-12-25T01:07:31Z'
-archived_at: '2026-12-25T09:58:23Z'
+archived_at: '2026-12-25T18:26:49Z'

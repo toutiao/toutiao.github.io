@@ -1,0 +1,132 @@
+---
+post:
+  id: '51049178'
+  title: Ruby 4.1.0 Released
+  url: https://www.ruby-lang.org/en/news/2026/12/25/ruby-4-1-0-released/
+  hn_url: https://news.ycombinator.com/item?id=51049178
+  score: 134
+  author: ''
+  posted_at: '2026-12-25T13:10:21Z'
+  fetched_at: '2026-12-25T18:26:46Z'
+  article_url: https://www.ruby-lang.org/en/news/2026/12/25/ruby-4-1-0-released/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-25T18:26:46Z'
+  raw_comment_count: 2
+comments:
+- id: '51049522'
+  parent_id: '51049178'
+  author: gus_massa
+  text: Main discussion <a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=51045612">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=51045612</a>
+  score: 0
+  posted_at: '2026-12-25T13:46:50Z'
+- id: '51050735'
+  parent_id: '51049522'
+  author: dang
+  text: Comments moved thither. Thanks!
+  score: 0
+  posted_at: '2026-12-25T15:57:14Z'
+article:
+  url: https://www.ruby-lang.org/en/news/2026/12/25/ruby-4-1-0-released/
+  title: Ruby 4.1.0 Released | Ruby
+  fetch_status: success
+  content: "### News\n\n[Recent News (RSS)](/en/feeds/news.rss)\n\n### News\n\n[Recent
+    News (RSS)](/en/feeds/news.rss)\n\n### Table of Contents \n\n# Ruby 4.1.0 Released\n\nPosted
+    by **naruse** on 25 Dec 2026\n\nWe are pleased to announce the release of Ruby
+    4.1.0. Ruby 4.1 makes ZJIT faster, Lower memory usage, supports post-quantum cryptography
+    in OpenSSL and RubyGems, runs garbage collection per Ractor, brings YJIT and official
+    binaries to Windows, and adds many improvements.\n\n## ZJIT gets faster\n\nZJIT
+    is a just-in-time (JIT) compiler introduced in Ruby 4.0 as the next generation
+    of YJIT. ZJIT is ready for production use in Ruby 4.1, and we encourage YJIT users
+    to try it and keep whichever of the two is faster for their application.\n\nOn
+    [rubybench](https://rubybench.github.io/) as of December 22, ZJIT is faster than
+    YJIT on 30 of 49 benchmarks, excluding microbenchmarks, but about 3% slower on
+    average on the 16 closest to real applications.\n\nZJIT now inlines small methods
+    and the blocks passed to them. For example, it can compile this `each` and its
+    block into a single loop, with no calls left:\n\n    def sum(numbers)\n      total
+    = 0\n      numbers.each { |n| total += n }\n      total\n    end\n\nIt also speeds
+    up many `super` calls and calls with blocks, splats or keyword arguments by calling
+    the method directly, and more code stays compiled while multiple Ractors are running.
+    See [our blog post](https://railsatscale.com/2026-12-22-is-zjit-as-fast-as-yjit-yet/)
+    for more about ZJIT’s performance.\n\nTo use ZJIT, run Ruby with `--zjit` instead
+    of `--yjit`. In Rails applications, we recommend setting `config.yjit = false`
+    and calling `RubyVM::ZJIT.enable` in an initializer, so that ZJIT compiles less
+    code that is only used during boot. ZJIT supports macOS, Linux and BSD on x86-64
+    and arm64, and building it requires Rust 1.85.0 or later.\n\n## Lower memory usage\n\nOn
+    railsbench, a Rails benchmark, Ruby 4.1 uses less memory than any other version
+    since Ruby 3.2. It takes 96 MB, 16% less than Ruby 4.0.\n\nMost of this comes
+    from storing instruction sequences, Ruby’s internal representation of code, more
+    compactly. The GC now has 12 slot sizes instead of 5, so that objects waste less
+    space, and small hashes take as little as 64 bytes instead of 160. With a JIT
+    enabled, forking web servers can also share more memory between processes. See
+    [our blog post](https://railsatscale.com/2026-12-19-ruby-4-1-is-the-most-memory-efficient-version-of-ruby/)
+    for more about memory usage in Ruby 4.1.\n\n## Post-quantum cryptography support\n\nA
+    sufficiently powerful quantum computer could break the classical public-key cryptography
+    widely used today, such as RSA and elliptic curve cryptography. Post-quantum cryptography
+    (PQC) is designed to resist such attacks. NIST has standardized the PQC algorithms
+    ML-KEM (FIPS 203), ML-DSA (FIPS 204), and SLH-DSA (FIPS 205).\n\nRuby already
+    supports these algorithms through the openssl library (`openssl` gem) when built
+    against OpenSSL 3.5 or later, or an OpenSSL-compatible library that supports them.
+    Ruby 4.1 extends this support across the standard libraries, including default
+    and bundled gems. [[Feature #22068](https://bugs.ruby-lang.org/issues/22068)]\n\nNote
+    that using PQC is optional. This is not specific to Ruby 4.1; it also applies
+    to older Ruby versions. You can still use classical cryptographic algorithms.
+    Ruby inherits the defaults of the SSL library. If the library supports PQC, TLS
+    uses a key exchange that includes PQC by default.\n\nRuby 4.1’s notable changes
+    related to PQC:\n\n- The openssl library adds `OpenSSL::PKey::PKey#encapsulate`
+    and`#decapsulate` for key encapsulation mechanisms (KEMs), such as ML-KEM [[GH-openssl
+    #1062](https://github.com/ruby/openssl/pull/1062)].\n- RubyGems signs gems with
+    ML-DSA. `gem cert --build` now creates an ML-DSA-65 key by default, falling back
+    to RSA when OpenSSL does not support ML-DSA, and `gem install -P HighSecurity`
+    verifies such signatures. RubyGems and Bundler also accept ML-DSA client certificates
+    for gem servers. [[GH-rubygems #9697](https://github.com/ruby/rubygems/pull/9697)]
+    [[GH-rubygems #10174](https://github.com/ruby/rubygems/pull/10174)]\n- dRuby (the
+    `drb` library) supports PQC over the drbssl protocol with both the existing `:SSL*`
+    config options and the new`:SSLContext` option added in Ruby 4.1. When both peers
+    use OpenSSL 3.5 or later, a hybrid PQC key exchange such as X25519MLKEM768 is
+    used by default, and a PQC certificate such as ML-DSA can be set via`:SSLCertificate`
+    and `:SSLPrivateKey`. To use multiple certificates, such as ML-DSA and RSA, or
+    to specify key exchange groups, use the`:SSLContext` option, which accepts an
+    `OpenSSL::SSL::SSLContext` object directly. [[GH-drb #62](https://github.com/ruby/drb/pull/62)]\n\n##
+    Faster parallel execution with Ractor\n\nWith the new Ractor-local GC, the default
+    GC now runs **per Ractor** ([[Feature #22227](https://bugs.ruby-lang.org/issues/22227)]),
+    removing a major obstacle to Ractor scalability. Each Ractor collects its own
+    heap on its own thread without stopping the others, and a stop-the-world collection
+    runs only when it is really needed.\n\nHere is a simple benchmark: the main Ractor
+    (or parent process) generates 20000×N JSON documents and hands them to N workers,
+    which parse them. Ractors receive each document with `send(move: true)`, which
+    moves the string without copying it; forked processes receive it through a pipe
+    (seconds, lower is better; x86\\_64 Linux, 16 logical CPUs, json 3.3.2 for both
+    versions, median of 5 runs):\n\n| &nbsp; | N=1 | N=2 | N=4 | N=8 | N=16 |\n| ---
+    | --- | --- | --- | --- | --- |\n| Ruby 4.0 Ractor | 0.46 | 0.68 | 1.20 | 2.72
+    | 8.27 |\n| Ruby 4.1 Ractor | 0.49 | 0.53 | 0.53 | 0.60 | 0.96 |\n| Ruby 4.0 fork
+    | 0.45 | 0.46 | 0.52 | 0.85 | 1.35 |\n| Ruby 4.1 fork | 0.41 | 0.44 | 0.51 | 0.81
+    | 1.26 |\n\nRuby 4.1 Ractors are 8.6x faster than Ruby 4.0 with 16 workers, and
+    faster than forked processes with 8 or more.\n\nWe have also improved the Ractor
+    specification to make Ractor programs easier to write and reason about. For example,
+    a class can now be modified only by the Ractor that created it, a `Ractor.new`
+    block can read outer local variables that refer to shareable objects, and receiving
+    accepts a `timeout:`. See [NEWS](NEWS.md) for details.\n\nWith these and other
+    performance improvements, such as a more scalable M:N thread scheduler, and the
+    specification improvements, `Ractor.new` no longer prints the “experimental” warning.
+    Ractor is still experimental, but it is now much closer to leaving that status.\n\n##
+    Better Windows support\n\nRuby for Windows built with Microsoft Visual C++ (mswin)
+    now runs YJIT, and official binary packages for x64 and arm64 are published.\n\n-
+    YJIT now supports Windows (mswin) on x64 and arm64. [[Feature #18439](https://bugs.ruby-lang.org/issues/18439)]\n-
+    Official binary packages of Ruby built with MSVC are published for x64 and arm64
+    at [https://cache.ruby-lang.org/pub/ruby/binaries/mswin64/](https://cache.ruby-lang.org/pub/ruby/binaries/mswin64/),
+    along with daily builds of master. [[Misc #22180](https://bugs.ruby-lang.org/issues/22180)]\n-
+    On 64-bit mswin, String, Array and MatchData can now be 2GiB or longer. C extensions
+    have to be rebuilt for this. [[Feature #22400](https://bugs.ruby-lang.org/issues/22400)]\n-
+    arm64 Windows is now built and tested in CI, and Ruby can be built with clang-cl.\n-
+    Paths longer than 260 characters work without the `LongPathsEnabled` registry
+    value. [[Bug #18947](https://bugs.ruby-lang.org/issues/18947)]\n\n## Ruby Box
+    bugfixes\n\nMany bugs about Ruby Box, an experimental feature introduced in Ruby
+    4.0, have been fixed to make behaviors consistent between in and out of Ruby Box.
+    These fixes aim to preserve the behavior of existing code as much as possible
+    when Ruby Box is enabled. There have been no significant changes to the functionality
+    or methods of Ruby Box itself.\n\nRuby Box is still an experimental feature in
+    Ruby 4.1.\n\n## Other notable changes\n\n    # autoload a file relative to the
+    current file"
+  error:
+  fetched_at: '2026-12-25T18:26:46Z'
+archived_at: '2026-12-25T18:26:49Z'
