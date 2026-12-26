@@ -1,0 +1,164 @@
+---
+post:
+  id: lo-bbzmrx
+  source: lobsters
+  title: My vibe-coded Go WiFi supplicant gets me online
+  url: https://michael.stapelberg.ch/posts/2026-12-25-gokrazy-wifi-vibe-supplicant/
+  hn_url: https://lobste.rs/s/bbzmrx
+  score: 17
+  author: stapelberg
+  posted_at: '2026-12-25T08:41:55Z'
+  fetched_at: '2026-12-26T00:58:16Z'
+  article_url: https://michael.stapelberg.ch/posts/2026-12-25-gokrazy-wifi-vibe-supplicant/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-26T00:58:19Z'
+  raw_comment_count: 5
+  tags:
+  - go
+  - networking
+comments:
+- id: lo-zsdnmo
+  parent_id: '0'
+  author: Melkor333
+  text: |-
+    Very interesting article, thanks!
+
+    That being said, I want to caution: reviewing code is not the same thing as understanding code. In other projects, I have experienced it countless times that only when implementing my own version instead of an agent’s generated code did I truly find the gaps in my own understanding, despite having carefully reviewed the generated code before.
+
+    That's my experience, too. I think planning and good codereview become much more important - and can actually enable the still rather quick production and maintenance of lasting code. I've been mostly reviewing code written by Claude in one project since ~August including a few 5-20k changed LOC MRs. We've made great experiences with a workflow of letting the model create a change plan and ask questions using the grill-me skill, then letting it "oneshot" a first draft and iterating from there. Usually the first 1-3 iterations fix major logical bugs, and then 2-4 (recently usually 1-2) reviews for smaller things like too many abstractions, clear separation of concerns, etc. I've realized that when I already had a very clear understanding of how I'd do it, the first review was rather easy (and often quite "harsh") and resulting in a much better MR. Whereas when I only had a vague idea, I could look at the code and know "this is definitely not how I would do it" but without an idea on how to critizice it properly/constructively. That's when a manual reimplementation - or at least a heavy whiteboard session - was the only thing that made up my mind. Asking claude for alternative suggestions (obviously) didn't help either.
+  score: 9
+  posted_at: '2026-12-25T11:51:57Z'
+- id: lo-2xsbwg
+  parent_id: '0'
+  author: stapelberg
+  text: |-
+    Thanks for sharing, that matches my experience: refining a plan (as you describe) results in better iterations.
+    I think similar rigor (not just “looking at it”, but engaging with the material in different ways) should be applied to the resulting PR, ideally before bothering other humans with it :)
+    In particular, having the model (or a different model from a different vendor) create a blog post explaining how the code works, or create one post arguing in favor, and another post against merging the PR. Then see which one is more convincing. Personally, I find that I often have to do multiple rounds of such thorough review for the most complex parts of my work.
+  score: 4
+  posted_at: '2026-12-25T14:27:23Z'
+- id: lo-txwdhf
+  parent_id: '0'
+  author: ysun
+  text: If you are interested in playing with overlay network maybe try userspace
+    IPsec toy ;) https://lobste.rs/s/np6czp/high_performance_policy_routed_ipsec
+  score: 4
+  posted_at: '2026-12-25T14:30:42Z'
+- id: lo-vbfelb
+  parent_id: '0'
+  author: ac
+  text: |-
+    The interesting thing about embracing vibe coding is you can regenerate applications each time a new model comes out.
+    I think if you pick and choose your battles its extremely powerful.
+  score: 3
+  posted_at: '2026-12-25T21:15:27Z'
+- id: lo-5p6lx1
+  parent_id: '0'
+  author: ralfj
+  text: |-
+    Go, which is a memory-safe programming language
+
+
+    Go, a memory-safe language
+
+    Well... single-threaded Go is a memory-safe language. Multi-threaded Go is not.
+  score: 5
+  posted_at: '2026-12-25T22:13:10Z'
+article:
+  url: https://michael.stapelberg.ch/posts/2026-12-25-gokrazy-wifi-vibe-supplicant/
+  title: My vibe-coded Go WiFi supplicant gets me online! - Michael Stapelberg
+  fetch_status: success
+  content: "# My vibe-coded Go WiFi supplicant gets me online!\n\npublished 2026-12-25\n\n
+    in tags [golang](/posts/tags/golang/)[gokrazy](/posts/tags/gokrazy/)[ai](/posts/tags/ai/)\n\n[![Edit
+    Icon](/Bilder/pen-square-solid.svg \"Suggest a change to this article\")](https://github.com/stapelberg/hugo/edit/master/content/posts/2026-12-25-gokrazy-wifi-vibe-supplicant/index.markdown)\n\nTable
+    of contents\n\ngokrazy is my Linux-based [Go appliance platform](https://gokrazy.org/)
+    for the Raspberry Pi and other computers (PCs, Cloud VMs, other single-board computers,
+    …). On top of this platform, I have built and am running projects like[router7](https://router7.org/),
+    which runs my [25&nbsp;Gbit/s FTTH connection](/posts/2022-04-23-fiber7-25gbit-upgrade/),
+    or[scan2drive](https://github.com/stapelberg/scan2drive) to digitize my incoming
+    paper mail, or [regelwerk](/posts/2021-01-10-mqtt-introduction/) which orchestrates
+    my smart home automation devices with a few Go loops on top of MQTT. For a long
+    time, WiFi support was a gap on gokrazy: because all software (except for the
+    Linux kernel itself) is written in Go, parts of the Linux stack that required
+    C software were not usable. In this blog post, I want to tell you about how the
+    community originally made WiFi work (❤️) and how coding agents can be used to
+    implement a more durable solution (more WiFi standards, more device support) from
+    now on.\n\n## gokrazy WiFi history\n\nWhen I started the project back in March
+    2017, I figured encrypted WiFi support was impossible without using C software:
+    the Linux WiFi stack requires a[“wireless supplicant”](https://en.wikipedia.org/wiki/Supplicant_(computer))
+    in userspace, meaning a program which implements the gnarly bits related to cryptographic
+    key exchange.\n\nAt that time, the only existing open source supplicants I could
+    find were projects like `iwd` or `wpa_supplicant` and after exploring them for
+    a while I[concluded that supplicants are too complex (gokrazy issue #13)](https://github.com/gokrazy/gokrazy/issues/13)
+    to re-implement from scratch in Go.\n\n### Ethernet, then open WiFi (starting
+    May 2020)\n\nFor a few years, gokrazy was mostly used over wired ethernet. Joining
+    unencrypted (open) WiFi networks was always stated as a theoretical possibility,
+    but in practice was not recommended / possible until 2020, when multiple puzzle
+    pieces came together:\n\n1. [Janis Streib](https://github.com/janisstreib) contributed
+    support for self-signed TLS certificates, see [gokrazy PR #53](https://github.com/gokrazy/gokrazy/pull/53).\n2.
+    [WireGuard](https://en.wikipedia.org/wiki/WireGuard) became more popular (and
+    part of the Linux kernel), thereby establishing another alternative for secure
+    updates over unencrypted WiFi.\n3. I implemented connecting to open WiFi networks
+    in May 2020, see [gokrazy issue #57](https://github.com/gokrazy/gokrazy/issues/57).\n\n###
+    The 2022-2026 era: firmware-provided supplicant\n\nWay back on 2017-07-03, [Tony
+    Kao](https://github.com/kaofishy) had already[shared a promising discovery](https://github.com/gokrazy/gokrazy/issues/13#issuecomment-312633008):\n\n>
+    Have you looked into directly using the nl80211 interface from the Linux kernel
+    and bypassing wpa\\_supplicant? I’ve done some search and these projects seem
+    promising and actively maintained:\n> \n> - [https://github.com/hkwi/nlgo](https://github.com/hkwi/nlgo)\n>
+    - [https://github.com/mdlayher/wifi](https://github.com/mdlayher/wifi)\n\nAnd
+    then, a day later:\n\n> Right, I’ve spent a few hours looking into this and apparently
+    the BCM43438 on the RPi3 supports hardware WPA/WPA2 authentication at the hardware
+    level, but it seems no one has ever tried using it without wpa\\_supplicant.\n\nOver
+    4 years later, [Justin Azoff](https://github.com/JustinAzoff) had enough motivation
+    to take a much deeper look at the situation and discovered that we “just” need
+    to send one correct nl80211 message to establish connectivity. It took a few weeks
+    to get everything together, and as of March 1st 2022, gokrazy could be used to
+    connect to WPA-PSK networks! \U0001F973\n\nThis made gokrazy significantly more
+    useful and versatile: Previously, most users were running wired Raspberry Pi 3
+    or Pi 4 devices, meaning their setups were constrained to locations with ethernet
+    cables.\n\nNow, even WiFi-first devices like the Raspberry Pi Zero 2 W (which
+    consumes only about 1W!) could be used comfortably with gokrazy. This means you
+    just need a spare USB plug somewhere (e.g. your internet router) and you can run
+    your Go code on a Pi with gokrazy. Amazing!\n\n### The 2026 Raspberry Pi kernel
+    breakage\n\nThis setup, where gokrazy devices rely entirely on the firmware supplicant,
+    worked fine until November 2026, when Raspberry Pi kernel 6.18.65 [switched off
+    the firmware supplicant](https://github.com/raspberrypi/linux/commit/76b96bf09694)
+    for chips like the one on the Pi Zero 2 W, to fix WPA3 with `wpa_supplicant`.\n\nTo
+    keep gokrazy devices working, I added a temporary patch to the[gokrazy/kernel.rpi
+    repository](https://github.com/gokrazy/kernel.rpi) which reverts that change,
+    but I am worried that relying on the firmware supplicant is not a good long-term
+    solution, and clearly upstream does not intend to keep it working.\n\n## gokrazy/vibe-supplicant\n\nAs
+    evidenced in the history section above, the main bottleneck in making WiFi work
+    was motivation, or patience, to explore how to use the existing APIs.\n\nIn reaction
+    to the kernel breakage, I decided to use the infinite patience of coding agents
+    to explore how much work it would be to implement a minimal WiFi supplicant in
+    Go.\n\nMy first exploration gathered the relevant documentation and researched
+    where the Go ecosystem stands: luckily, the required cryptography is available
+    in the standard library, the `x/crypto` module and a few [`filippo.io`modules](https://filippo.io/).
+    Very promising! :)\n\nThe next exploration step was to implement a supplicant
+    without testing against real hardware. My agent used [Linux’s`mac80211_hwsim`](https://docs.kernel.org/6.1/networking/mac80211_hwsim/mac80211_hwsim.html)and
+    [`hostapd`](https://en.wikipedia.org/wiki/Hostapd) to simulate enough infrastructure
+    to develop a supplicant from scratch, entirely in the virtual machine it’s running
+    in.\n\nAt this point, I figured I needed a better way for the agents to validate
+    their work and that it was realistic to get a working supplicant out of this project,
+    so I started planning a small lab. The goal was to give Claude (or Gemini, or…)
+    enough access and control that it could verify its work and iteratively fumble
+    its way to a working supplicant.\n\n## The WiFi test lab\n\nHere is the high-level
+    lab plan (generated using Claude Opus 5.5 and Nano Banana 3):\n\n[![WiFi lab plan,
+    showing how the devices connect](https://michael.stapelberg.ch/posts/2026-12-25-gokrazy-wifi-vibe-supplicant/2026-12-17-lab-setup_hu_fe735659158faaca.png
+    \"WiFi lab plan, showing how the devices connect\")](https://michael.stapelberg.ch/posts/2026-12-25-gokrazy-wifi-vibe-supplicant/2026-12-17-lab-setup.png)\n\nThe
+    lab controller is a NixOS VM, running on my Proxmox hypervisor. I passed through
+    the USB host controller (passing through the device itself didn’t work) so that
+    the VM can use an Alfa AWUS036ACH-C (rtw88) USB WiFi stick, which functions as
+    a (non-Broadcom) client.\n\nThe lab devices are:\n\n1. Raspberry Pi 4B with BCM43455
+    chipset (same as the Pi 3B+ or Pi 5)\n2. Raspberry Pi Zero 2 W with BCM43430 (b0)
+    chipset\n3. [OpenWrt One](https://openwrt.org/toh/openwrt/one) WiFi access point
+    (MediaTek Filogic 820, mt76 driver)\n\nI connected each device to an Athom smart
+    plug I flashed with my own[ESPHome](https://esphome.io/) config. I only needed
+    to tell my agent which MAC address corresponds to which lab device and it figured
+    out the rest. The agent used the smart plugs to test that the devices recover
+    correctly, and to check how much power they use (whether power saving is effective).\n\nHere
+    is a photo of the earliest prototype:\n\n[![WiFi lab, prototype](https://michael.stapelberg.ch/posts/2026-12-25-gokrazy-wifi-vibe"
+  error:
+  fetched_at: '2026-12-26T00:58:19Z'
+archived_at: '2026-12-26T00:58:19Z'

@@ -1,0 +1,123 @@
+---
+post:
+  id: lo-qfsoht
+  source: lobsters
+  title: 'Writing an ASan Runtime in Zig #0'
+  url: https://dzfrias.dev/blog/asan-zig-0/
+  hn_url: https://lobste.rs/s/qfsoht
+  score: 15
+  author: FedericoSchonborn
+  posted_at: '2026-12-25T04:55:09Z'
+  fetched_at: '2026-12-26T00:58:16Z'
+  article_url: https://dzfrias.dev/blog/asan-zig-0/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-26T00:58:23Z'
+  raw_comment_count: 0
+  tags:
+  - zig
+comments: []
+article:
+  url: https://dzfrias.dev/blog/asan-zig-0/
+  title: 'Writing an ASan Runtime in Zig #0 - dzfrias'
+  fetch_status: success
+  content: "# Writing an ASan Runtime in Zig #0\n\n1. [0](/blog/asan-zig-0/)\n—2.
+    [1](/blog/asan-zig-1/)\n—3. [2](/blog/asan-zig-2/)\n\nLLVM's [Address Sanitizer](https://clang.llvm.org/docs/AddressSanitizer.html)(ASan)
+    is one of the most widely used tools in production software, particularly software
+    written in C or C++. Briefly, ASan will instrument a program so that all memory
+    reads and writes are safety-checked (i.e. preventing buffer overflows, use-after-frees,
+    and other tricky memory bugs). More advanced features can be enabled, such stack
+    use-after-return checking, at the cost of performance.\n\nThere are many tools
+    that do this, such as [Dr. Memory](https://drmemory.org/)and [valgrind](https://valgrind.org/).
+    However, ASan remains the most widely used way to detect memory issues, and a
+    large part of its dominance owes to its speed; ASan usually only slows down the
+    instrumented program by a factor of 1.8x-2x. This means that ASan **won't** cause
+    running tests to go from minutes to hours, which is nonnegotiable for giant projects
+    with enormous test suites like Chromium and Firefox.\n\nIn this blog post, I will
+    explain how ASan is so performant, and offer snippets of an alternative runtime
+    I am writing in [Zig](https://ziglang.org/).\n\n## [The Basics of ASan](#the-basics-of-asan)\n\nConsider
+    the following C program:\n\n    #include <stdlib.h>\n    \n    int main(void)
+    {\n      char *buf = malloc(8);\n      // Uh oh! Heap overflow\n      buf[8] =
+    0;\n      free(buf);\n      return 0;\n    }\n\nThis program has a heap buffer
+    overflow. We can compile this program with ASan like so:\n\n    $ cc asan_test.c
+    -o asan_test -fsanitize=address -g\n\nWhen we run this program, we should get
+    an output that looks like this:\n\n    ==66248==ERROR: AddressSanitizer: heap-buffer-overflow
+    on address 0x6020000000f8 at pc 0x000102f70600 bp 0x00016ce8ec10 sp 0x00016ce8ec08\n
+    \   WRITE of size 1 at 0x6020000000f8 thread T0\n        #0 0x000102f705fc in
+    main main.c:6\n        #1 0x00018b59bdfc in start+0x1b4c (dyld:arm64e+0x1fdfc)\n
+    \   \n    0x6020000000f8 is located 0 bytes after 8-byte region [0x6020000000f0,0x6020000000f8)\n
+    \   allocated by thread T0 here:\n        #0 0x000103754e24 in malloc+0x70 (libclang_rt.asan_osx_dynamic.dylib:arm64+0x54e24)\n
+    \       #1 0x000102f705ac in main main.c:4\n        #2 0x00018b59bdfc in start+0x1b4c
+    (dyld:arm64e+0x1fdfc)\n    \n    SUMMARY: AddressSanitizer: heap-buffer-overflow
+    main.c:6 in main\n    Shadow bytes around the buggy address:\n    ...\n\nASan
+    tells us where the overflow happened, as well as the allocation that it most likely
+    overflowed. To me at least, this seems pretty magical. How can ASan figure all
+    of this out?\n\n### [Instrumentation](#instrumentation)\n\nWhen you pass the `-fsanitize=address`
+    flag into your compiler, it will **instrument** all of your memory accesses. In
+    other words, it will turn all code that looks like this:\n\n    buf[8] = 0;\n\ninto\n\n
+    \   if (!IS_POISONED_MEMORY(buf + 8)) {\n      // Report an invalid store of size
+    1\n      __asan_report_store1(buf + 8);\n    }\n    buf[8] = 0;\n\nIt does the
+    same when reading from memory. Simple enough, right?\n\nYou might wonder who defines
+    `__asan_report_store1`, and how the instrumented program is able to call it. This
+    is a good question, as it leads to the next major component of ASan: the runtime.\n\n###
+    [Runtime](#runtime)\n\nThe ASan runtime defines functions like `__asan_report_store1`,
+    along with doing pretty much all the heavy lifting for the internals of ASan.
+    It is a dynamic library that the instrumented program calls into.\n\nHere is a
+    quick overview of the functionality that the runtime contains:\n\n- Error reporting/printing\n-
+    Allocation APIs (`malloc`, `free`, etc.). The dynamic library intercepts calls
+    to `malloc` so that they route to `__asan_malloc`. This is how ASan knows about
+    the allocations your program is making (because it is the one actually providng
+    the memory).\n- `__asan_init`. The instrumented code calls this before `main`
+    so that the runtime can do anything it needs to set up.\n- Stack frame allocation
+    and free, if use-after-return detection is enabled\n\nCombined, the instrumentation
+    and runtime work together to report any bad (poisoned) memory accesses that your
+    program makes.\n\nWhile this explains the _architecture_ of ASan, I haven't yet
+    explained how bad memory is distinguished from good memory (i.e. how does `IS_POISONED_MEMORY`work
+    in the example I showed in [Instrumentation](#instrumentation)?). This question
+    leads to the core mechanism that makes ASan so fast: shadow memory.\n\n### [Shadow
+    Memory](#shadow-memory)\n\nAt a high level, ASan divides the addressing space
+    into two regions:\n\n1. Application memory\n2. Shadow memory\n\nTypically, application
+    memory covers 7/8ths of the total available addressing space, and shadow memory
+    covers the 1/8th left. Application memory is the memory that the running process
+    uses, like normal. The shadow memory is a contiguous segment that is reserved
+    on initialization (during `__asan_init`). When the ASan runtime reserves this
+    memory, blocks it off so that program only gets memory (from `malloc` and others)
+    that lives in the application region.\n\nWhat goes in shadow memory? In short,
+    every byte of shadow memory corresponds to 8 bytes of application memory. If a
+    byte in the shadow region is less than zero, it means all 8 corresponding bytes
+    of main memory are bad. If it is equal to zero, that means it is \"okay\". We
+    are guaranteed that all application memory can be tracked in shadow memory because
+    of the 1:8 ratio.\n\n    |---------------------||--------||-------------------|\n
+    \         Application Shadow Application\n\nSo, `IS_POISONED_MEMORY` from before
+    returns true if and only if the shadow value corresponding to the passed address
+    is less than zero. All addresses in the application memory space can be transformed
+    into a shadow memory address with a simple calculation:\n\nAgain, the 1:8 ratio
+    is what makes this work. Since it's just a few arithmetic operations, this check
+    is extremely fast.\n\n#### [Tail Bytes](#tail-bytes)\n\nThere is a slight problem
+    with this model: the 1:8 ratio is not granular enough to support mapping blocks
+    of memory that are not multiples of 8. For example,`malloc(16)` corresponds to
+    `0x00 0x00` in shadow memory. However, `malloc(17)`should not correspond to `0x00
+    0x00 0x00`, as it represents _24_ okay bytes, not 17. ASan solves this by defining
+    bytes `0x01`-`0x07`. `0x0k` means that the first k bytes of the region are okay,
+    and the next 8 - k are not.\n\nSo, `malloc(17)` is mapped to `0x00 0x00 0x01`.\n\n###
+    [Redzones](#redzones)\n\n**Redzones** are regions of poisoned memory that are
+    installed to detect overflows. For example, we've covered how the runtime intercepts
+    `malloc(8)` to call `__asan_malloc(8)`. `__asan_malloc(8)` actually allocates
+    40 bytes of memory, and installs 16 bytes of padding bytes on both sides of the
+    user's allocation region (8 bytes) that are poisoned immediately upon allocation.
+    The shadow memory would looks like this:\n\n    ... 0xfa 0xfa 0x00 0xfa 0xfa ...\n
+    \       --------malloc(8)-------\n\nSo, if the program tried to access out of
+    the bounds of the allocation, the bad access would likely hit a redzone and thus
+    cause an error report.\n\nASan also installs redzones around all stack variables.
+    Consider this program:\n\n    int main(void) {\n      int a = 0;\n      *(&a +
+    1) = 68;\n      return 0;\n    }\n\nASan can report this as a stack buffer overflow
+    because it puts poisoned redzones around the address corresponding to every stack
+    variable. Something to note is that the **instrumentation does this** , not the
+    runtime.\n\n## [Zig ASan](#zig-asan)\n\nI am currently writing an alternative
+    runtime for ASan using Zig. As a reminder, the runtime is responsible for:\n\n1.
+    Reserving shadow memory\n2. Intercepting memory allocation functions such as `malloc`\n3.
+    Defining error reporting functions\n4. Implementing symbols such as `__asan_init`\n5.
+    ...and much more that I haven't covered in this post\n\nThe runtime is essentially
+    a dynamic library that exposes a fast memory a"
+  error:
+  fetched_at: '2026-12-26T00:58:23Z'
+archived_at: '2026-12-26T00:58:23Z'
