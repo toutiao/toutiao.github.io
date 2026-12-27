@@ -1,0 +1,125 @@
+---
+post:
+  id: lo-ms8hdi
+  source: lobsters
+  title: 'Asahi Linux Progress Report: Linux 7.4'
+  url: https://asahilinux.org/2026/12/progress-report-7-4/
+  hn_url: https://lobste.rs/s/ms8hdi
+  score: 16
+  author: hugoarnal
+  posted_at: '2026-12-27T09:33:17Z'
+  fetched_at: '2026-12-27T12:47:53Z'
+  article_url: https://asahilinux.org/2026/12/progress-report-7-4/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-27T12:47:54Z'
+  raw_comment_count: 0
+  tags:
+  - linux
+  - mac
+comments: []
+article:
+  url: https://asahilinux.org/2026/12/progress-report-7-4/
+  title: 'Progress Report: Linux 7.4 - Asahi Linux'
+  fetch_status: success
+  content: "/[Blog](https://asahilinux.org/blog/)/[Progress Report: Linux 7.4](https://asahilinux.org/2026/12/progress-report-7-4/)\n\n#
+    Progress Report: Linux 7.4\n\n- [Previous](https://asahilinux.org/2026/11/progress-report-7-3/)\n-
+    \n\nHappy holidays everyone! Linux 7.4 has finally released, and with it another
+    progress report.\n\n## More upstreaming\n\nWe continued to post patches to the
+    kernel mailing lists this cycle, with some exciting changes coming down the pipe.
+    Yureka submitted initial DeviceTrees for M5 family devices, which are enough to
+    boot to penguins in a framebuffer. Michael Reeves has also submitted CPU operating
+    point information for M3 family SoCs, which is important for Energy-Aware Scheduling
+    and CPU frequency control.\n\nWork also continues on getting big-ticket items
+    upstream. Discussions around the AVD driver, macaudio driver, and USB support
+    for M3 devices are ongoing on the mailing list, so stay tuned!\n\n## Sample rate
+    shenanigans\n\nApple makes use of multiple models of speaker amplifier chip. Most
+    machines have a variant of the Texas Instruments TAS2764, however the M1 MacBook
+    Air and 13\" M1 MacBook Pro (the one with the touchbar) use a variant of TI’s
+    TAS2770. The headset jack on all machines use yet another set of chips, this time
+    two different variants of Cirrus Logic’s CS42L42.\n\nWhen we first enabled speaker
+    support on M1 and M2 machines, we had locked down the hardware sample rate to
+    48 kHz to mirror macOS’s behaviour. While this worked well, it resulted in a lot
+    of unnecessary resampling when playing back audio at other sample rates. This
+    resampling adds a small amount of delay to the processing graph, which is something
+    that we already have enough of.\n\nTo remedy this situation, we recently enabled
+    playback support for sample rates up to 96 kHz on the speakers, and up to 192
+    kHz on the headset jack. This worked perfectly for most of our supported machines
+    and reduced CPU use in most situations while also improving audio quality and
+    latency! We were very happy with the outcome, until we started receiving reports
+    of speakersafetyd crashes on the M1 MacBook Air and M1 MacBook Pro&mldr;\n\nThere
+    did not seem to be any rhyme or reason to these crashes, other than each one having
+    the same failure mode: speakersafetyd would complain about corrupted voltage and
+    current sensing data coming back from one or more codec(s). After some investigation
+    and more reports, it was found that this was only happening when playing back
+    audio at 96 kHz.\n\nIS has two main clocks, the bit clock (BCLK) and frame clock
+    (FCLK). BCLK is the actual data rate, while FCLK pulses for each new word of data.
+    In normal operation, BCLK is latched on the falling edge of the clock, and data
+    is sampled from the following rising edge. This relationship can be inverted in
+    some circumstances, and data is expected to be received on the falling edge of
+    the clock. Naturally, it follows that any transmitted data should do the opposite;
+    transmit on the falling edge in normal operation and on the rising edge when BCLK
+    is inverted.\n\nOn reset, both TAS2764 and TAS2770 configure themselves to transmit
+    and receive IS data on the falling and rising edges of BCLK respectively, assuming
+    a “normal” BCLK polarity. While working on speakersafetyd, we noticed that the
+    TAS2764 driver did not properly configure these settings when BCLK is inverted,
+    and patched it. We did not do the same for TAS2770, which correctly set the receiving
+    edge but left the transmit edge at its default value. This resulted in both receive
+    and transmit happening on the same clock edge on platforms with an inverted BCLK.
+    Platforms such as ours.\n\nAt lower sample rates, this seems to have just worked
+    by coincidence. Once we enabled 96 kHz playback however, things fell apart; the
+    voltage and current sense transmit frames ended up filled with 1s, causing speakersafetyd
+    to panic and crash. A patch to properly configure the transmit clock edge on TAS2770
+    has been merged upstream for Linux 7.4, and has been shipping in our downstream
+    kernel since version 7.3.7!\n\n## Even more video hardware?\n\nVideo processing
+    pipelines are complicated, especially in the embedded world. Many of the jobs
+    required to turn a stream of bits into a video watchable by human eyes are highly
+    specialised and require dedicated hardware to do efficiently. We have spoken at
+    length about AVD, and our efforts to bring you hardware-accelerated video decoding
+    in Asahi Linux. AVD is only part of the story though; it is only concerned with
+    taking a compressed video bitstream and unpacking it into a raw (or Apple Interchange)
+    framebuffer. It does not care about the video’s colour space, transfer function,
+    dimensions, or any other property we may consider important to the video’s watchability.
+    For example, we may pass AVD an AV1 bitstream encoding a video that is 720x576
+    pixels, using 8-bit semiplanar YCbCr 4:2:0 (also known as NV12), with video-range
+    colours in the BT.601 colour space. When it decodes this, AVD simply gives us
+    back a framebuffer with those exact same properties. It cannot do anything else.\n\nThis
+    is 2026. No one is plugging their expensive Mac into a 720x576 video-range display
+    with BT.601 colours. Or maybe you are, and you’re using your Mac solely to emulate
+    retro consoles on a PAL CRT, in which case you can stop reading here ;)\n\nLet’s
+    assume you’re not doing that though, and you’re trying to play this video on a
+    modern 1440p monitor. That’s 2560x1440 pixels, likely using 10-bit full-range
+    RGB with no chroma subsampling, and—if you have HDR enabled—the BT.2020 colourspace
+    and PQ transfer function. If we were to try and display AVD’s output without modification
+    on such a display, it would be a tiny square of washed out, ugly pixels in the
+    middle of the screen. To make sure the decoded video plays back properly, we need
+    to do a few things:\n\n- AVD’s output needs to be scaled to the dimensions of
+    the display (or the window we’re playing the video back in)\n- We need to convert
+    the framebuffer from NV12 to 10-bit RGB\n- The video-range BT.601 colours need
+    to be remapped to full-range BT.2020\n- The BT.1886 transfer function needs to
+    be remapped to PQ\n\nDCP can do some of this work itself. It is capable of limited
+    framebuffer scaling, as well as colour space, pixel format and transfer function
+    conversion. This is great if we are directly scanning out AVD’s framebuffer on
+    to a DCP plane, however direct scanout is not viable in all circumstances; any
+    sort of content occluding the video (a cursor, media player HUD, drop shadow of
+    another window, etc.) will disable direct scanout and fall back to software compositing.
+    We need another way to bend the video framebuffer to our will. Falling back on
+    the GPU to do this is at least guaranteed to work, however this very quickly erases
+    the power savings enabled by using AVD in the first place. Apple also thought
+    about this, and so gave us yet another toy to play with: MSR.\n\nWe aren’t quite
+    sure what MSR stands for, however given its job we think it might be Media Scaler
+    (and) Rotator. It is an AVD-adjacent hardware block responsible for scaling, rotation,
+    and various conversions including colour space and transfer function.\n\nChaining
+    disparate hardware blocks and video processing stages together into a decoding
+    pipeline is extremely common, and both V4L2 and VAAPI include support for this
+    arrangement. Based on reverse engineering work done by R, Sofus has written an
+    MSR driver for V4L2 and wired up support for it into our VAAPI wrapper, using
+    the VAAPI Video Processing Pipeline API. This allows VAAPI-aware applications
+    to discover and make use of MSR when constructing decoding pipelines, offloading
+    work that may have been destined for the GPU on to more efficient fixed-function
+    hardware.\n\n## About the trackpad&mldr;\n\nApple’s trackpad is actually quite
+    a complex bit of hardware. It is a forcepad/pressurepad, a type of trackpad with
+    no “traditional” moving parts or buttons. All it can do is track your contact
+    with its surface and "
+  error:
+  fetched_at: '2026-12-27T12:47:54Z'
+archived_at: '2026-12-27T12:47:54Z'

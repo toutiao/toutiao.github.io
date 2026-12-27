@@ -5,14 +5,14 @@ post:
   title: Glibc cbrt is not monotonic
   url: https://nick-black.com/dankwiki/index.php/Glibc_cbrt_is_not_monotonic
   hn_url: https://lobste.rs/s/h30ad1
-  score: 27
+  score: 41
   author: fanf
   posted_at: '2026-12-26T15:02:29Z'
-  fetched_at: '2026-12-27T04:44:38Z'
+  fetched_at: '2026-12-27T12:47:53Z'
   article_url: https://nick-black.com/dankwiki/index.php/Glibc_cbrt_is_not_monotonic
   article_fetch_status: success
-  article_fetched_at: '2026-12-27T04:44:39Z'
-  raw_comment_count: 8
+  article_fetched_at: '2026-12-27T12:47:54Z'
+  raw_comment_count: 11
   tags:
   - linux
   - math
@@ -35,7 +35,7 @@ comments:
   parent_id: '0'
   author: PuercoPop
   text: It looks like wikipedia because it is running mediawiki
-  score: 10
+  score: 12
   posted_at: '2026-12-26T17:11:54Z'
 - id: lo-c2xx4s
   parent_id: '0'
@@ -46,7 +46,7 @@ comments:
     And it's not surprising glibc's cbrt is not monotonic: It is not correctly rounded (< 0.5 ULP), just merely faithfully rounded (<1 ULP). Correct rounding is hard and still an active area of research. CORE-MATH is a relatively recent project.
     When the original IEEE-754 standard was formulated, correct rounding was deemed too expensive and the term and concept of 'faithful' rounding was invented. In my eyes a grave mistake (just like many others in IEEE-754), as it is a big reproducibility blocker when switching hardware or software, because results will slightly vary, leading to significant high-level effects.
     Knowing a few people in the IEEE-754 standard consortium, given the great progress of correctly rounded implementations, it is actively being discussed to demand correct rounding for conformance in the next release of the standard.
-  score: 16
+  score: 21
   posted_at: '2026-12-26T17:17:00Z'
 - id: lo-klixkr
   parent_id: '0'
@@ -62,7 +62,7 @@ comments:
     research behind this is pretty mature, and the current focus is on vectorised
     correctly rounded functions. If you are interested, I can recommend the IEEE ARITH
     conference series.
-  score: 3
+  score: 4
   posted_at: '2026-12-26T17:59:47Z'
 - id: lo-e0clxh
   parent_id: '0'
@@ -71,7 +71,7 @@ comments:
     looking at it, this is pretty representative of my experience with GNU libc code, in that you come away regretting having looked at it
 
     That's gold, I'm stealing this.
-  score: 5
+  score: 9
   posted_at: '2026-12-26T19:38:18Z'
 - id: lo-pnnxgz
   parent_id: '0'
@@ -82,7 +82,7 @@ comments:
     looking at it, this is pretty representative of my experience with GNU libc code, in that you come away having looked at it.
 
     And I wanted to steal that gold too
-  score: 2
+  score: 5
   posted_at: '2026-12-26T23:02:17Z'
 - id: lo-lpc1af
   parent_id: '0'
@@ -103,8 +103,51 @@ comments:
     Take the jQuery approach: use someone else's compatibility layer. Like say Qt. Or even just language layer std libs. Golang. Rust. These all have figured out, more or less, how to create a thread, spawn a process, and do I/O on enough servers, phones, light bulbs, and toasters for me to care about.
     Take the VanillaJS approach: I'm sorry this code only works on a couple relatively popular and sane platforms. Like say Linux/Darwin and I'll look at your BSD PRs and if what they are asking for isn't too weird I'll include it.
     P.s. I apologize in advance for describing Linux and Darwin as "sane". Sane in this context means I'm not working with 7 but it's or PATHLEN_MAX > 2.
-  score: 2
+  score: 4
   posted_at: '2026-12-26T23:22:12Z'
+- id: lo-cub3gb
+  parent_id: '0'
+  author: jackdk
+  text: |-
+    glibc code probably doesn't have to be so inscrutable. Where it is, it's often due to crappy tools and lowest common denominator hostile environment programming. Who knows if the compiler will inline it. Better make it a macro. Namespaces? Not in my C. Double underscore all the things.
+
+    IMHO, this can be traced back to the GNU Coding Standards, where GNU was deliberately setting out to make code that was very obviously not lifted from any proprietary UNIX. So instead you had people adding macros or implementing convoluted algorithms "for speed". I'm sure it was written by a mix of genuine experts in performance, competent programmers following known folklore that might have drifted out of date, and enthusiastic amateurs cargo-culting performance tricks.
+  score: 2
+  posted_at: '2026-12-27T07:43:13Z'
+- id: lo-efyxuv
+  parent_id: '0'
+  author: tomsmeding
+  text: |-
+    who knows if the compiler will rearrange my expression with an "equivalent" which is to say "not equivalent" expression.
+
+    C compilers tend to have a flag for this, traditionally -ffast-math. Don't pass the flag and your floating-point code will not be rearranged to different semantics.
+  score: 1
+  posted_at: '2026-12-27T08:14:16Z'
+- id: lo-3hpuxz
+  parent_id: '0'
+  author: FRIGN
+  text: |-
+    In my eyes GNU is almost irredeemably bad in this regard. Check out the GNU coreutils true(1) implementation. My favourite parts are
+    #define EXIT_STATUS (true_mode != TRUE_TRUE)
+
+    and
+    /* Note true(1) will return EXIT_FAILURE in the edge case where
+       writes fail with GNU specific options.  */
+    atexit (close_stdout);
+
+    In other words: There are edge-cases where GNU true(1) actually behaves like false(1)!!! It's such a mess, and only a psychopath would put a space between the function name and argument list opening bracket. What were they thinking diddling with stdio, locales, etc.? This whole program literally could just be:
+    int
+    main(void)
+    {
+            return 0;
+    }
+
+    Please give me any reason why it couldn't be.
+    I distinctly remember back when I wanted to go into systems programming in ~2013 people would recommend me to look into the GNU coreutils to 'learn' C, and I almost didn't further pursue the effort given I just hated reading the code so much; that's why I'm so emotional about this.
+    Thankfully, I didn't learn C this way. For this reason, having well-written code is not only a matter of maintainability, it also ensures that the next generation has good code to study and learn from. Writing this messy code as a 'demonstration' (or whatnot) just scares off people.
+    To mention the obvious, LLM-generated code usually is not well-readable/convoluted, unless you put in effort to steer the clanker in the right direction, so the future looks grim in this regard. Come to think of it, GNU code is often very much like clanker code: Magic constants, macros, convolution and too much unnecessary crap.
+  score: 1
+  posted_at: '2026-12-27T08:31:56Z'
 article:
   url: https://nick-black.com/dankwiki/index.php/Glibc_cbrt_is_not_monotonic
   title: Glibc cbrt is not monotonic - dankwiki, the wiki of nick black
@@ -114,4 +157,4 @@ article:
     \"Special:Categories\"): \n- [Blog](/dankwiki/index.php/Category:Blog \"Category:Blog\")"
   error:
   fetched_at: '2026-12-26T21:29:50Z'
-archived_at: '2026-12-27T04:44:39Z'
+archived_at: '2026-12-27T12:47:55Z'
