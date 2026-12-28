@@ -1,0 +1,120 @@
+---
+post:
+  id: lo-nqpiju
+  source: lobsters
+  title: Spooky False Sharing at a Distance
+  url: https://orlp.net/blog/spooky-false-sharing/
+  hn_url: https://lobste.rs/s/nqpiju
+  score: 12
+  author: fanf
+  posted_at: '2026-12-27T17:05:54Z'
+  fetched_at: '2026-12-28T10:57:16Z'
+  article_url: https://orlp.net/blog/spooky-false-sharing/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-28T10:57:18Z'
+  raw_comment_count: 3
+  tags:
+  - mac
+  - performance
+comments:
+- id: lo-y5mrgp
+  parent_id: '0'
+  author: tomsmeding
+  text: |-
+    Now I don't know enough about this to have an informed opinion, but false sharing at a distance 32 KiB sounds insane and would in my world only be possible if there is some multi-page-level thing going on on every single access, which would make no sense (TLB is a thing but that's once only, hopefully). That is to say: I wouldn't call this "false sharing", but I don't have a better name either because, well, wtf. :)
+
+    My only guess is something vaguely related to the prefetcher, even though the access pattern in the shared region is fairly random.
+
+    If the prefetcher is indeed making life difficult here (and I guess it's conceivable that it tries to infer things only if consecutive accesses are <32KiB apart?), then what I would try next is the same experiment but with all the addresses very predictable: sequential accesses inside the shared region and sequential accesses inside the private region (but still interleaved). Try using different strides for different cores in the shared region if that makes a difference, but possibly not (which is also information).
+  score: 2
+  posted_at: '2026-12-27T20:09:39Z'
+- id: lo-uvlsb1
+  parent_id: '0'
+  author: pervognsen
+  text: When I run into weird microarchitectural performance bugs like this (I was
+    dealing with something on Zen 5 just a few days ago), I start by looking for specific
+    (as specific as possible) hardware performance counters that can help to explain
+    what's going on. Last I checked you can only access a tiny subset via Instruments,
+    but fortunately there's a bunch of third-party tools at this point. E.g. this
+    looks like a good starting point, although I'm sure people more familiar with
+    macOS can chime in.
+  score: 4
+  posted_at: '2026-12-28T00:34:45Z'
+- id: lo-rrgif4
+  parent_id: '0'
+  author: luchs
+  text: The post didn't look at the assembly, but could this not just be spurious
+    failures from load linked/store conditional? These are fairly well known to follow
+    odd rules on older ARM processors.
+  score: 3
+  posted_at: '2026-12-28T00:46:30Z'
+article:
+  url: https://orlp.net/blog/spooky-false-sharing/
+  title: Spooky False Sharing at a Distance | orlp.net
+  fetch_status: success
+  content: "# [Spooky False Sharing at a Distance](/blog/spooky-false-sharing/)\n\nIt
+    is well known that if you write to memory in concurrent code, you affect not just
+    the byte(s) you wrote, but the entire cache line they’re on. If that same cache
+    line is concurrently accessed by others, you can see (severe) slowdowns, an effect
+    more generally known as [false sharing](https://en.wikipedia.org/wiki/False_sharing).\n\nI’ve
+    long been aware of this, and you typically protect against it in concurrent code
+    by padding and aligning your data structures to cache lines so that the allocator
+    can’t accidentally put you on the same cache line as others. Some systems have
+    some extra snags like loading in cache line _pairs_, or other groupings, so there
+    are tools for you to automatically pick a safe size beyond a cache line. For example
+    in Rust you would use something like[`CachePadded`](https://docs.rs/crossbeam/latest/crossbeam/utils/struct.CachePadded.html)or
+    in C++ you’d refer to[`std::hardware_destructive_interference_size`](https://en.cppreference.com/cpp/thread/hardware_destructive_interference_size).\n\nC++
+    defines this constant as\n\n> This number is the minimum recommended offset between
+    two concurrently-accessed objects to avoid additional performance degradation
+    due to contention introduced by the implementation\n\nOn my machine, an Apple
+    M5 Pro, `clang` defines it as 256 bytes, so a conservative 4 cache lines. Under
+    normal circumstances, my experiments show aligning to 1 cache line is enough between
+    cores that share an L2 cache, and 2 cache lines is enough between cores that don’t.\n\nThere
+    is one case, however, where an offset of **32 KiB** is needed to avoid false sharing!\n\n##
+    [Contention from downtown](#contention-from-downtown)\n\nAllocate a couple MiB
+    of memory and make sure to align the start to 1 MiB. Reserve a 256 KiB shared
+    region followed by a configurable gap, then a private region. Then spawn $n$ threads,
+    where each thread simply repeats the following over and over:\n\n1. Read a random
+    byte in the shared region.\n2. Do an atomic read-modify-write operation in its
+    own 256-byte block in the private region.\n\nWithout false sharing this should
+    be fast - the shared region is read-only, and each atomic operation is properly
+    isolated from the others.\n\nHere’s what happens when you do the above on an Apple
+    M5 Pro for 10 million iterations:\n\n[![Graph of false sharing](/blog/spooky-false-sharing/blog.png)](/blog/spooky-false-sharing/blog.png)\n\nThere
+    are some really interesting observations here:\n\n- We see that the read-modify-write
+    (RMW) operations do not contend with each other without the shared loads, even
+    with 18 threads. It’s a clean, flat line below all the others.\n\n- Despite all
+    the atomic RMW operations happening on their own private blocks, we see up to
+    3-4x slow-downs once the seemingly ‘irrelevant’ reads get added.\n\n- There are
+    very clearly two transition points, one at a distance of ~4.5 KiB and one at ~32
+    KiB. Once the RMWs happen at a distance ≥32 KiB from the reads, the performance
+    is normal again. I have no explanation for this. My only guess is something vaguely
+    related to the prefetcher, even though the access pattern in the shared region
+    is fairly random.\n\n- There is also clearly a transition point going from 6 to
+    7 threads. Note that this Apple M5 Pro machine has 6 ‘super’ cores and 12 ‘performance’
+    cores. These cores form three clusters, each cluster having 6 cores sharing one
+    L2 cache. So the 6-thread benchmark likely all ran within the ‘super’ cluster,
+    but with 7 threads we start seeing cross-cluster communication.\n\nIf you have
+    any idea as to why this occurs, please let me know! I’ve never seen false sharing
+    contention at such a long distance (macOS uses 16 KiB pages so it’s even more
+    than a page apart).\n\n### [Benchmarking code](#benchmarking-code)\n\nTo get the
+    no-read numbers simply comment out the`shared[...].load(Ordering::Relaxed)` line.\n\n
+    \   use std::sync::atomic::{AtomicU8, Ordering};\n    use std::time::Instant;\n
+    \   \n    const ITERS: usize = 10_000_000;\n    const SHARED: usize = 256 * 1024;\n
+    \   \n    fn time(shared: &[AtomicU8], private: &[AtomicU8], n: usize) -> f64
+    {\n        let work = |t: usize| {\n            let mut rng = 2 * t + 1;\n            for
+    _ in 0..ITERS {\n                rng = rng.wrapping_mul(0xf1357aea2e62a9c5);\n
+    \               shared[(rng >> 32) % SHARED].load(Ordering::Relaxed);\n                private[t
+    * 256].swap(1, Ordering::SeqCst);\n            }\n        };\n    \n        let
+    start = Instant::now();\n        std::thread::scope(|s| {\n            for t in
+    0..n {\n                s.spawn(move || work(t));\n            }\n        });\n
+    \       start.elapsed().as_secs_f64()\n    }\n    \n    fn main() {\n        //
+    Align shared start to 1 MiB.\n        let mut mem = Vec::new();\n        mem.resize_with(3
+    * 1024 * 1024, || AtomicU8::new(1));\n        let mem = &mem[mem.as_ptr().align_offset(1024
+    * 1024)..];\n        let (shared, private) = mem.split_at(SHARED);\n    \n        println!(\"threads,gap,s\");\n
+    \       for _ in 0..5 {\n            for threads in [6, 7, 18] {\n                for
+    gap in (0..=64 * 1024).step_by(64) {\n                    let s = time(shared,
+    &private[gap..], threads);\n                    println!(\"{threads},{gap},{s}\");\n
+    \               }\n            }\n        }\n    }"
+  error:
+  fetched_at: '2026-12-28T10:57:18Z'
+archived_at: '2026-12-28T10:57:19Z'
