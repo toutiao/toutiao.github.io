@@ -1,0 +1,235 @@
+---
+post:
+  id: '50825662'
+  title: Teaching distributed SQLite to agree on what time it is
+  url: https://philipotoole.com/teaching-distributed-sqlite-to-agree-on-what-time-it-is/
+  hn_url: https://news.ycombinator.com/item?id=50825662
+  score: 86
+  author: otoolep
+  posted_at: '2026-12-09T17:32:46Z'
+  fetched_at: '2026-12-28T00:42:29Z'
+  raw_comment_count: 20
+comments:
+- id: '50872764'
+  parent_id: '50825662'
+  author: bbminner
+  text: What about logical bugs caused by different nodes having inconsistent clocks
+    due to split brain etc? Let&#x27;s say you submit to messages to the chat but
+    they end up being picked up by different nodes and end up having inconsistent
+    order? Or clocks are synchronizes over raft heartbeats and so if you&#x27;re a
+    part of the majority quorum, your clock is guaranteed to be in sync with the rest
+    of the majority?
+  score: 0
+  posted_at: '2026-12-13T04:11:11Z'
+- id: '50872780'
+  parent_id: '50825662'
+  author: doctorpangloss
+  text: 'please, no more distributed sqlite. it ruins products<p>microk8s: <a href="https:&#x2F;&#x2F;github.com&#x2F;canonical&#x2F;microk8s&#x2F;issues?q=is%3Aissue+state%3Aopen+dqlite"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;canonical&#x2F;microk8s&#x2F;issues?q=is%3Aissue+st...</a><p>LXD:
+    <a href="https:&#x2F;&#x2F;canonical.com&#x2F;lxd&#x2F;docs&#x2F;latest&#x2F;howto&#x2F;dqlite_troubleshoot&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;canonical.com&#x2F;lxd&#x2F;docs&#x2F;latest&#x2F;howto&#x2F;dqlite_troublesh...</a><p>k3s
+    stopped using replicated sqlite for it for HA<p><a href="https:&#x2F;&#x2F;perun.au&#x2F;insights&#x2F;rqlite-production&#x2F;#:~:text=rqlite%20in%20production%3A%20five%20failure%20patterns%20*,the%20time%20but%20does%20not%20guarantee%20the."
+    rel="nofollow">https:&#x2F;&#x2F;perun.au&#x2F;insights&#x2F;rqlite-production&#x2F;#:~:text=rqlite%...</a>
+    there isn&#x27;t that much USAGE of rqlite but I think its author tells people
+    not to use it for the most problematic applications'
+  score: 0
+  posted_at: '2026-12-13T04:13:32Z'
+- id: '50872904'
+  parent_id: '50825662'
+  author: andrewstuart
+  text: I’m no Einstein. But if you’re trying to get distributed systems to agree
+    on time maybe you’ve designed your system wrong?
+  score: 0
+  posted_at: '2026-12-13T04:38:56Z'
+- id: '50872920'
+  parent_id: '50872780'
+  author: skew-aberration
+  text: Why? Are the implementations bad? What is the better alternative?
+  score: 0
+  posted_at: '2026-12-13T04:41:47Z'
+- id: '50873128'
+  parent_id: '50872920'
+  author: wallstop
+  text: The &quot;why&quot; is that Sqlite is a rock solid ACID DB, whereas the distributed
+    version of it has a variety of foot guns that make it _not_ ACID compliant. So
+    if you to into it expecting &quot;all of my Sqlite stuff will just work, but networked!&quot;
+    then you may end up with some very unexpected data loss or data integrity problems.
+    It also does not horizontally scale (sharding&#x2F;partitioning), it&#x27;s just
+    replicated (vertically) with consensus.<p>As for the &quot;better alternatives&quot;,
+    there exist purpose built tech like CockroachDB and FoundationDB, which are more
+    purpose built.
+  score: 0
+  posted_at: '2026-12-13T05:30:44Z'
+- id: '50873353'
+  parent_id: '50872764'
+  author: beamy
+  text: I think you might be mixing a few concepts so to clarify:<p>Here we’re looking
+    at single leader replication. A single node receives all write requests from a
+    client. It’s responsible for replicating them to other nodes for durability and
+    (optionally) to optimise reads.<p>Writes are only available to read once the leader
+    declares them committed. This happens when a majority of followers have acknowledged
+    the write (quorum).<p>None of this uses the system time of each node. It’s messages
+    being passed back and forth.<p>A key problem that Raft solves is when the leader
+    becomes unavailable. The leader sends periodic messages (heartbeats) to its followers.
+    If a follower doesn’t receive a heartbeat within a time period it will trigger
+    an election. Raft establishes consensus among the nodes as to whether a new leader
+    should be elected. It does this in a way that makes it impossible to have two
+    leaders simultaneously (split brain). Crucially this is done with counters rather
+    than system clocks.<p>All of this is primarily to ensure that writes are durable
+    to a leader failing. If the leader fails, then it’s not a problem because its
+    data has been replicated to a majority of other nodes and one of them can be elected.<p>The
+    leader is always responsible for writes. It might also be responsible for all
+    read requests. This ensures responses are consistent and respect time. This is
+    what it seems rqlite does by default.<p>You only run into consistency issues if
+    you allow reads to happen from followers. This has to be done explicitly by relaxing
+    the configured consistency level. In such a setup, reads can happen from any follower
+    and so have the potential to be stale. In some applications it might be acceptable
+    for reads to lag behind a few hundred milliseconds. Particularly since it enables
+    you to scale a read-heavy workload horizontally. However, you’re right in your
+    chat example it wouldn’t be okay and you would want stronger consistency. Other
+    databases have ways to achieve this without routing all reads to the leader.<p>All
+    of this is to say you don’t need to synchronise clocks to ensure you always have
+    a single leader and that data is consistently replicated.
+  score: 0
+  posted_at: '2026-12-13T06:30:02Z'
+- id: '50873420'
+  parent_id: '50872904'
+  author: 8organicbits
+  text: You&#x27;ve got to read this one past the title. This isn&#x27;t about synchronizing
+    clocks on distributed nodes. That is explicitly not handled here.<p>&gt; Finally,
+    if node clocks are skewed, that will also cause problems, but that is an operator
+    issue. The solution there is documentation.
+  score: 0
+  posted_at: '2026-12-13T06:46:43Z'
+- id: '50873519'
+  parent_id: '50873353'
+  author: bbminner
+  text: I see, so all the writes go through the current leader, I mixed it up then,
+    thank you for clarification.<p>But even if there is a single leader at a time
+    that executes `now()` - if (in an unlikely event that) the clocks between the
+    two nodes are unsynchronized by the amount longer than it takes to elect a new
+    leader, the message timestamp order might get mixed up.<p>I understand that this
+    is an unrelated problem, but it would seem that in order to guarantee well ordered
+    time, nodes (at least within the majority) would have to agree on a synchronized
+    clock, which is a consensus problem of it&#x27;s own.<p>On the other hand, timestamps
+    are not monotonic even on a single machine, so maybe relying on any assumptions
+    about timestamps is a bad idea to begin with.
+  score: 0
+  posted_at: '2026-12-13T07:05:11Z'
+- id: '50875747'
+  parent_id: '50825662'
+  author: burakemir
+  text: Thanks for writing this uo, made me realize I need to do something similar
+    in my distributed DB (Mangle Datalog Rust)!
+  score: 0
+  posted_at: '2026-12-13T12:42:31Z'
+- id: '50875959'
+  parent_id: '50873128'
+  author: rawsyn
+  text: "&gt;As for the &quot;better alternatives&quot;, there exist purpose built
+    tech like CockroachDB and FoundationDB, which are more purpose built.<p>True,
+    but probably people hoped lighter alternatives like a distributed sqlite work."
+  score: 0
+  posted_at: '2026-12-13T13:06:14Z'
+- id: '50876553'
+  parent_id: '50825662'
+  author: luca_ardito_b
+  text: for the localtime case, could u pin TZ on the write connection too or does
+    sqlite read it straight from the os
+  score: 0
+  posted_at: '2026-12-13T14:07:10Z'
+- id: '50876923'
+  parent_id: '50872780'
+  author: horsawlarway
+  text: I left microk8s because of the distributed sqlite bugs.<p>After my experiences
+    with dqlite there... I would also avoid it like the plague.<p>Nightmare after
+    nightmare. Entirely lost clusters that had to be rebuilt from backups. Constant
+    consensus issues, leadership problems, splits, etc.<p>I went to k3s precisely
+    because they ditched it. It&#x27;s the right call.
+  score: 0
+  posted_at: '2026-12-13T14:39:52Z'
+- id: '50877406'
+  parent_id: '50873519'
+  author: otoolep
+  text: rqlite creator here.<p>&gt;I understand that this is an unrelated problem,
+    but it would seem that in order to guarantee well ordered time, nodes (at least
+    within the majority) would have to agree on a synchronized clock, which is a consensus
+    problem of it&#x27;s own.<p>Yes, that is true. And the way we do that with systems
+    running rqlite (or most other multi-machine computer systems) is that it is the
+    operator&#x27;s job. He or she sets the clocks manually, uses NTP, etc.<p>The
+    practical distinction between what rqlite is doing and setting clocks is that
+    clocks just need to be set once. It&#x27;s a relatively easy &quot;distributed
+    consensus&quot; problem to solve. But with rqlite you may need to repeatedly reach
+    consensus thousands of times per second, all in the face of network faults, failing
+    nodes, etc etc.<p>It is important to note that nothing in the Raft protocol, nor
+    the vast, vast majority of rqlite functionality, requires clocks to be synchronized
+    on the nodes. But if you choose to reference &quot;now&quot; in your SQL, well
+    then you have decided that &quot;now&quot; matters.
+  score: 0
+  posted_at: '2026-12-13T15:17:25Z'
+- id: '50877444'
+  parent_id: '50876553'
+  author: otoolep
+  text: Interesting idea, I had not considered that. I will look into it, but it might
+    break the mental model for the operator.<p>Let me think about it.
+  score: 0
+  posted_at: '2026-12-13T15:20:20Z'
+- id: '50877498'
+  parent_id: '50876923'
+  author: otoolep
+  text: rqlite creator here. I would be cautious about generalizing from one example
+    in the category[1].<p>FWIW rqlite uses plain vanilla SQLite, which is famous for
+    its testing. It also uses Hashicorp&#x27;s Raft implementation, which is at the
+    center of Consul[2]. So rqlite is built on software with a solid record. rqlite
+    itself is also tested extensively[3], as well as by independent groups such as
+    Antithesis[4].<p>[1] <a href="https:&#x2F;&#x2F;philipotoole.com&#x2F;twelve-years-of-distributed-sqlite&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;philipotoole.com&#x2F;twelve-years-of-distributed-sqlite&#x2F;</a><p>[2]
+    <a href="https:&#x2F;&#x2F;developer.hashicorp.com&#x2F;consul" rel="nofollow">https:&#x2F;&#x2F;developer.hashicorp.com&#x2F;consul</a><p>[3]
+    <a href="https:&#x2F;&#x2F;philipotoole.com&#x2F;how-is-rqlite-tested&#x2F;" rel="nofollow">https:&#x2F;&#x2F;philipotoole.com&#x2F;how-is-rqlite-tested&#x2F;</a><p>[4]
+    <a href="https:&#x2F;&#x2F;antithesis.com&#x2F;blog&#x2F;2026&#x2F;mutation-testing&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;antithesis.com&#x2F;blog&#x2F;2026&#x2F;mutation-testing&#x2F;</a>
+  score: 0
+  posted_at: '2026-12-13T15:24:23Z'
+- id: '50877577'
+  parent_id: '50872904'
+  author: otoolep
+  text: rqlite creator here.<p>That is not quite what the problem is. That article
+    may not be sufficiently clear.<p>The goal is getting a distributed collection
+    of SQLite databases to agree on what time it is <i>when executing a specific SQL
+    statement</i>. That&#x27;s the scope, and after that the individual nodes can
+    go back to thinking it is whatever time they want.<p>In principle it&#x27;s not
+    that difficult. Decide what time it is on one node, and just include that timestamp
+    along with the SQL statement. The interesting part of this work is how to use
+    the SQLite VFS to actually make it happen.
+  score: 0
+  posted_at: '2026-12-13T15:30:04Z'
+- id: '50877627'
+  parent_id: '50873353'
+  author: otoolep
+  text: rqlite creator here. Thanks for your clear explanation.
+  score: 0
+  posted_at: '2026-12-13T15:34:42Z'
+- id: '50882478'
+  parent_id: '50877627'
+  author: beamy
+  text: Enjoyed the blog post!
+  score: 0
+  posted_at: '2026-12-13T22:49:06Z'
+- id: '50884192'
+  parent_id: '50877498'
+  author: doctorpangloss
+  text: It definitely works and you say yourself what the workloads are that rqlite
+    should not be used for. But what real world applications do not have high perf
+    requirements but also require HA?
+  score: 0
+  posted_at: '2026-12-14T02:17:43Z'
+- id: '50884276'
+  parent_id: '50884192'
+  author: otoolep
+  text: Storing control plane data is the canonical example -- data that tells the
+    system itself how the system is configured. I have worked on many such systems
+    myself.<p>See <a href="https:&#x2F;&#x2F;youtu.be&#x2F;8XbxQ1Epi5w?t=2305" rel="nofollow">https:&#x2F;&#x2F;youtu.be&#x2F;8XbxQ1Epi5w?t=2305</a>
+  score: 0
+  posted_at: '2026-12-14T02:29:10Z'
+article:
+archived_at: '2026-12-28T00:43:03Z'

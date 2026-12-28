@@ -1,0 +1,142 @@
+---
+post:
+  id: lo-vbndef
+  source: lobsters
+  title: 'ARMing Java: digging into an obscure hardware JVM'
+  url: https://fractalfir.github.io/generated_html/jazelle.html
+  hn_url: https://lobste.rs/s/vbndef
+  score: 14
+  author: 355E3B
+  posted_at: '2026-12-27T18:09:04Z'
+  fetched_at: '2026-12-28T00:42:26Z'
+  article_url: https://fractalfir.github.io/generated_html/jazelle.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-28T00:42:28Z'
+  raw_comment_count: 2
+  tags:
+  - hardware
+  - java
+comments:
+- id: lo-lt30lc
+  parent_id: '0'
+  author: pluie
+  text: Jazelle has always fascinated me for many reasons listed by the author here
+    - its obscurity back in its own time, even more so now - and wow, it's so much
+    weirder than I thought. Now I feel motivated to write an actual modern JVM that
+    can run on this thing even though it would probably cost years' worth of my precious
+    sanity
+  score: 4
+  posted_at: '2026-12-27T19:33:18Z'
+- id: lo-qwwdcw
+  parent_id: '0'
+  author: david_chisnall
+  text: |-
+    Wow, far more than I was expecting! I’ve wanted to play with Janelle DBX for a while. The fact that it was implementation defined (and undocumented without paying a load of money) which opcodes were implemented in hardware on any given core put me off.
+    As I recall, one of the things that killed this approach was that JITs really wanted unoptimised bytecode because bytecode-level optimisations made their analyses harder, so javac stopped doing most things. The fact that Java bytecode had to pass the bytecode verifier meant it was hard to optimise too aggressively anyway. But the main thing was that stack-based instruction sets are really terrible for direct execution because inferring instruction-level parallelism is non-trivial. It would be interesting to see what a Dalivk DBX would look like.
+  score: 6
+  posted_at: '2026-12-27T20:57:13Z'
+article:
+  url: https://fractalfir.github.io/generated_html/jazelle.html
+  title: 'ARMing Java: digging into an obscure hardware JVM'
+  fetch_status: success
+  content: "The turn of the millennium was a weird time. People were worried about
+    two 9s switching to 0s, breaking the entire internet. Some felt like history had
+    ended, and we would live in an eternal age of peace and enlightenment. And some
+    people thought it would be wise to run Java in hardware.\n\nLet's party like it's
+    1999, and run some Java in hardware.\n\n# Why?\n\n![Math Deer, talking on a brick
+    phone](../images/math_deer/math_deer_phone.png) Your first thought about running
+    Java in hardware may be: why?\n\nFrom the perspective of a modern man, there seems
+    to be no reason to create a processor with any dedicated support for running Java
+    bytecode directly.\n\nHowever, you have to take into account that back then, things
+    were not so simple.\n\n## RAMpocalypse\n\nNowadays, we are used to machines with
+    gigabytes of RAM, and processors capable of executing billions of instructions
+    per second.\n\n    // 546 kilobytes of JS\n    const _ = require(\"lodash\");\n
+    \   console.log(_.add(2, 2)); // 4\n\nBack then, your mobile phone would likely
+    be running with as little as 200 kilobytes of memory, and a processor which could
+    barely keep up with even the simplest of tasks. ![](../images/math_deer/math_deer_peek.png)The
+    [Java ME specification](https://jcp.org/en/jsr/detail?id=30) targets devices with
+    between 160 and 512 kilobytes of total memory - RAM and ROM combined.\n\n    //
+    256 x 256 pixels, 3 bytes each: 192 KB.\n    let cool_cat_picture = RgbImage::new(256,
+    256);\n    // 8 kilobytes of RAM left (╥_╥)\n\nIn order to get anything there
+    running at all, you had to be creative and conservative with your resources.\n\n![Math
+    Deer, confused, squashing a phone with a giant coffee mug](../images/math_deer/math_deer_coffee_squash_r.png)
+    That led to a few trade-offs. How the hell do you get Java running there?\n\n##
+    2000% more Java per your Java\n\nYou could try just-in-time compilation, but that
+    requires you to compile the code on device. And can you imagine compiling code
+    on a machine that weak in any reasonable time frame?\n\n    // SLOWWWWWWW\n    let
+    native_code = compiler.compile(java_code);\n    // Native instructions go brrr\n
+    \   native_code.run();\n\nYou could try interpreting it, but remember, this is
+    the 2000s. The interpreters are slow. Painfully slow.\n\n    while let Some(instruction)
+    = instruction_stream.next() {\n        // SLOW: runtime match over the opcode\n
+    \       match instruction {\n            /* ... */\n            IADD => stack.push(stack.pop()
+    + stack.pop()),\n        }\n    }\n\nSomebody had a bright idea.\n\n![Math Deer,
+    cramming a Java box into an ARM-shaped hole](../images/math_deer/math_deer_java_hole.png)
+    The only reason we need a compiler or an interpreter at all is that the instructions
+    we want to run are not the instructions the hardware can run.\n\n_What if it could?_\n\nThen
+    we would have no need for an interpreter or a just-in-time compiler. We would
+    be able to start executing code instantaneously, and have no overhead of compilation.\n\nThat
+    was the idea behind a few projects, such as Sun's [picoJava](https://en.wikipedia.org/wiki/PicoJava)
+    and ARM's Jazelle.\n\n# Jazelle\n\nThe way Jazelle worked, from the perspective
+    of a programmer, was deceptively simple. You had one instruction, branch to Jazelle
+    (`BXJ`), and by running it, you could jump to Java bytecode just like you would
+    jump to an ARM instruction.\n\n    mov r0, #1\n        mcr p14, 7, r0, c2, c0,
+    0 @ c2 bit 0: enable Jazelle\n        ldr r5, =handlers @ array of software fallbacks\n
+    \       ldr r6, =java_stack @ Java stack pointer\n        ldr r7, =locals @ Java
+    local variables\n        ldr lr, =bytecode @ pointer to the Java bytecode we will
+    run\n        ldr r12, =jazelle_disabled @ the CPU will jump here if it can't enter
+    Jazelle\n        bxj r12 @ and we are in Java land!\n\nThe way it worked in hardware
+    was that there was a thin layer right before the decoder, which would change Java
+    instructions into a sequence of ARM instructions that the processor could execute.
+    ![](../images/math_deer/math_deer_peek.png)I cannot verify that this is how Jazelle
+    works, since I did not delid the CPU and look at it under a microscope. But I
+    feel like trusting ARM here - their marketing is fine. This way, at the cost of
+    adding very little hardware, your ARM CPU was able to execute Java at a decent
+    speed. ![](../images/math_deer/math_deer_peek.png)I have compared Jazelle against
+    OpenJDK 17, a very modern Java virtual machine. Its just-in-time compiler, after
+    giving it some time to warm up, was 2.1 times faster than Jazelle, while its interpreter
+    was 8.5 times slower. Granted, this was a simple loop which ran in Jazelle only,
+    and didn't need the software fallbacks, so it shows Jazelle at its strongest.
+    Still, you can get about half the speed of a modern JIT without any just-in-time
+    compilation. Imagine how this comparison would look back in the 2000s.\n\nBut
+    you may already have some questions. Some Java instructions, such as `invokespecial`,
+    perform complex operations, and executing them efficiently in hardware seems almost
+    infeasible. And you would be right to suspect there is something afoot here.\n\nWhat
+    Jazelle did was execute most Java instructions in hardware, and fall back to software
+    when it encountered an instruction it could not run.\n\n    handlers:\n        @
+    ...\n        .word handle_new @ 0xbb: new\n        @ ...\n    \n    handle_new:\n
+    \       @ Allocation is a complex process which couldn't be\n        @ implemented
+    in hardware, so we will call into the\n        @ JVM's allocator.\n        bl
+    jvm_new_object\n\nThe way this worked was that you had to fill in a table with
+    a software fallback routine for every Java opcode. If the hardware you had did
+    not support that instruction, it would jump to your fallback implementation. If
+    it did support your instruction, your handler would simply never be used.\n\n![A
+    flowchart of Jazelle execution. Jazelle takes the next bytecode and checks if
+    the CPU can execute it. If yes, it](../images/jazelle/bytecode_flow.png)\n\nThis
+    would allow ARM to add or remove support for instructions on a per-model basis,
+    without needing to change the actual Java virtual machines that would run on that
+    processor. In a way, the Java execution in hardware was a transparent accelerator.\n\n##
+    Endangered Jazelle\n\n![Math Deer, meeting a real gazelle by a tree](../images/math_deer/math_deer_gazelle_r.png)
+    All of this sounds cool and all, but you may wonder: why the hell have I never
+    heard of Jazelle?\n\nThe answer is that even though it is one of my favorite old
+    pieces of hardware, it never really found its place.\n\nTurns out that the problems
+    at the turn of the millennium were quite often just the problems at the turn of
+    the millennium. RAM got cheaper and more plentiful, processors got more powerful,
+    and more people started to use ahead-of-time compilation for Java. ![](../images/math_deer/math_deer_peek.png)Android,
+    one of the biggest mobile users of Java, never actually used a JVM which could
+    be accelerated by Jazelle. From the very start, Android used something called
+    [Dalvik](https://source.android.com/docs/core/runtime), its own optimized virtual
+    machine with its own bytecode. Dalvik was register-based, meaning its bytecode
+    was totally incompatible with Jazelle. Later, Android switched to ahead-of-time
+    compilation with ART, meaning Jazelle never could have accelerated Android. I
+    believe the success of Android was one of the final nails in Jazelle's coffin.\n\nIt
+    is surprisingly difficult to find any device which was known to use Jazelle nowadays.
+    In my research, I mostly encountered odd phones or headsets sold only in Japan,
+    or other such obscurities. Finding actual Jazelle-using devices turned out to
+    be a pickle. ![](../images/math_deer/math_deer_peek.png)There seem to be quite
+    a few more chips that had Jazelle, but almost none of them used it, which made
+    them useless for my reverse engineering. I wanted to make sure the CPU I bought
+    supports Jazelle fully. Some later Jazelle CPUs contain what is called a trivial
+    implementation, which makes every atte"
+  error:
+  fetched_at: '2026-12-28T00:42:28Z'
+archived_at: '2026-12-28T00:42:28Z'

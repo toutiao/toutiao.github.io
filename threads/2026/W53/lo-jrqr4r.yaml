@@ -1,0 +1,141 @@
+---
+post:
+  id: lo-jrqr4r
+  source: lobsters
+  title: 'JSON Huang: an algorithm for parsing JSON on GPUs. Maps, monoids, and prefix
+    scans'
+  url: https://chunkofcoal.com/posts/gpu-json/
+  hn_url: https://lobste.rs/s/jrqr4r
+  score: 16
+  author: matthewkim
+  posted_at: '2026-12-27T16:49:14Z'
+  fetched_at: '2026-12-28T00:42:26Z'
+  article_url: https://chunkofcoal.com/posts/gpu-json/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-28T00:42:27Z'
+  raw_comment_count: 1
+  tags:
+  - graphics
+  - rust
+comments:
+- id: lo-9xuf9w
+  parent_id: '0'
+  author: andyc
+  text: |-
+    Hm how does the algorithm compare with simdjson?   https://github.com/simdjson/simdjson
+    The post mentions Raph Levien, but doesn't reference this post?
+
+    Towards GPGPU JSON parsing - https://raphlinus.github.io/personal/2018/05/10/toward-gpu-json-parsing.html
+
+    I think the motivating example of the comma is what both simdjson and any GPU solution must solve.
+
+    ["hello, world", 28]
+
+    I think of it as the "parallel lexer mode" problem -- inside the quotes you are in a different mode/state than outside the quotes.  The issue of an escaped quote \" vs a real quote is similar, and \\ too.
+    As I see it, the core issue is basically data dependencies -- how far away is a character that could affect your current computation.  And how much speculative computation you are willing to throw away.
+    I think Zig uses the \\ prefix for multi-line strings for basically that reason, so there is no "hidden state" across lines.  Compared with """ for Python, Rust, TOML, etc.
+  score: 5
+  posted_at: '2026-12-27T18:20:44Z'
+article:
+  url: https://chunkofcoal.com/posts/gpu-json/
+  title: |-
+    JSON Huang: an algorithm for parsing JSON on GPUs
+    Part 1: maps, monoids, and prefix scans | chunkofcoal.com
+  fetch_status: success
+  content: "# JSON Huang: an algorithm for parsing JSON on GPUs Part 1: maps, monoids,
+    and prefix scans\n\n readers\n\n**Editor's note.** [I've received quite a few
+    requests](https://news.ycombinator.com/item?id=51075712) for benchmarks against
+    simdjson. The motivation behind this series is to share the underlying algorithm
+    for parsing JSON on the GPU and, admittedly, show off [`pleasant`](https://github.com/friendlymatthew/pleasant)
+    a little.\n\nI've been working locally on getting this parser to outperform simdjson
+    in both raw throughput and energy efficiency. **And it's very promising (I swear).**
+    To guide the optimizations, I'm using [`graph.profile()`](https://github.com/friendlymatthew/pleasant/blob/0db1078a6d1e849093a8fa9de0e5500029fe5ddc/src/graph.rs#L40-L64)
+    to see how much GPU time each stage of the computation graph takes.\n\nMy plan
+    is to dedicate a post to each stage of the algorithm, followed by a series of
+    posts documenting the optimizations, profiling results, and benchmarks against
+    simdjson.\n\nIn the meantime, I'd love for you to [give `pleasant` a spin](https://github.com/friendlymatthew/pleasant)
+    and let me know what you think!\n\n  \n\nGPUs can achieve enormous computational
+    throughput ![A conductor vigorously keeping time with both arms.](/images/computational-throughput.gif)not
+    quite my tempoon problems that can be _parallelized_, meaning the work can be
+    divided into smaller tasks that run simultaneously. Originally designed for computer
+    graphics, GPUs now accelerate everything from matrix ![Men’s Matrix Coat Neo Trench
+    Coat listed for $669](/images/matrix-coat.png)???multiplication to neural network
+    training.\n\nBut what about problems like parsing? Consider the following JSON
+    document:\n\n    [\"hello,world\",28]\n\nThere are 2 commas in this document,
+    but only the second separates values. Imagine assigning a GPU thread to each comma.
+    Both threads see exactly the same byte, and yet each needs to know what came before
+    it to determine whether it’s inside a string.\n\nThe name of the game is figuring
+    out how to express seemingly sequential problems like this in terms of parallel
+    operations. The GOAT himself, Raph Levien ![Raph Levien’s GitHub profile, raphlinus](/images/raph_profile.png)[raphlinus.github.io](https://raphlinus.github.io/),
+    calls these problems . Me personally, I’d call them _blushingly parallel_ on account
+    of how excited I get when I discover parallelism where I least expect it.\n\nIn
+    this series, I’ll show how we can [parse JSON entirely on the GPU by reducing
+    the problem to a handful of parallel primitives](https://github.com/friendlymatthew/pleasant/blob/main/examples/json/main.rs).
+    Along the way, we’ll implement each step using [`pleasant`](https://github.com/friendlymatthew/pleasant/tree/main#pleasant),
+    a Rust library I’ve been building that brings the ergonomics of Rust iterators
+    to GPU programming.\n\nIn this first post, we’ll outline the algorithm, cover
+    some background on GPU programming, and parallelize a finite state machine to
+    identify strings in JSON.\n\n# The algorithm\n\nOur goal is to transform a sequence
+    of bytes into a _tape_, a flat array of JSON tokens that captures the structure
+    of the original document.\n\nA _token_ is the smallest meaningful unit of JSON.
+    Things like strings, numbers, literals `true`, `false`, `null`, and punctuation
+    `{`, `}`, `[`, `]`, `:`, `,` are all tokens.\n\nWe build the tape in 6 steps.
+    Initially, each thread works on 1 byte. Once we’ve identified the tokens, each
+    thread works on 1 token.\n\n1. determine whether the byte falls within a string\n2.
+    identify the beginning and end of each token by inspecting neighboring bytes\n3.
+    compute the nesting depth of each token\n4. use each token’s nesting depth to
+    locate the opening bracket or brace of its enclosing array or object\n5. assemble
+    the tape\n6. verify that the token is well formed and its relationship with neighboring
+    tokens and its parent conforms to the [JSON grammar defined in RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html#section-2)\n
+    \ \n\nBefore diving into the first step, it’s worth taking a moment to understand
+    how GPUs execute parallel programs and the primitives we’ll be using throughout
+    this series.\n\n# Background: GPU programming is SIMT\n\nGPUs follow a parallelism
+    model called SIMT (single instruction, _multiple threads_). You write a shader
+    (code that runs on the GPU) from the perspective of 1 thread, and thousands of
+    threads execute that same shader on different pieces of data.\n\nTo a chunk of
+    coal like me, SIMT is intuitive for problems like converting an image to grayscale
+    ![A dog in a car asks, “Why aren’t we moving? The light’s grey.”](/images/grayscale-dog.jpg)woof.
+    Each thread takes a pixel and computes a weighted sum of its red, green, and blue
+    components. We call problems like this _embarrassingly parallel_ because each
+    thread can work entirely independently.\n\nComputing the average brightness of
+    the entire image, however, requires some coordination. Each thread can still compute
+    the brightness of its pixel independently, but those results eventually need to
+    be combined.\n\nGPUs organize threads into _workgroups_, allowing threads within
+    a workgroup to communicate through shared memory and synchronize using _barriers_.
+    Since synchronization can leave threads waiting on one another, it’s generally
+    wise to keep as much work local to each thread as possible.\n\n# Some parallel
+    primitives: map and prefix scan\n\nOur grayscale conversion is an example of a
+    _map_, a parallel primitive that applies a function to each element of a sequence
+    independently.\n\nAnother particularly useful primitive is the _prefix scan_,
+    which computes a running result for each element of a sequence. A familiar example
+    is the _prefix sum_, a prefix scan using addition.\n\n    Input: [1, 2, 3, 4,
+    5]\n    Prefix sum: [1, 3, 6, 10, 15]\n\n## Parallelizing a prefix sum\n\nAt first
+    glance, a prefix sum seems inherently sequential since each result depends on
+    the previous one. But with a little rearranging, we can sniff out some parallelism.\n\nConsider
+    computing the prefix sum of the integers from 1 through 8. The trick is to build
+    a reduction tree and hold on to the intermediate sums. By the time we’ve computed
+    the sum of the entire input, we’ll have computed a handful of prefix sums along
+    the way.\n\nDuring the _up-sweep_, we compute partial sums over increasingly large
+    contiguous ranges. During the _down-sweep_, we propagate known prefixes through
+    the tree to compute the remaining prefix sums. The exciting part of this arrangement
+    is that all additions at a given level of either sweep can happen _in parallel_.\n\nIn
+    this example, we performed 11 additions across 5 parallel rounds. More generally,
+    this algorithm (Brent–Kung) requires $O(n)$ total work and $O(\\log n)$ parallel
+    depth. We call this algorithm _work-efficient_ because it performs asymptotically
+    the same amount of work as a sequential scan.\n\nBrent–Kung is one of many parallel
+    prefix scan algorithms. If you’re curious about how these algorithms are implemented
+    on the GPU, [this is a good place to start](https://developer.nvidia.com/gpugems/gpugems3/part-vi-gpu-computing/chapter-39-parallel-prefix-sum-scan-cuda).\n\n##
+    Generalizing the prefix sum\n\nWhat’s particularly interesting about our parallel
+    prefix sum is how little it relies on addition itself.\n\nA sequential prefix
+    sum accumulates values from left to right, whereas Brent–Kung groups them according
+    to a reduction tree. Both produce the same results because integer addition is
+    _associative_.\n\n$$(a + b) + c = a + (b + c)$$\n\nAgain, I’m just a chunk of
+    coal, so I like to remember associativity as _the parentheses don’t matter_. The
+    order of the operands, on the other hand, can still matter.\n\nAn _exclusive_
+    prefix sum includes only the values preceding the current element. At index 0,
+    that prefix is empty, so we use the _identity element ![The Bourne Identity movie
+    poster](/images/bourne-identity.jpg)the bourne identity_for addition.\n\n$$0 +
+    a = a + 0 = a$$\n\nThese 2 properties are sufficient "
+  error:
+  fetched_at: '2026-12-28T00:42:27Z'
+archived_at: '2026-12-28T00:42:27Z'
