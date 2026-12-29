@@ -1,0 +1,296 @@
+---
+post:
+  id: '51078317'
+  title: DOS64SMP – x86-64 DOS Extender
+  url: https://github.com/TheWhiteAmbit/dos64smp
+  hn_url: https://news.ycombinator.com/item?id=51078317
+  score: 85
+  author: ''
+  posted_at: '2026-12-27T21:19:58Z'
+  fetched_at: '2026-12-29T17:00:07Z'
+  article_url: https://github.com/TheWhiteAmbit/dos64smp
+  article_fetch_status: success
+  article_fetched_at: '2026-12-29T17:00:07Z'
+  raw_comment_count: 7
+comments:
+- id: '51098485'
+  parent_id: '51078317'
+  author: jjsullivan5196
+  text: It&#x27;s pretty wild that something like this works, even with the insane
+    backward compatibility gymnastics amd64 has to put on.<p>Running a secret amd64
+    address space, behind a 16bit DOS extender, which is actually just a little shim
+    in front of a full fat amd64 program with SMP is meganuts.
+  score: 0
+  posted_at: '2026-12-29T03:33:51Z'
+- id: '51100974'
+  parent_id: '51078317'
+  author: mrlonglong
+  text: I&#x27;ve missed the good old DOS4GW days, when you could write 32 bit code
+    without needing a 32 bit operating system. Then Linux came along.<p>This is great
+    to see.
+  score: 0
+  posted_at: '2026-12-29T08:59:40Z'
+- id: '51101570'
+  parent_id: '51100974'
+  author: jacquesm
+  text: For me the breakthrough was DJGPP. Finally I could write software without
+    having to work my way around the various brain dead memory models Intel used until
+    the 386 came along.
+  score: 0
+  posted_at: '2026-12-29T10:17:20Z'
+- id: '51101822'
+  parent_id: '51101570'
+  author: self_awareness
+  text: DJGPP was very cool, but very slow (when compiling).<p>WATCOM C&#x2F;C++ was
+    really good, supporting DOS4G(W) and free PMODE&#x2F;W.<p>This was a golden age
+    for DOS.
+  score: 0
+  posted_at: '2026-12-29T10:52:52Z'
+- id: '51102337'
+  parent_id: '51098485'
+  author: Conan_Kudo
+  text: Honestly, the amount of architectural abuse in here shouldn&#x27;t be happening,
+    but it&#x27;s awesome!
+  score: 0
+  posted_at: '2026-12-29T11:55:34Z'
+- id: '51102352'
+  parent_id: '51101822'
+  author: Conan_Kudo
+  text: DJGPP was my first exposure to open source as a kid. Using the Emacs and the
+    compiler together to write my first programs was an awesome experience.
+  score: 0
+  posted_at: '2026-12-29T11:56:30Z'
+- id: '51102930'
+  parent_id: '51102352'
+  author: mrlonglong
+  text: I used Watcom C&#x2F;C++ during the late 90s. Tight fast and efficient code.
+    Then the GNU compiler suite came along. It wasn&#x27;t very good at generating
+    optimised code at first but it has got a lot better now.
+  score: 0
+  posted_at: '2026-12-29T12:53:50Z'
+article:
+  url: https://github.com/TheWhiteAmbit/dos64smp
+  title: 'GitHub - TheWhiteAmbit/dos64smp: x86-64 symmetric multiprocessing MS-DOS
+    extender · GitHub'
+  fetch_status: success
+  content: |-
+    ## Latest commit
+
+    ## History
+
+    ## Folders and files
+
+    ## Repository files navigation
+
+    # DOS64SMP - x86-64 DOS Extender
+
+    A Program That Should Not Be Existing (But Does Anyway)
+
+    ## Table of Contents
+
+    - Introduction
+
+    - Building from Source
+
+    - Usage as TSR Mailbox Protocol
+
+    - Mailbox Protocol
+
+    - BSP Code Flow
+
+    - AP Code Flow
+
+    - Worker Code
+
+    - Final Notes
+
+    - License
+
+    ## Introduction
+
+    This is an x86-64 DOS extender with SMP (Symmetric Multi-Processing) support running as a TSR (Terminate and Stay Resident) program. This type of software should really not be existing in 2025, but it does - created purely for fun, academic research, and to challenge revived old-school assembler skills.
+
+    The program demonstrates starting a secondary processor (Application Processor) in 64-bit long mode from 16-bit real mode DOS, managing it through a simple mailbox protocol, and leaving it running as a TSR without consuming additional conventional memory.
+
+    ## Building from Source
+
+    To compile the programs, you need NASM (Netwide Assembler). Use the following commands:
+
+    nasm -f bin dos64smp.asm -o DOS64SMP.COM nasm -f bin dos64use.asm -o DOS64USE.COM
+
+    The -f bin option tells NASM to produce a flat binary file (DOS .COM format).
+
+    - DOS64SMP.COM is the main TSR program
+
+    - DOS64USE.COM is an example program that demonstrates how to use the TSR
+
+    ## Usage as TSR
+
+    After dos64smp.com runs and installs itself as TSR, other programs can detect and communicate with the running AP (Application Processor) through a simple command/acknowledgment protocol. See dos64use.asm for a usage example.
+
+    ### Mailbox Protocol
+
+    The TSR uses PSP offsets 0x80-0xFF as a mailbox for communication:
+
+    #### Command Byte (PSP+0xFF)
+
+    #### Mailbox Area (PSP+0x80 to PSP+0x87)
+
+    - 8 bytes available for data exchange between BSP and AP
+
+    - Can be used for passing parameters or status information
+
+    - Currently reserved for memory address transfers
+
+    #### To Find the TSR
+
+    - Enumerate DOS TSRs by walking the MCB (Memory Control Block) chain
+
+    - Look for program name "DOS64SMP" or specific signature
+
+    - Access PSP+0xFF for commands and PSP+0x80-0x87 for data exchange
+
+    ## BSP Code Flow (dos64smp.asm)
+
+    The Bootstrap Processor (BSP) code handles the complex initialization process to start the Application Processor in 32/64-bit mode and then return to DOS.
+
+    ### 1. Startup in 16-bit Real Mode
+
+    The program starts as a standard DOS .COM file at offset 0x100 in the PSP. 8KB of space are reserved inside the COM file to guarantee that we can find a 4KB-aligned block starting at an absolute 4KB memory boundary.
+
+    #### Why 8KB Reservation?
+
+    In a .COM file, our code starts at PSP+0x100. The PSP is aligned to a 16-byte paragraph boundary, but we need 4KB (4096 byte) physical alignment for the trampoline code that the AP will execute.
+
+    By reserving 8KB, we are mathematically guaranteed to find a 4KB-aligned address within this range, regardless of where DOS loads our PSP. The trampoline code remains at this dynamically-calculated address within the COM file's memory space.
+
+    #### The Trampoline Code and Stack Sharing
+
+    This 4KB block is used for two purposes:
+
+    - BOTTOM HALF: Minimal trampoline code (16-bit real mode AP startup code)
+
+    - TOP HALF: Intermediate stack used by AP during initialization
+
+    The trampoline code is tiny (~100 bytes), and the stack grows downward from the top of the 4KB block. The AP only does a few push/pop operations during initialization, so the stack never grows large enough to interfere with the code section at the bottom.
+
+    ### 2. A20 Gate Enabling
+
+    Before entering protected mode, we must enable the A20 gate to access memory above 1MB. The code tries multiple methods:
+
+    - BIOS method (INT 15h, AX=2401h)
+
+    - Keyboard controller method (port 0x64/0x60)
+
+    Each method is tested by reading back the A20 status. This is critical because without A20, addresses above 1MB wrap around to low memory.
+
+    ### 3. Interrupt Disabling
+
+    Before transitioning to protected mode, we disable maskable interrupts (CLI). This is essential because:
+
+    - Real mode interrupt vectors don't work in protected mode
+
+    - We haven't installed protected mode interrupt handlers yet
+
+    - Any interrupt during transition could triple-fault the system
+
+    Interrupts remain disabled during critical transitions and are re-enabled only after setting up proper IDT (Interrupt Descriptor Table) entries.
+
+    ### 4. GDT Setup and Protected Mode Entry
+
+    We set up a Global Descriptor Table with the following segments (in order):
+
+    - Null descriptor (required by x86 architecture)
+
+    - 16-bit code segment (used by BSP for returning to real mode)
+
+    - 16-bit data segment (used by BSP for returning to real mode)
+
+    - 32-bit code segment (4GB, base 0, executable, readable)
+
+    - 32-bit data segment (4GB, base 0, writable)
+
+    - 64-bit code segment (always present, used by AP when in 64-bit mode)
+
+    - 64-bit data segment (always present, used by AP when in 64-bit mode)
+
+    #### Unified GDT Format
+
+    The GDT is designed in a "unified format" that works for both BSP initialization and AP startup, reducing code duplication. The same GDT structure is used by:
+
+    - BSP: Uses only 16-bit and 32-bit segments (for entering protected mode and returning to real mode; never enters 64-bit mode)
+
+    - AP: Uses only 32-bit and 64-bit segments (never uses 16-bit segments since AP never returns to real mode)
+
+    This unified approach means we only need to define one GDT structure that both processors can share, with each processor using only the segments it needs.
+
+    After loading the GDT, we enter protected mode by setting CR0.PE (bit 0). A far jump immediately follows to flush the instruction prefetch queue and load the new code segment selector.
+
+    ### 5. APIC Detection and Initialization
+
+    The code detects the presence of APIC (Advanced Programmable Interrupt Controller) using CPUID:
+
+    - CPUID.01h.EDX bit 9 indicates APIC support
+
+    - Without APIC, we cannot start additional processors
+
+    #### APIC Base Address
+
+    Read from MSR 0x1B (IA32_APIC_BASE). Default is usually 0xFEE00000.
+
+    #### x2APIC Mode
+
+    If USE_X2APIC is defined, the code enables x2APIC mode (MSR-based APIC access) instead of memory-mapped APIC. x2APIC is faster and supports more processors.
+
+    #### APIC Initialization
+
+    - Enable APIC by setting bit 8 of Spurious Interrupt Vector Register
+
+    - Set up Local APIC ID
+
+    - Configure interrupt delivery modes
+
+    ### 6. Trampoline Code Preparation
+
+    The trampoline code is the small piece of 16-bit real mode code that the AP will execute when it starts. It must be located at a 4KB-aligned physical address (the alignment is required for SIPI vector calculation).
+
+    #### Locating the Trampoline
+
+    The trampoline code resides at a dynamically-calculated 4KB-aligned address within the 8KB reserved buffer in our COM file. This involves:
+
+    - Finding the first 4KB-aligned address within the trampoline_buffer
+
+    - Calculating the physical address based on where DOS loaded our PSP
+
+    - Copying the trampoline code bytes
+
+    #### Patching the Trampoline
+
+    The trampoline code contains placeholders that must be patched with actual runtime addresses:
+
+    - GDT address (linear physical address)
+
+    - Jump target addresses
+
+    - Stack pointer values
+
+    #### The Role of tramp_data_linear_base
+
+    This variable stores the linear (physical) base address where our COM file is loaded in memory. The trampoline code uses offsets assembled relative to the COM origin, but needs actual physical addresses at runtime.
+
+    For example, if we assembled a reference to gdt_table, the assembler generates an offset relative to our COM origin. But the trampoline needs the actual physical address. We calculate this as:
+
+    physical_address = tramp_data_linear_base + (assembled_offset - COM_ORG_OFFSET)
+
+    This translation is done for every address embedded in the trampoline code that references data structures in the COM file.
+
+    ### 7. AP Startup Sequence
+
+    Starting the Application Processor involves sending IPI (Inter-Processor Interrupt) messages through the APIC:
+
+    #### INIT IPI
+
+    First, send an INIT IPI to reset the AP
+  error:
+  fetched_at: '2026-12-29T17:00:07Z'
+archived_at: '2026-12-29T17:00:08Z'
