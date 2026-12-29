@@ -6,14 +6,14 @@ post:
     harmful)'
   url: https://sporks.space/2026/12/28/why-you-cant-just-run-a-newer-os-on-your-phone-or-device-trees-considered-harmful/
   hn_url: https://lobste.rs/s/fltubv
-  score: 19
+  score: 39
   author: calvin
   posted_at: '2026-12-28T17:51:01Z'
-  fetched_at: '2026-12-28T22:06:18Z'
+  fetched_at: '2026-12-29T06:16:52Z'
   article_url: https://sporks.space/2026/12/28/why-you-cant-just-run-a-newer-os-on-your-phone-or-device-trees-considered-harmful/
   article_fetch_status: success
-  article_fetched_at: '2026-12-28T22:06:19Z'
-  raw_comment_count: 2
+  article_fetched_at: '2026-12-29T06:16:53Z'
+  raw_comment_count: 9
   tags:
   - hardware
   - osdev
@@ -25,7 +25,7 @@ comments:
     have bootloader and Linux loading and running straight on the hardware (usually
     you have two separate device trees for bootloader and Linux... With mostly duplicate
     information inside). Even if you do it professionally, this stuff is a royal pain.
-  score: 1
+  score: 11
   posted_at: '2026-12-28T21:53:44Z'
 - id: lo-154fvc
   parent_id: '0'
@@ -33,8 +33,72 @@ comments:
   text: |-
     I agree that it's a pain, but isn't it a pain because of closed-source (or out-of-tree) kernel/bootloader sources more than device trees? Device trees are the configuration layer for drivers, so the PC analog is ACPI, not necessarily UEFI, and phones don't need dynamic device discovery like PCs do (most PCs don't either but I digress).
     Maybe the answer should be to use Linux for booting instead of separating the bootloader and OS kernel.
-  score: 1
+  score: 4
   posted_at: '2026-12-28T22:04:46Z'
+- id: lo-hdgyan
+  parent_id: '0'
+  author: calvin
+  text: |-
+    Maybe the answer should be to use Linux for booting instead of separating the bootloader and OS kernel.
+
+    This is what i.e. petitboot does, and how iBoot defers all configuration (macOS as its UI). But it's only used on systems where there's a single hardware config (i.e. POWER9 systems or PS3), and doesn't solve the "your kernel needs to know everything the hardware at all to boot on it" problem that forcing it to carry DTs instead of querying firmware makes it deal with. Even if it's open source, it's a ton of extra labour for every device.
+  score: 2
+  posted_at: '2026-12-28T22:36:24Z'
+- id: lo-nnfbrv
+  parent_id: '0'
+  author: mort
+  text: |-
+    isn't it a pain because of closed-source (or out-of-tree) kernel/bootloader sources more than device trees?
+
+    No. If you do anything interesting at all with your hardware (even if it's just something like wanting to output audio through your I2S pins), you'll be modifying your device tree, because the upstream devicetrees have most things disabled by default (status="disabled"). And you often need do change pin configuration because multiple potential interfaces are mapped to the same pin (i.e a pin might be possible to use either as a GPIO pin, an SPI pin or an I2S pin). The device tree is highly unstable between kernel versions so your custom devicetree is likely to break on kernel upgrade.
+    At least that's my experience.
+  score: 4
+  posted_at: '2026-12-28T23:10:31Z'
+- id: lo-f5ianq
+  parent_id: '0'
+  author: tad
+  text: I guess I'm trying to understand how that's different from having to modify
+    ACPI tables to configure the hardware differently from how the vendor programmed
+    it. Is it because ACPI essentially defines an ABI so you don't have to change
+    your tweak potentially per-kernel-version?
+  score: 3
+  posted_at: '2026-12-28T23:17:44Z'
+- id: lo-0f60wj
+  parent_id: '0'
+  author: mort
+  text: |-
+    I just know I've never had to modify ACPI tables to use an x86 machine, but I always have to modify the devicetree somehow to use an ARM SBC. And upgrading kernel versions is always hell as a result.
+    Though it doesn't help that the official way to expose an SPI controller to userspace is to patch the kernel. There's actually a lot of things where you're meant to patch some C source file in order to configure. I don't get it. That also seems to only happen on arm.
+    Maybe it's just that we care about pins on ARM SBCs while we never talk about or configure x86 hardware on the SoC pin level.
+    I think the fact that UEFI exists as a hardware abstraction layer on x86 but not on (most) ARM hardware plays a big role. Things which are configurable through C files or devicetree on ARM platforms might be configurable through the UEFI config GUI on x86 platforms.
+  score: 3
+  posted_at: '2026-12-28T23:20:52Z'
+- id: lo-dfdrfr
+  parent_id: '0'
+  author: never_released
+  text: |-
+    A big part of the story is control. On the ACPI side, Linux has to take it or leave it - or not support the hardware - for the most part.
+    Whereas on FDTs, the bindings are changed when upstreaming very often and there are no qualms about forcing incompatible changes to the DTs during the upstreaming process. When combined with a business culture that doesn't want to disclose a new product until it's ready, that results in the launch day devices using a different FDT than the bindings that will end upstream.
+    And then the cycle repeats because no flagship SoC spends that long in the market before being replaced, which happens before upstreaming is complete.
+    And on top of that the x86 vendors have significantly longer product cycles than the new SoC every year cadence on mobile...
+  score: 6
+  posted_at: '2026-12-28T23:37:13Z'
+- id: lo-3iqcrw
+  parent_id: '0'
+  author: juliaaa
+  text: |-
+    ACPI is terrible, though. To run AML properly you basically need a full language runtime, and it needs access to arbitrary memory at run time, which requires a lot of complexity. (even just having the requirements up front would do a lot here). And all of that in the most highest trust part of your system, with authority over basically everything. This makes way more sense for embedded devices.
+    DeviceTree came from PowerPC/SPARC, so it's not like they aren't suitable for server machines or platforms. If the issue is vendor driver support, just standardise a user-level driver ABI. Stop putting more untrustworthy blobs underneath the kernel and its protections.
+  score: 4
+  posted_at: '2026-12-29T01:37:45Z'
+- id: lo-2ljuxl
+  parent_id: '0'
+  author: orib
+  text: |-
+    The most frustrating thing is that this is largely a solved problem. PCI bus enumeration solves it for PCI devices, and gives you more or less what you need as an OS developer.
+    All I want is a virtual PCI interface to let me enumerate the hardware that doesn't hang off a real PCI bus.
+  score: 2
+  posted_at: '2026-12-29T02:14:23Z'
 article:
   url: https://sporks.space/2026/12/28/why-you-cant-just-run-a-newer-os-on-your-phone-or-device-trees-considered-harmful/
   title: 'Why you can''t just run a newer OS on your phone (or: Device trees considered
@@ -74,4 +138,4 @@ article:
     One way to push this may be some form of industrial policy. For example, China has their own machines with domestic architectures (such as Loongson or Shunwei, but also homegrown x86 and ARM implementations), and even if they may be not your typical architecture, they all use UEFI and ACPI like a PC, some even using the reference EDK2 implementation seen elsewhere (Sometimes they use a domestic implementation, such as Kunlun). This means booting an OS on these is exactly like how it is on a PC – just boot any Loongson OS image on a Loongson system, and it should Just Work. I’m not aware of any specific regulation or edicts over firmware in Ch
   error:
   fetched_at: '2026-12-28T22:06:19Z'
-archived_at: '2026-12-28T22:06:19Z'
+archived_at: '2026-12-29T06:16:53Z'

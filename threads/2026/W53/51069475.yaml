@@ -1,0 +1,298 @@
+---
+post:
+  id: '51069475'
+  title: 'Lockfree Programming: A Mental Model'
+  url: https://xorvoid.com/lockfree_programming_a_mental_model.html
+  hn_url: https://news.ycombinator.com/item?id=51069475
+  score: 107
+  author: ''
+  posted_at: '2026-12-27T02:22:32Z'
+  fetched_at: '2026-12-29T06:16:50Z'
+  article_url: https://xorvoid.com/lockfree_programming_a_mental_model.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-29T06:16:50Z'
+  raw_comment_count: 18
+comments:
+- id: '51097017'
+  parent_id: '51069475'
+  author: layer8
+  text: What the article doesn’t address is the mental model of when to choose lock-free
+    data structures over locking alternatives, based on considerations like expected
+    thread contention, throughput versus latency, non-blocking progress guarantees,
+    and so on.<p>Maybe that’ll be in the hypothetical next article mentioned at the
+    end.
+  score: 0
+  posted_at: '2026-12-29T00:33:42Z'
+- id: '51097204'
+  parent_id: '51069475'
+  author: benmandrew
+  text: "(2023)"
+  score: 0
+  posted_at: '2026-12-29T00:50:50Z'
+- id: '51097258'
+  parent_id: '51069475'
+  author: johnbender
+  text: The “it’s complex and scary” framing comes from a long long history of broken
+    semantic models of the compiler and processor interactions. It took two papers
+    from Peter Sewell’s group at Cambridge just to get Intel to acknowledge their
+    documentation was wrong and bad and many more years to get ARM on board with adopting
+    a formal model that guaranteed multicopy atomicity (god bless you if you decide
+    to learn what that means).<p>I suspect (but do not know) that the author thinks
+    the ideas of scariness come from bugs in written software which is true to a degree
+    but in many cases it was not possible to write correct software in the first place
+    because the semantics of your program was not as advertised.
+  score: 0
+  posted_at: '2026-12-29T00:56:46Z'
+- id: '51097324'
+  parent_id: '51069475'
+  author: jason_s
+  text: |-
+    <p><pre><code>    int data = *ptr_to_shared;
+        if (data != *ptr_to_shared) printf(&quot;This can and will happen.. often&quot;)
+    </code></pre>
+    doesn&#x27;t this need to be volatile in order to print anything?
+  score: 0
+  posted_at: '2026-12-29T01:03:01Z'
+- id: '51097492'
+  parent_id: '51097324'
+  author: wahern
+  text: Strictly speaking, not necessarily as the compiler optimization isn&#x27;t
+    guaranteed. In practice with a modern optimization compiler, probably yes, though
+    in practice even volatile may not be enough as back-to-back loads like that might
+    pathologically be fed from the same cache line fill or something weird like that,
+    depending on the code and hardware.<p>You really want to be using atomic load
+    and store APIs for any shared data; they have semantics above and beyond preventing
+    tearing or obvious sequencing concerns. But even then triggering races can be
+    tricky and it might still be possible in some environments (code, architecture,
+    kernel scheduling, etc) to effectively have a situation where you could never
+    see a race using the simplest example code, which of course is just intended help
+    illustrate a concept, like a cartoon drawing of using a lever to lift the earth.
+  score: 0
+  posted_at: '2026-12-29T01:26:33Z'
+- id: '51097494'
+  parent_id: '51097324'
+  author: sligor
+  text: 'Yes'
+  score: 0
+  posted_at: '2026-12-29T01:26:57Z'
+- id: '51097499'
+  parent_id: '51097324'
+  author: jandrewrogers
+  text: An arbitrary amount of compute may occur between the two pointer dereferences
+    and there is no guarantee that the first dereferenced value is cached.
+  score: 0
+  posted_at: '2026-12-29T01:27:20Z'
+- id: '51097503'
+  parent_id: '51097324'
+  author: Farmadupe2
+  text: Unless the c standard forbids it, i think a conforming compiler can generate
+    the same code as if every variable were declared with the volatile keyword
+  score: 0
+  posted_at: '2026-12-29T01:27:32Z'
+- id: '51097585'
+  parent_id: '51097324'
+  author: sparkie
+  text: It should be `volatile` if it is shared, yes. If not the compiler can load
+    once and reuse the same value - and likely will at any optimization level above
+    -O0.
+  score: 0
+  posted_at: '2026-12-29T01:37:12Z'
+- id: '51097610'
+  parent_id: '51097503'
+  author: sparkie
+  text: It can and probably will with all optimizations off - but if you specifically
+    always want to make sure it always performs a load, you need to tell the compiler
+    that with volatile.
+  score: 0
+  posted_at: '2026-12-29T01:39:51Z'
+- id: '51097669'
+  parent_id: '51069475'
+  author: boguscoder
+  text: Maybe this was exactly author&#x27;s intention but this article [to me] reads
+    just as another rendition of the &quot;Draw the rest of the owl&quot; meme. Usually
+    it&#x27;s not the words &quot;lock free&quot; themselves that are spooky to avg
+    developers, its all the nuances of implementing smth like MCMP queue or hash map
+    in lock-free manner and countless demonstrations&#x2F;blogs&#x2F;articles on how
+    27 different implementations seem okay but are still incorrect
+  score: 0
+  posted_at: '2026-12-29T01:47:14Z'
+- id: '51098319'
+  parent_id: '51097494'
+  author: tom_
+  text: Not necessarily - you can build with -O0, and, at least with gcc (and I am
+    confident VC++ will be the same) it&#x27;ll reload *ptr_to_shared each time.
+  score: 0
+  posted_at: '2026-12-29T03:07:42Z'
+- id: '51098561'
+  parent_id: '51097324'
+  author: pantelisk
+  text: That was my favorite bug to hunt 10-15 years ago when I worked on intensive
+    computer vision processing on mobile phones.<p>That and it&#x27;s opposite mirror.
+    Reviewing a colleagues code who proudly proclaimed that an old path is now multi-threaded,
+    except one thread was locked waiting for the other, then the first one was working
+    while the second one waited. The world&#x27;s most multi-single-threaded operations!
+    Encountered it more times than I would have liked... even in big libraries everyone
+    uses (maybe not 100% lock rate, but enough to be very inefficient).<p>My favorite
+    way to handle &quot;lock free&quot; environments btw was to use a ring buffer.
+    Each path would read-only shared memory and then place its outputs in a ring buffer,
+    when once it completed it moved to current_buffer_offset + number_of_threads.
+    So they never trip with each other. A singular lock operation to rotate the buffer
+    and keep the multi-threaded revolver spinning so we don&#x27;t end up with forever
+    growing memory. While the main thread read the results sequentially. Could do
+    some really cool tricks like process camera streams much faster than apple and
+    google did on their own OS&#x27;es.<p>Or using thread spins instead of locks to
+    eliminate many small locks in complex scenarios, but only on desktop systems as
+    on mobile phones eventually things got a bit too hot.<p>In general, productively
+    getting hardware utilization to 100% was such an art (another common scenario
+    is cpu&#x2F;gpu synchronization. Games that hit near 100% cpu&#x2F;gpu usage in
+    parallel just looked better). LLMs can do a pretty good damn job on it today,
+    one of the fun things we lost :)<p>Though to be fair.. locks usually are what
+    0.2-0.5ms loss out of an 8-33ms budget? Usually there are other far better places
+    to squeeze more perf out from.
+  score: 0
+  posted_at: '2026-12-29T03:42:49Z'
+- id: '51098674'
+  parent_id: '51069475'
+  author: aboardRat4
+  text: He&#x27;s saying &quot;lock free&quot;, but aren&#x27;t those barriers he&#x27;s
+    mentioning (STORE_RELEASE) exactly locks?
+  score: 0
+  posted_at: '2026-12-29T03:59:11Z'
+- id: '51098731'
+  parent_id: '51069475'
+  author: HackerThemAll
+  text: |-
+    What&#x27;s stated in the section &#x27;The Great Lie of “One Big Machine”&#x27; is at least partially incorrect. I don&#x27;t know about client CPUs,
+    but an EPYC-based server box can be whatever is needed; it&#x27;s just a matter of setting correctly the &quot;NPS - NUMA Nodes Per Socket&quot;, &quot;LLC as NUMA&quot; and siblings in the server&#x27;s BIOS. It can give you one pile of cache&#x2F;RAM for a whole socket at the expense of bigger latency, which is great for workloads requiring big shared cache, such as data warehouses, or it can partition every CCX (Core Complex) on a CCD (Core Complex Die) to deliver minimal latency and cache&#x2F;memory locality, for massively multithreaded apps such as a high performance web server, high density ultra low latency K8s, HFT or extremely loaded OLTP RDBMS on bare metal.
+  score: 0
+  posted_at: '2026-12-29T04:08:45Z'
+- id: '51098854'
+  parent_id: '51098674'
+  author: none_to_remain
+  text: Memory barriers never block the thread
+  score: 0
+  posted_at: '2026-12-29T04:28:07Z'
+- id: '51099003'
+  parent_id: '51098674'
+  author: johnbender
+  text: No they don’t by themselves enforce a total ordering of instructions within
+    a critical section which is the key feature of a lock. With that in mind they
+    are used to implement locks which is where the name comes from and so in that
+    regard you have correctly identified the relationship.
+  score: 0
+  posted_at: '2026-12-29T04:47:44Z'
+- id: '51099035'
+  parent_id: '51097258'
+  author: asdfsa32
+  text: "&gt; multicopy atomicity (god bless you if you decide to learn what that
+    means).<p>What is the diagnosis of people who take this as challenge? There goes
+    my evening."
+  score: 0
+  posted_at: '2026-12-29T04:52:01Z'
+article:
+  url: https://xorvoid.com/lockfree_programming_a_mental_model.html
+  title: xorvoid
+  fetch_status: success
+  content: "# Lockfree Programming: A Mental Model\n\nRecently I decided to help a
+    friend by coding up a special lockfree datastructure. Over my career, I’ve built
+    and used a substantial number of lockfree datastructures. However, my friend has
+    not and wanted to learn.\n\nWhile poking around the internet, I noticed a lot
+    of unfortunate advice. For some reason, at least in Computer Science, people tend
+    to have an attitude of “it’s complex and scary so you should just stay away”.
+    I’ve always been allergic to this framing. Every new and unfamiliar thing tends
+    to start out as “complex and scary” before the collective brain of humanity finds
+    the right cognitive framing. Usually, this takes a generation or two. At any rate,
+    we shouldn’t avoid hard things just because they’re hard.\n\nIn particular, I
+    find the literature on lockfree datastructures to have a “reference manual” problem.
+    The content is available in great multitudes, but few people sit down to read
+    a “reference manual” cover-to-cover. What’s missing is a framing / mindset / attitude
+    towards the task. In this article, I’m going to build out a Mental Model for lockfree
+    programming that is useful when creating or trying to understand lockfree datastructures.\n\nNow,
+    most discussions of lockfree programming dive directly into jargon such as atomic
+    operations, load-acquire, store-release, sequential consistency, memory-synchronization-barriers,
+    compare-and-swap atomics, strong-memory models, weak-memory models, etc etc etc.
+    All that dry jargon is a great way to fall asleep, but I need you awake and alert!\n\nInstead
+    I’m going to start somewhere that few articles start: The Great Lie\n\n## The
+    Great Lie of “One Big Machine”\n\nModern machines (2023) have a lots of cores.
+    For example, a modern AMD Ryzen machine has 64 hardware cores. In a dual-socket
+    configuration you can build a single machine with 128-cores. If you decide that
+    Symmetric Multithreading (also known as Hyper-Threading) is helpful for your workload,
+    you have 256 threads.\n\nBut how is such a computer organized?\n\nA common, but
+    naive and very incorrect model is this:\n\n![image](one_big_machine.png)\n\nIn
+    reality, it actually looks more like this:\n\n![image](mesh_machine.png)\n\nWhy
+    does this matter? Well, it means that you’re not programming a single computer.
+    It means that you’re programming many individual computers that are tightly networked-together.
+    In other words, you’re programming a supercomputer.\n\nI think it’s more helpful
+    to re-frame the problem in this light. Here’s a helpful mapping:\n\n| Super-computer
+    | Modern CPU |\n| --- | --- |\n| Cluster Node Processor | CPU Core |\n| Cluster
+    Node Memory | CPU Cache |\n| Cluster Interconnect Fabric | NOC (Network On Chip)
+    Mesh, QPI, Infinity Fabric, etc |\n| Packet Frame | Cache Line |\n| Maximum Transmission
+    Unit (MTU) | Cache Line Size (64 bytes, 128 bytes, etc) |\n| `msg_send(send_value)`
+    | `*pointer_to_shared = send_value` |\n| `recv_value = msg_recv()` | `recv_value
+    = *pointer_to_shared` |\n\nArmed with this analogy, it becomes much easier to
+    understand why concurrent programming is so different. The reality is that you’re
+    coding on-top of a hidden `msg_send` and `msg_recv` system where packets are actually
+    cpu cache lines, and load/store instructions implicitly trigger send/recv operations.
+    Normally one doesn’t think of a pointer deference as triggering some cross-network
+    operation, but this is effectively what is happening.\n\nWhen you're programming
+    lockfree data-structures, it’s **very** important to keep this idea in your head.
+    When, where, and how you dereference a pointer to shared state is critical.\n\nOne
+    might wish that things were less “implicit”. For example: explicitly form an entire
+    cache-line sized packet and broadcast it out. Unfortunately, the evolution of
+    computing, with it’s unceasing desire for backwards-compatibility, has lead to
+    the present day. For a small number of cores (dual-core, quad-core, etc), it’s
+    not unreasonable to pretend there is one big shared RAM. But for large core count
+    machines, the mental model become untenable.\n\n## Reasonable Behaviors\n\nArmed
+    with this new mental model, let’s go look at real programs running on this super-computer.
+    With the “one big machine” idea, these behaviors may seem bizarre, but with our
+    reframing, I think you’ll find them quite intuitive\n\n### 1. Loads are frequently
+    stale\n\n    int *ptr_to_shared;\n    \n    void thread_1()\n    {\n      while
+    (1) {\n        int data = *ptr_to_shared;\n        if (data != *ptr_to_shared)
+    printf(\"This can and will happen.. often\")\n      }\n    }\n\nIn single-threaded
+    programming if we load some value from a pointer into a local, we expect that
+    the local variable value IS the value behind the pointer. But, the pointer is
+    to shared state on our super-computer. It’s a message receive operation and it’s
+    not reasonable to consider subsequent reads being the same.\n\nReframing the code,
+    it becomes clearer:\n\n    int *ptr_to_shared;\n    \n    void thread_1()\n    {\n
+    \     while (1) {\n        int data = msg_recv(ptr_to_shared);\n        if (data
+    != msg_recv(ptr_to_shared)) printf(\"This can and will happen.. often\")\n      }\n
+    \   }\n\nIf you received two packets from a computer network, would you ever blindly
+    assume they are identical? Hopefully not!\n\nThe conclusion here is that you should
+    never expect `data == *ptr_to_shared` to be true. From the moment the load completes,
+    you should assume it’s already stale.\n\n### 2. Stores take time to propagate\n\n
+    \   int *ptr_to_shared_1; // init: *ptr_to_shared_1 == 0\n    int *ptr_to_shared_2;
+    // init: *ptr_to_shared_2 == 0\n    \n    void thread_1()\n    {\n      *ptr_to
+    shared_1 = 1;\n      printf(\"value_2: %d\\n\", *ptr_to_shared_2);\n    }\n    \n
+    \   void thread_2()\n    {\n      *ptr_to shared_2 = 1;\n      printf(\"value_1:
+    %d\\n\", *ptr_to_shared_1);\n    }\n\nIt’s quite likely that we will get the output:\n\n
+    \   value_1: 0\n    value_2: 0\n\nReframing the code:\n\n    int *ptr_to_shared_1;
+    // init: *ptr_to_shared_1 == 0\n    int *ptr_to_shared_2; // init: *ptr_to_shared_2
+    == 0\n    \n    void thread_1()\n    {\n        msg_send(ptr_to shared_1, 1);\n
+    \     printf(\"value_2: %d\\n\", msg_recv(ptr_to_shared_2));\n    }\n    \n    void
+    thread_2()\n    {\n        msg_send(ptr_to shared_2, 1);\n      printf(\"value_1:
+    %d\\n\", recv_msg(ptr_to_shared_1));\n    }\n\nThe `msg_send` and `msg_recv` are
+    NOT synchronous and with the speed of light being finite, we have a very simple
+    truth: delay exists. Think of `msg_send` as posting a network packet. Where is
+    this packet after posting? Many possibilities: in the outgoing send queue, physically
+    on the wire, in the destination recv queue, etc. Except we would use different
+    terminology: CPU load/store queue, cache coherency protocol, etc.\n\nThe takeaway
+    here is (1) stores take time, and (2) loads and stores are asynchronous. Being
+    asynchronous sounds annoying. Why not make everything synchronous? Imagine this
+    for a second. Every operation on memory would require coordination with all CPUs
+    on this great big super-computer. This is akin to a big global lock. What’s the
+    point of having so many CPUs if they are just sitting around waiting for their
+    turn to exclusively do work.\n\nAsynchrony is The Way.\n\n### 4. Reordering\n\n
+    \   int *ptr_to_shared_1; // init: *ptr_to_shared_1 == 0\n    int *ptr_to_shared_2;
+    // init: *ptr_to_shared_2 == 0\n    \n    void thread_1()\n    {\n        *ptr_to
+    shared_1 = 1;\n      *ptr_to shared_2 = 1;\n    }\n    \n    void thread_2()\n
+    \   {\n      printf(\"value_1: %d\\n\", *ptr_to_shared_1);\n        printf(\"value_2:
+    %d\\n\", *ptr_to_shared_2);\n    }\n\nWe can get the output:\n\n    value_1: 0\n
+    \   value_2: 1\n\nEach `msg_send` and `msg_recv` can have an independent delay.
+    Consider our network analogy: some packets may take different paths and get reordered.\n\n##
+    Fences bring Order to Chaos\n\nHow do we make sense out of this chaos? Causality
+    is Key.\n\nModern machines have various mechanisms to make these `msg_send` and
+    `msg_recv` operations less asynchronous at the expense of performance. As we noted
+    previously, full synchrony would "
+  error:
+  fetched_at: '2026-12-29T06:16:50Z'
+archived_at: '2026-12-29T06:16:52Z'
