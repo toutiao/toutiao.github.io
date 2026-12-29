@@ -1,0 +1,283 @@
+---
+post:
+  id: lo-ohjgm2
+  source: lobsters
+  title: The next wave of software innovation will come from removing layers
+  url: https://serce.me/posts/2026-12-29-the-next-wave-of-software-innovation-will-come-from-removing-layers
+  hn_url: https://lobste.rs/s/ohjgm2
+  score: 16
+  author: serce
+  posted_at: '2026-12-29T15:20:08Z'
+  fetched_at: '2026-12-29T23:12:40Z'
+  article_url: https://serce.me/posts/2026-12-29-the-next-wave-of-software-innovation-will-come-from-removing-layers
+  article_fetch_status: success
+  article_fetched_at: '2026-12-29T23:12:40Z'
+  raw_comment_count: 18
+  tags:
+  - performance
+  - programming
+comments:
+- id: lo-qmgpfl
+  parent_id: '0'
+  author: sardaukar
+  text: Can't wait for people to rediscover JS without a build step.
+  score: 24
+  posted_at: '2026-12-29T15:26:04Z'
+- id: lo-1nf8ju
+  parent_id: '0'
+  author: serce
+  text: |-
+    Can't wait for people to rediscover JS without a build step.
+
+    On this point, it's sort of orthogonal to the point the blog post is making, but I do feel like there are two conflicting approaches emerging – the first is to remove complex compilers, linters, etc., and optimise the agent loop to be as fast as possible, on the grounds that modern models simply make fewer and fewer mistakes, and the second is to build ever more complex type systems to let agents build systems with provable guarantees.
+    I do personally prefer the latter, but honestly, I'm not sure which approach will win in the end – possibly, as always, some middle ground.
+  score: 4
+  posted_at: '2026-12-29T15:34:18Z'
+- id: lo-pafz5u
+  parent_id: '0'
+  author: matts
+  text: There doesn't have to be a "winner," both will remain and evolve. There'll
+    always be demand for fast languages with few rules and there'll be demand for
+    languages with insanely complex type systems that provide guarantees that make
+    us feel good.
+  score: 2
+  posted_at: '2026-12-29T16:15:47Z'
+- id: lo-cnjw4k
+  parent_id: '0'
+  author: andyc
+  text: |-
+    Yeah to me the tradeoff is mathematical, or has a large mathematical component.  The more expressivity and guarantees you want statically, the more the type checking algorithm can blow up toward exponential (e.g. set theoretic types, dependent types, etc.).  That can be very useful for small and medium codebases, and untenable at larger sizes.
+    Agents cannot break the laws of mathematics :-)  So then one consequence of that is that we may see languages with dials -- you get to choose what properties you want statically.
+    JavaScript is sort of like that - you have the dynamic semantics, and then you also have TypeScript and a few other languages.  And TypeScript is fairly different than say Elm in that its static semantics are meant to model JavaScript itself, not another language.
+    So really that's a switch with 2 settings, not a dial.  And also, TypeScript doesn't do anything about speed -- the TypeScript team rewrote the TypeScript compiler in Go for that reason.  So that's another tradeoff, and possibly a dial.  That is, how fast do you want your code to be, versus how much effort do you want to spend on memory layouts and annotations and such.  In the initial stages of a program, you want less, but as the program matures, you want more.
+    I think a lot of the debate about programming languages is  due to what stage of life the program you're working on is in.  People talk past each other for that reason.  And unfortunately the language  that one or two people start a program in tends to be the one that 100 people end up maintaining it in, absent great effort.  So it's an endless topic of debate :-)
+  score: 2
+  posted_at: '2026-12-29T16:54:01Z'
+- id: lo-h0zd2p
+  parent_id: '0'
+  author: alanmeira
+  text: Yes. Maybe even discover typescript with JSDoc if they really like types.
+  score: 2
+  posted_at: '2026-12-29T17:19:03Z'
+- id: lo-zfpslu
+  parent_id: '0'
+  author: marcecoll
+  text: |-
+    I've been working towards this with a custom tiny, arm64 capability based kernel with a core raft and small layers of wasm runtime on top running on bare VPSs. It can cluster and run durable-object like stuff with a built in pg-compatible database. All nodes are mostly stateless backed by object storage.
+    The removal of layers it's so attractive at a time where every layer is a potential attack vector (which is what triggered building this)
+  score: 5
+  posted_at: '2026-12-29T17:26:27Z'
+- id: lo-x3dtno
+  parent_id: '0'
+  author: ontouchstart
+  text: |-
+    Not everything is LLM generated rust or TS. Innovation != fashion.
+    https://lobste.rs/s/nwenxs/comparing_parallel_functional_array
+  score: 5
+  posted_at: '2026-12-29T17:44:26Z'
+- id: lo-ghkxqz
+  parent_id: '0'
+  author: andyc
+  text: |-
+    Hm sounds interesting.  I am working on something with some echoes of that
+
+    stateless nodes backed by object storage - I have the whole state of my toy cluster in git, OCI registries, and LVM volumes that are backed up with Restic onto S3-compatible storage (Backblaze).  The state is represented as a Merkle tree -- basically the git data structure, but extended with "foreign stores" as leaves, similar to git annex or git LFS.
+
+    (AFAIK k8s doesn't have analogous property, e.g. the whole state is NOT in etcd)
+
+
+    capability-based kernel - I'm just using Linux, and haven't done anything in this regard.  But I see that a mix of ACLs and capabilities is natural for many distributed systems problems.  Many years ago I spent a week trying to implement Macaroons (bearer tokens that can be attenuated), but I didn't get very far.  It was only like 20% of a solution as far I remember.
+    "core raft" ?  Does Raft refer to the consensus protocol?  I'm not sure how that would fit in to an arm64 kernel?  I decided not to use consensus for my cluster for now -- it is something that can be plugged in pretty transparently.  k8s has etcd with Raft, but as far as I know, self-hosters use k8s without raft.  There is a plain sqlite backend I believe.
+    wasm runtime on bare VPS - I want to make a "virtual" cloud that' independent of the hardware, so I also have multiple VPS systems.  Currently I'm transferring apps back and forth between Linode VPS and Hetzner bare metal (code, config, data).  It basically works, which is nice!  The hard part was getting it automated with all the keys/credentials.
+
+    I see the appeal of WASM, although I see its use more in the control plane (e.g. equivalent of k8s scheduler) rather than in the data plane.  In the data plane right now I just have Debian Linux, podman, etc.
+
+
+    durable-object like stuff - as in Cloudflare durable objects?  I looked at this, and it seems interesting for the control plane.  I am generally not a fan of centralized clouds, but they have apparently released the underlying workerd node runtime as open source.  So at least you can run a single node without Cloudflare.
+
+
+    I actually downloaded the source repos for the 8 or 9 dependencies I have in my VPS node, and counted up all the lines!  It's 10M lines, not counting the Debian base image or the kernel.   The biggest one is actually podman, at 2.5M lines, and 1.6M lines are in podman's vendor/.
+    That is definitely a lot, but to me it doesn't seem quite "insane" that you could cut it down (at least with LLMs).  I am focusing on running apps first (top down) rather than say the kernel (bottom up)
+    My "dream" is to cut all those layers down -- remove all but the bare minimum of podman and systemd, etc.  For example, I believe I can run my single uid containers with bubblewrap, which I think is ~10K lines of code (?).  But for multiple UIDs, i.e. containers that are more like ssh-able images, podman/docker are useful.
+    I'd be interested to hear where you're going with the project.  I am probably working one or two layers up, not touching the kernel, but I see the kernel as one of the weak points.  Actually right now I am using BOTH OS virtualization (podman) and hardware virtualization (QEMU, Firecracker), because OS virtualization isn't secure enough.  It would be nice to have one containment primitive, but that is hard today (if you want application compatibility)
+  score: 1
+  posted_at: '2026-12-29T19:58:37Z'
+- id: lo-r21rrh
+  parent_id: '0'
+  author: mort
+  text: ".. why would you want to add a whole wasm VM between you and the hardware?
+    That's the polar opposite direction of removing layers"
+  score: 2
+  posted_at: '2026-12-29T20:11:44Z'
+- id: lo-49krpc
+  parent_id: '0'
+  author: marcecoll
+  text: I dont consider removing everything but that to be the polar oppsite of removing
+    layers. The wasm is there for several reasons including isolation, common multi
+    language runtime (and some advantages when running the DST stack)
+  score: 2
+  posted_at: '2026-12-29T20:49:33Z'
+- id: lo-dshqou
+  parent_id: '0'
+  author: janiczek
+  text: What are the downsides of getting rid of the abstraction layers? Worse maintainability
+    by humans, increasing dependence on LLMs? (I mean, I guess those would to a degree
+    be there even if you let LLMs write code with the existing abstraction layers,
+    but I imagine the problem would get worse.)
+  score: 3
+  posted_at: '2026-12-29T20:54:29Z'
+- id: lo-r6qsts
+  parent_id: '0'
+  author: conartist6
+  text: |-
+    I don't think the point is to move away from abstractions at all.
+    The point is to remove failed abstractions so that we can go back and build the right ones. When people complain about too many abstractions I think they're usually complaining about failed abstractions, which are then just unneeded layers of indirection: https://fhur.me/posts/2024/thats-not-an-abstraction
+  score: 3
+  posted_at: '2026-12-29T21:03:55Z'
+- id: lo-5bmyk3
+  parent_id: '0'
+  author: serce
+  text: |-
+    I think there are a few layers to it.
+
+    If I asked an LLM to write a complex software project today in pure assembly, I don't think even Astra/Opus would be able to succeed in a reasonable amount of time.
+    And if I did so, the first thing an LLM would do is build some layers of abstraction too. They wouldn't necessarily be more beneficial than the abstractions that exist today. For example, very few projects would probably benefit from running on an OS built from scratch.
+    However, some very specific applications might benefit from a custom abstraction built for their particular use case. So the layer would still exist in some form, it just wouldn't be as generic.
+
+    So, I don't think they'll necessarily need to be completely removed, rather replaced, and maybe I should've named the blog "The next wave of software innovation will come from rebuilding the layers underneath" instead.
+  score: 4
+  posted_at: '2026-12-29T21:10:06Z'
+- id: lo-on5eeq
+  parent_id: '0'
+  author: z3t0
+  text: Brilliant.
+  score: 1
+  posted_at: '2026-12-29T21:18:16Z'
+- id: lo-8zxe8b
+  parent_id: '0'
+  author: zesterer
+  text: I would strongly argue against the assumption that all - or even most - abstractions
+    make maintenance easier for humans. In my experience, 80-90% of software abstractions
+    are self-aggrandising rubbish established before a clear need existed or over-engineered
+    without forethought.
+  score: 2
+  posted_at: '2026-12-29T22:17:22Z'
+- id: lo-3kwz5t
+  parent_id: '0'
+  author: pegasus
+  text: |-
+    This blog raises some very good points. Whole stack of abstractions was put in place to save human time in developing software. Anyone still remembers the original promise of object oriented programming back in the nineties? What's happening now is that "human time" is not a bottleneck anymore, which removes the requirement to have abstractions in the first place. Feels like academics will have to rethink whole approach to software development.
+    Interesting times ahead.
+  score: 2
+  posted_at: '2026-12-29T22:34:19Z'
+- id: lo-drfxfb
+  parent_id: '0'
+  author: motet-a
+  text: Good point, and it’s particularly relevant for Node.js because it can parse
+    TypeScript files nowadays. I’m using this feature on one or two projects since
+    a few weeks and it works great.
+  score: 1
+  posted_at: '2026-12-29T23:05:49Z'
+- id: lo-r9ty5i
+  parent_id: '0'
+  author: twm
+  text: This article conflates abstractions and dependencies. Not all dependencies
+    are abstractions, and replacing or eliminating a dependency doesn't necessarily
+    change the abstraction — for example, the Redis example it gives replaces a function
+    that takes a string and returns a float with another function that takes a string
+    and returns a float. The abstraction is the same!
+  score: 1
+  posted_at: '2026-12-29T23:06:22Z'
+article:
+  url: https://serce.me/posts/2026-12-29-the-next-wave-of-software-innovation-will-come-from-removing-layers
+  title: The next wave of software innovation will come from removing layers
+  fetch_status: success
+  content: "By Sergey Tselovalnikov on 29 December 2026\n\n# The next wave of software
+    innovation will come from removing layers\n\nSince the earliest days of programming,
+    we've faced the challenge of creating larger and larger software systems, and
+    the only way we've managed to get this far is by adding layer upon layer of abstraction.\n\n>
+    Any problem in computer science can be solved with another level of indirection.\n\n—
+    David Wheeler\n\nAs software systems have grown in complexity, and in the pursuit
+    of making writing software easier and cheaper, the number of abstraction layers
+    has only been increasing. It's no surprise that a popular corollary is mentioned
+    just as often.\n\n> … except for the problem of too many levels of indirection.\n\nFundamentally,
+    the need to create ever higher levels of abstraction has always been driven by
+    the limitations of our brains. These abstractions have made innovation possible
+    by helping us to wrangle the complexity. With the advent of AI agents, I expect
+    this dynamic to change and the next wave of software innovation to come from removing
+    layers instead. Let me elaborate.\n\n## The abstractions we build\n\nConsider
+    the application below. In just a few lines of code, we've managed to launch an
+    HTTP endpoint that queries a SQL database and returns the total value of all paid
+    orders for a given customer in Kotlin using the popular Spring Boot framework.\n\n
+    \   @Entity(name = \"orders\")\n    data class Order(@Id val id: Long,\n                     val
+    customerId: Long,\n                     val paid: Boolean,\n                     val
+    total: BigDecimal)\n    \n    interface Orders : JpaRepository<Order, Long> {\n
+    \     fun findByCustomerIdAndPaidTrue(id: Long): List<Order>\n    }\n    \n    @RestController\n
+    \   class OrderController(val orders: Orders) {\n      @GetMapping(\"/total/{id}\")\n
+    \     fun total(@PathVariable id: Long) =\n        orders.findByCustomerIdAndPaidTrue(id)\n
+    \           .sumOf { it.total }\n    }\n\nAn engineer (or an agent) that's given
+    the framework can output a usable application very quickly, yet to fully understand
+    what happens when this code executes, they'd need to understand at least the following:\n\n1.
+    How Spring Data JPA parses `findByCustomerIdAndPaidTrue` and derives a query from
+    the method name.\n2. How Hibernate, the underlying ORM, translates that query
+    into SQL and maps the resulting rows back to objects.\n3. How Spring MVC interprets
+    the annotations to route HTTP requests and serialise the return values into HTTP
+    responses.\n\nYet the layers of abstraction don't stop there. We can zoom in on
+    the HTTP protocol and the underlying network communication, the JVM and the way
+    it (JIT)compiles the bytecode produced by the Kotlin compiler, which system calls
+    the app makes to do IO and how it interacts with the operating system.\n\nThen
+    there is a whole separate database world, from the way the SQL query is executed
+    through JDBC to how the database's query optimiser chooses an execution plan,
+    which can be traced all the way down to the individual disk reads it'll perform.\n\n_The
+    \"Nebraska\" tower of abstractions_\n\nAbstractions do more than reduce the amount
+    of code that needs to be written. They also provide a consistent interface to
+    different underlying implementations, making it possible to use the same code
+    to interface with all of them.\n\nThat's especially valuable as it removes the
+    need to learn a new set of APIs when learning a new technology. For example, the
+    Spring app above can run on multiple operating systems, use many different databases,
+    and even have its HTTP server swapped out without changing the application code.\n\nYet,
+    abstractions don't come for free as they naturally hide a lot of the information
+    and are rarely perfectly tailored to one's precise needs.\n\n## The abstractions
+    we can now remove\n\nEach level of abstraction comes with a trade-off, and only
+    some trade-offs are worth accepting. A layer of abstraction can not only hurt
+    performance but also hide a number of capabilities, as it often provides a common
+    interface to multiple underlying implementations, reducing that interface to the
+    lowest common denominator. In the Spring example above, using a generic ORM can
+    hide features specific to a particular database, and using a cross-platform runtime
+    can limit our access to OS-specific APIs.\n\nAvoiding the abstractions and (re)building
+    the applications from the lower-level primitives to tailor them to the usecase
+    is nothing new. Exceptional engineers have been able to do it for a long time,
+    producing exceptional products. However, the cost of building a typical project
+    this way would also be exceptionally high.\n\nToday with AI agents, the balance
+    of this previously stable trade-off is changing quite rapidly. Where previously
+    it made pragmatic sense to use a higher-level abstraction, AI now allows us to
+    skip it or build an alternative, tailored, abstraction very cheaply.\n\nWe're
+    already starting to see some abstractions used less and less. For a while now,
+    engineers have been replacing large third-party libraries with much smaller pieces
+    of code tailored to the project's needs, and examples like [this one from Redis](https://github.com/redis/redis/pull/14661)
+    are pretty much commonplace. But now there is an increasing number of stories
+    out there of entire runtime layers being removed – GitHub [migrated Copilot runtime
+    from Node to Rust](https://blog.github.com/ai-and-ml/generative-ai/migrating-the-github-copilot-runtime-to-rust-using-copilot/),
+    then Discord went down a similar path with [Project Phoenix](https://x.com/discord/status/2131136827193229591),
+    and even Bazel has announced plans to [gradually move from Java to Rust](https://github.com/bazelbuild/bazel/issues/32824).\n\nEven
+    more interestingly, [Amazon engineers](https://www.amazon.science/blog/trusting-the-bytes-automated-formal-verification-at-the-machine-code-level)
+    built cryptographic primitives directly in assembly while formally proving their
+    correctness, which made some optimisations possible that would be incredibly hard
+    to implement otherwise.\n\n## What's next\n\nIn 2027, I do expect to see even
+    more established projects start reconsidering the layers of abstraction they've
+    been accumulating over the years, and the rising cost of compute might further
+    accelerate this movement.\n\nIt's still unclear to me, though, how far down the
+    abstraction stack most applications will go. While many applications could benefit
+    from replacing heavy third-party libraries with much smaller snippets of code
+    or even replacing an entire runtime, it's unlikely that many would gain much from
+    going all the way down to assembly or running on a custom OS – the further down
+    the stack we go, the more generic the established abstractions become.\n\nThose
+    that can benefit, however, will push the boundaries of what's possible. And now
+    that the trade-offs have changed, that's where I expect the next wave of software
+    innovation to come from.\n\n## Discuss on\n\n- [Lobsters](https://lobste.rs/s/ohjgm2/next_wave_software_innovation_will_come)\n\n##
+    Subscribe\n\nIf you liked this post, consider subscribing – I'll be sending an
+    email every time I publish a new post, or [sharing it on Hacker News](https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fserce.me%2Fposts%2F2026-12-29-the-next-wave-of-software-innovation-will-come-from-removing-layers&t=The%20next%20wave%20of%20software%20innovation%20will%20come%20from%20removing%20layers).\n\nOr,
+    subscribe with [RSS](/feed.xml)."
+  error:
+  fetched_at: '2026-12-29T23:12:40Z'
+archived_at: '2026-12-29T23:12:40Z'

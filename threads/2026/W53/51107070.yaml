@@ -1,0 +1,261 @@
+---
+post:
+  id: '51107070'
+  title: The First Collisions for MD5 + SHA-1 and MD5 + SHA-0
+  url: https://github.com/kpdyer/dualcoll
+  hn_url: https://news.ycombinator.com/item?id=51107070
+  score: 120
+  author: ''
+  posted_at: '2026-12-29T17:38:47Z'
+  fetched_at: '2026-12-29T23:12:37Z'
+  article_url: https://github.com/kpdyer/dualcoll
+  article_fetch_status: success
+  article_fetched_at: '2026-12-29T23:12:37Z'
+  raw_comment_count: 13
+comments:
+- id: '51107511'
+  parent_id: '51107070'
+  author: tptacek
+  text: 'Fun fact: TLS 1.0 actually did combine MD5 and SHA1 (one of Paul Kocher&#x27;s
+    contributions to the protocol).'
+  score: 0
+  posted_at: '2026-12-29T18:09:05Z'
+- id: '51107551'
+  parent_id: '51107070'
+  author: perching_aix
+  text: Would throwing CRC into the mix be doable cheaply or is that a big complication?
+    Or other older ones that are also broken?<p>CRC-32 + MD5 + SHA1 is the usual combo
+    for integrity verification in my impression (with SHA-256 and&#x2F;or SHA-512
+    sometimes depending).
+  score: 0
+  posted_at: '2026-12-29T18:11:45Z'
+- id: '51107663'
+  parent_id: '51107070'
+  author: orlp
+  text: This works by first doing the hard part (a SHA-1 collision, can be off-the
+    shelf), which collapses the SHA-1 inner state for both inputs. From there it extends
+    both inputs by an identical suffix, which preserves the SHA-1 collision. This
+    identical suffix is cleverly chosen so that MD5 also collides.<p>Still clever,
+    but far easier than colliding both at once directly, making the complexity more
+    like m + n rather than m * n.
+  score: 0
+  posted_at: '2026-12-29T18:20:41Z'
+- id: '51107749'
+  parent_id: '51107551'
+  author: JoshTriplett
+  text: 'I would be shocked if it would take any substantive effort to make it a CRC-32
+    collision as well.<p>But also: why would you <i>combine</i> any of those three,
+    rather than ejecting all of them and using something still considered secure?
+    Once you have SHA-256 or SHA-512, there&#x27;s no point in having any of the three
+    insecure hashes.'
+  score: 0
+  posted_at: '2026-12-29T18:27:48Z'
+- id: '51107773'
+  parent_id: '51107070'
+  author: mjuarez
+  text: I&#x27;d be curious to know if this type of attack can be extended to SHA-256
+    or SHA-512.<p>We used a variation of this 10+ years ago, concatenating SHA-512
+    and SHA-1 to build a unique reference, if I remember correctly.  To my knowledge,
+    we never had any issues with it.  I was absolutely certain that no one could ever
+    generate any input that would cause a collision with that construct.  I guess
+    I&#x27;m not so sure about that anymore.
+  score: 0
+  posted_at: '2026-12-29T18:29:37Z'
+- id: '51107904'
+  parent_id: '51107551'
+  author: AlotOfReading
+  text: CRCs are designed for efficient bit error detection, not cryptographic attacks.
+    Even if they weren&#x27;t algebraically solveable you&#x27;d only get a few extra
+    bits at most out of it. If you have cryptographic hashes they become fairly redundant.
+    I&#x27;m not sure why you wouldn&#x27;t just use a single modern hash.
+  score: 0
+  posted_at: '2026-12-29T18:39:09Z'
+- id: '51107957'
+  parent_id: '51107773'
+  author: woodruffw
+  text: My understanding is that the technique here presupposes two digest functions
+    that are already not collision resistant, so reusing it for SHA-256 (e.g. in a
+    scheme that combines SHA-256 with SHA-1) first requires a known collision for
+    SHA-256.<p>(In other words, the result here doesn’t pose a risk to SHA-256.)
+  score: 0
+  posted_at: '2026-12-29T18:43:07Z'
+- id: '51108177'
+  parent_id: '51107749'
+  author: tptacek
+  text: "(Which is exactly why TLS 1.2 doesn&#x27;t do a hash cascade anymore.)"
+  score: 0
+  posted_at: '2026-12-29T19:00:16Z'
+- id: '51109198'
+  parent_id: '51107749'
+  author: perching_aix
+  text: 'For the same reason this post made the front page: the expectation that multiple
+    different hashes colliding at the same time would be way less probable than just
+    one.<p>It&#x27;s also more an observation than some choice. I frequently see these
+    together at the same time, at least from memory. Cannot cite specific examples
+    though.'
+  score: 0
+  posted_at: '2026-12-29T20:09:30Z'
+- id: '51109268'
+  parent_id: '51107070'
+  author: userbinator
+  text: The inclusion of SHA-0 seems unnecessary, because to a first approximation,
+    no one cares about SHA-0 (neither MD4, where collisions can be found trivially.)
+    If I&#x27;m understanding this correctly, the interesting part here is how relatively
+    easy MD5 collisions are to compute, such that they can be done <i>to cancel out
+    the SHA difference</i> in a small number of blocks.
+  score: 0
+  posted_at: '2026-12-29T20:14:21Z'
+- id: '51109805'
+  parent_id: '51107551'
+  author: nneonneo
+  text: CRC-32 isn&#x27;t cryptographically safe. However, because of the linearity
+    of CRC-32, if two same-length prefixes A and B have different CRC-32 values, then
+    adding any common suffix will still produce different CRC-32 values (i.e. crc(A
+    + C) != crc(B + C) if crc(A) != crc(B) and A, B are the same length).<p>Because
+    the published SHA-1 collision prefix has different CRC-32 values, it can&#x27;t
+    be trivially length-extended to create a CRC-32+{MD5,SHA-1} multi-collision. Creating
+    a new SHA-1 collision prefix requires a decent amount of compute, and the existing
+    method is unlikely to produce a CRC-32 collision without tweaking.<p>That said,
+    while adding CRC-32 cheaply defends against the specific SHAttered collision prefix,
+    it&#x27;s not a secure solution in general because it&#x27;s trivial to forge
+    CRC-32 values; you&#x27;d be better served by moving entirely to a better cryptographic
+    hash function instead.
+  score: 0
+  posted_at: '2026-12-29T20:53:52Z'
+- id: '51110136'
+  parent_id: '51107904'
+  author: senderista
+  text: 'More generally: checksums are not designed to ensure uniqueness (to cryptographic
+    standards or otherwise). There is nothing broken about a checksum that collides
+    across many inputs, as long as none of those inputs are within small (up to k)
+    Hamming distance. If you don&#x27;t need uniqueness, just (bounded) corruption
+    detection, then checksums are a nice win over collision-resistant hashes in space
+    and time.'
+  score: 0
+  posted_at: '2026-12-29T21:16:36Z'
+- id: '51111611'
+  parent_id: '51109268'
+  author: kpdyer
+  text: 'Author here. I agree that MD5 + SHA-1 is the more interesting result.<p>However,
+    in this attack we start with a block-aligned message pair that already collides
+    in SHA, so the shared suffix cancels the MD5 state difference while keeping SHA
+    equal. Prior full MD5&#x2F;MD4 collision attacks put different bytes in each message,
+    which in this setting would break the SHA collision. Cancelling a difference using
+    identical blocks relies on a strategy that appears to be specific to MD5. That
+    is, given SHA-1(m) == SHA-1(m*), we construct a suffix s such that MD5(m || s)
+    == MD5(m* || s) (and SHA-1(m || s) == SHA-1(m* || s)). The constraint that the
+    suffix must be identical for both messages makes the task a lot harder than a
+    normal collision search.<p>What I find surprising is that even though this is
+    practical for SHA-0 || MD5, I don&#x27;t think there is an easy way to do this
+    for SHA-0 || MD4, even though ordinary MD4 collisions are much easier to find
+    than MD5. The best known approach, Joux&#x27;s multicollision attack, still costs
+    64 SHA collisions plus ~2^64 MD4 evaluations.<p>With that being said: SHA-0 was
+    included because it makes the full end-to-end attack easy to test, while using
+    existing SHA-1 collisions like SHAttered was more of a party trick that also shows
+    this works when the prefixes aren&#x27;t under our control.'
+  score: 0
+  posted_at: '2026-12-29T23:06:31Z'
+article:
+  url: https://github.com/kpdyer/dualcoll
+  title: 'GitHub - kpdyer/dualcoll: The First Collisions for MD5 + SHA-1 and MD5 +
+    SHA-0 · GitHub'
+  fetch_status: success
+  content: |-
+    ## Latest commit
+
+    ## History
+
+    ## Folders and files
+
+    ## Repository files navigation
+
+    # The First Collisions for MD5 + SHA-1 and MD5 + SHA-0
+
+    This repository contains message pairs that collide simultaneously under MD5 and SHA-1 or under MD5 and SHA-0. To our knowledge, these are the first simultaneous collisions for these hash pairs and the first demonstrated identical-suffix collisions for MD5.
+
+    Paper (PDF) · BibTeX · Usage
+
+    ## Results
+
+    - MD5 + SHA-1: We extend published SHA-1 collision pairs, including the complete 2017 SHAttered PDFs, to collide under MD5 too. Extending the PDFs takes under 20 s on 16 CPU cores, keeps them valid, and requires no additional SHA-1 collision search (colliding a fresh SHA-1 prefix still requires one full-state SHA-1 collision first).
+
+    - MD5 + SHA-0: We generate valid colliding PDFs from scratch on 16 CPU cores in under two minutes, finding both component collisions.
+
+    - Multicollision: We construct 1,024 distinct files sharing one MD5 and one SHA-0 digest.
+
+    The extended SHAttered PDFs have matching MD5 and SHA-1 digests:
+
+    ## Background
+
+    After early cryptanalysis exposed weaknesses in MD5 (den Boer and Bosselaers, 1994; Dobbertin, 1996), protocols such as TLS 1.0 (RFC 2246) and TLS 1.1 (RFC 4346) combined MD5 and SHA-1 when hashing handshake transcripts. The goal was that even if one hash function failed, an attacker still could not construct two inputs that collided in both functions simultaneously. Researchers later demonstrated full collisions for MD5 in 2004 (Wang et al., 2004; Wang and Yu, 2005) and for SHA-1 in 2017 with SHAttered (Stevens et al., 2017), yet no pair of messages colliding in both hashes at once had been produced. In TLS 1.0 and 1.1 (deprecated in RFC 8996), handshake transcripts mix fresh random nonces, so colliding a live session would still require a fresh chosen-prefix SHA-1 collision plus room for a shared suffix.
+
+    A natural first idea is to start with a known SHA-1 collision and run an MD5 collision attack after it. That fails because both hashes process a file in 64-byte blocks and update a running internal state, while standard MD5 collision attacks place different bytes into the two files. As soon as the two files diverge again to collide MD5, SHA-1's internal state diverges too and the SHA-1 collision is lost. Earlier theoretical combiner attacks worked around this by chaining 60 to 64 separate SHA-1 collisions to generate a large set of SHA-1-colliding candidates (Joux, 2004; Mendel, Rechberger, and Schläffer, 2009), requiring roughly 60 times the compute of a single SHA-1 collision.
+
+    ## How our attack works
+
+    We preserve the SHA collision by starting from a single equal-length, 64-byte-aligned SHA-1 (or SHA-0) collision, such as SHAttered, and appending only identical bytes to both files from that point on. Because SHA's internal state already matches in both files, feeding them identical 64-byte blocks keeps their SHA states equal automatically. After that prefix, however, MD5 is still in two different 128-bit states, so our shared suffix must eliminate that chaining-value difference on its own. MD5 stores its state as four 32-bit words and adds each block's compression output onto them (RFC 1321), so each shared block adds its output difference to the difference between the two MD5 states. Eliminating an arbitrary 128-bit difference in a single block is infeasible, so we cancel it step by step across roughly 50 shared near-collision blocks using reachable output differences from a precomputed lookup table.
+
+    To build each block, we use a SAT solver (Mironov and Zhang, 2006; Biere et al., 2020) to align both MD5 runs so they differ in only the top bit of each 32-bit word (den Boer and Bosselaers, 1994), while leaving other bits in the block free to vary. We then sweep those free bits using message tunneling (Klíma, 2006) until the block produces any remaining target difference in our sum. Because 32-bit addition commutes, we can match those target differences in whatever order they appear, completing all ~50 blocks in 2^31.5 to 2^33.2 MD5 evaluations. Once the final difference is cancelled, the two MD5 states match as well, and any shared bytes appended afterward preserve both collisions.
+
+    ## Comparison with earlier work
+
+    ## Examples
+
+      
+
+    - Fresh SHA-0 PDFs: doc_a.pdf and doc_b.pdf are 191 KB each. They were generated in 101.56 s on 16 CPU cores, with no GPU, using a JPEG comment-length jump that encloses the shared MD5 suffix with zero trailing bytes inside the embedded JPEG stream.
+
+    - SHA-0 multicollision: chain_1024.json is 80 KB and was generated in 600.75 s on 16 CPU cores (make multicollision writes fresh runs to output/chain_1024.json). Its 10 chained stages yield 1,024 distinct 34 KB files with identical MD5 and SHA-0 digests.
+
+    - Published collision upgrades: SHAttered PDFs: shattered-md5-1.pdf and shattered-md5-2.pdf. SHAttered prefix: shattered_a.bin and shattered_b.bin. Shambles chosen-prefix pair: shambles_a.bin and shambles_b.bin. Joux et al. 2004 / Biham et al. 2005 pair: joux_a.bin and joux_b.bin. Wang, Yu, and Yin 2005 pair: wyy_a.bin and wyy_b.bin.
+
+    - SHAttered PDFs: shattered-md5-1.pdf and shattered-md5-2.pdf.
+
+    - SHAttered prefix: shattered_a.bin and shattered_b.bin.
+
+    - Shambles chosen-prefix pair: shambles_a.bin and shambles_b.bin.
+
+    - Joux et al. 2004 / Biham et al. 2005 pair: joux_a.bin and joux_b.bin.
+
+    - Wang, Yu, and Yin 2005 pair: wyy_a.bin and wyy_b.bin.
+
+    ## Usage
+
+    Verify all committed collision pairs and all 1,024 multicollision messages (Python 3 + Poppler, no compilation needed; run python3 -B scripts/verify.py --no-poppler if Poppler is not installed):
+
+    make verify
+
+    Build Kissat, the C++17 solvers, and lookup tables on first run, then generate fresh colliding MD5 || SHA-0 PDFs in output/doc_a.pdf and output/doc_b.pdf (pass NPROCS=8 to cap threads):
+
+    make pdfs
+
+    Merge any equal-length, 64-byte-aligned colliding prefix pair under an identical MD5 suffix:
+
+    make all tables python3 -B scripts/merge_identical_suffix.py --prefix-a A.bin --prefix-b B.bin --other-hash sha1
+
+    ## Acknowledgments and license
+
+    AI assistants contributed to the C++ and Python implementation, diagrams, numerical checks, and editing. Released under the MIT License (LICENSE); vendored Kissat carries its own MIT notice (vendor/kissat/LICENSE).
+
+    ## About
+
+    The First Collisions for MD5 + SHA-1 and MD5 + SHA-0
+
+    ### Topics
+
+    ### Resources
+
+    ### Stars
+
+    ### Watchers
+
+    ### Forks
+
+    ## Releases
+
+    ## Packages
+
+    ## Contributors
+  error:
+  fetched_at: '2026-12-29T23:12:37Z'
+archived_at: '2026-12-29T23:12:39Z'

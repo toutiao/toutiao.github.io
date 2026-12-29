@@ -1,0 +1,263 @@
+---
+post:
+  id: '51109304'
+  title: 'ConfusedTCP: Linux remote kernel memory corruption on default configuration'
+  url: https://www.openwall.com/lists/oss-security/2026/12/29/9
+  hn_url: https://news.ycombinator.com/item?id=51109304
+  score: 111
+  author: ''
+  posted_at: '2026-12-29T20:17:47Z'
+  fetched_at: '2026-12-29T23:12:37Z'
+  article_url: https://www.openwall.com/lists/oss-security/2026/12/29/9
+  article_fetch_status: success
+  article_fetched_at: '2026-12-29T23:12:37Z'
+  raw_comment_count: 16
+comments:
+- id: '51109393'
+  parent_id: '51109304'
+  author: agusnicco
+  text: 'The writeup: <a href="https:&#x2F;&#x2F;agus.red&#x2F;ConfusedTCP" rel="nofollow">https:&#x2F;&#x2F;agus.red&#x2F;ConfusedTCP</a>'
+  score: 0
+  posted_at: '2026-12-29T20:24:29Z'
+- id: '51109588'
+  parent_id: '51109304'
+  author: jwilk
+  text: Beware the iptables command is mangled in the mailing list archive (because
+    part of it looked like an e-mail address). The correct command is:<p><pre><code>  sudo
+    iptables -I INPUT ! -i lo -p icmp --icmp-type destination-unreachable -m u32 --u32
+    &quot;0&gt;&gt;22&amp;0x3C@20=0x7f000006&quot; -j DROP</code></pre>
+  score: 0
+  posted_at: '2026-12-29T20:36:28Z'
+- id: '51109589'
+  parent_id: '51109304'
+  author: grey-area
+  text: 'I’m a little confused by vulnerabilities like this which come out after a
+    patch in the Linux kernel. Are people watching kernel releases now and working
+    out which vulnerabilities were fixed and then announcing them, or is it more the
+    reporter waiting to disclose after release of at least one patch?<p>Blast radius:
+    Universal is therefore incorrect. 7.4 is not affected as it says later on.<p>Another
+    ipv6 bug, ugh.'
+  score: 0
+  posted_at: '2026-12-29T20:36:36Z'
+- id: '51109623'
+  parent_id: '51109304'
+  author: wahern
+  text: OpenBSD removed the ability to use IPv4 from IPv6 sockets. I don&#x27;t remember
+    if there were any specific vulnerabilities at the time. It&#x27;s typical of OpenBSD
+    to preemptively remove features like that when they conclude they&#x27;re misguided
+    crutches that promote poor patterns (or steer people away from better patterns)
+    and otherwise make for unnecessary complexity in the kernel or component implementing
+    the feature.
+  score: 0
+  posted_at: '2026-12-29T20:39:16Z'
+- id: '51109790'
+  parent_id: '51109589'
+  author: layer8
+  text: The latter in this case. As noted in TFA, the vulnerability was discovered
+    by OP.
+  score: 0
+  posted_at: '2026-12-29T20:52:40Z'
+- id: '51110014'
+  parent_id: '51109304'
+  author: snvzz
+  text: |-
+    &gt;A patch is not available for the stable branches 6.12, 6.6 and 6.1 as of
+    2026-12-29.<p>Way to ruin many a sysadmin&#x27;s turn of the year vacation.
+  score: 0
+  posted_at: '2026-12-29T21:07:30Z'
+- id: '51110161'
+  parent_id: '51109790'
+  author: grey-area
+  text: Thanks, I only later got to the timeline, which is here near the end for those
+    interested, discovered 2026-12-04 based on another patch, submitted 2026-12-06
+    and fixed 2026-12-20, quick turnaround!<p><a href="https:&#x2F;&#x2F;agus.red&#x2F;ConfusedTCP#timeline"
+    rel="nofollow">https:&#x2F;&#x2F;agus.red&#x2F;ConfusedTCP#timeline</a><p>This
+    kind of bug is where the very slow patch rate of Linux distributions just isn&#x27;t
+    up to scratch with the flood of CVEs, the kernel is now patched, but many distros
+    are not, and who knows when Ubuntu will get round to it. Last I looked there were
+    hundreds left open or unclassified in Ubuntu.
+  score: 0
+  posted_at: '2026-12-29T21:18:10Z'
+- id: '51110277'
+  parent_id: '51110161'
+  author: layer8
+  text: At least you can mitigate it by system configuration on affected kernels.
+  score: 0
+  posted_at: '2026-12-29T21:25:30Z'
+- id: '51110376'
+  parent_id: '51110277'
+  author: grey-area
+  text: yes true, but to keep up with the flood of cves by trying to apply mitigations
+    because the patching is so slow is like a full time job!<p>I&#x27;m trying to
+    slowly move to a very cut-down but up to date kernel instead, we don&#x27;t need
+    most of linux on servers anyway IMO. Had been using Ubuntu (terrible choice I
+    know) and the speed of updates is just painful at this point.
+  score: 0
+  posted_at: '2026-12-29T21:30:58Z'
+- id: '51110776'
+  parent_id: '51110014'
+  author: cotillion
+  text: At this point, if you can&#x27;t push a firewall rule to all your linux boxes
+    easily you&#x27;re already pned. This was a fairly nice one.<p>The reboot can
+    wait until next year.
+  score: 0
+  posted_at: '2026-12-29T21:58:50Z'
+- id: '51110829'
+  parent_id: '51109589'
+  author: Joel_Mckay
+  text: Most distros will publish the CVE patch status on the web:<p><a href="https:&#x2F;&#x2F;security-tracker.debian.org&#x2F;tracker&#x2F;source-package&#x2F;linux"
+    rel="nofollow">https:&#x2F;&#x2F;security-tracker.debian.org&#x2F;tracker&#x2F;source-package&#x2F;l...</a><p><a
+    href="https:&#x2F;&#x2F;ubuntu.com&#x2F;security&#x2F;CVE-2026-157840" rel="nofollow">https:&#x2F;&#x2F;ubuntu.com&#x2F;security&#x2F;CVE-2026-157840</a><p><a
+    href="https:&#x2F;&#x2F;access.redhat.com&#x2F;security&#x2F;cve&#x2F;cve-2026-157840"
+    rel="nofollow">https:&#x2F;&#x2F;access.redhat.com&#x2F;security&#x2F;cve&#x2F;cve-2026-157840</a><p>Or
+    allow status checks within the OS CLI:<p>Debian:<p>sudo apt install -y debsecan<p>debsecan
+    --suite $(lsb_release -cs)  | grep &#x27;CVE-2026-157840&#x27;<p>Ubuntu:<p>pro
+    fix CVE-2026-145930 --dry-run<p>pro fix CVE-2026-157840 --dry-run<p>Redhat:<p>dnf
+    check-update --cve CVE-2026-145930<p>dnf check-update --cve CVE-2026-157840<p>In
+    general, the drama will continue until the kernel is brought up to date. This
+    has happened before, as when a new class of exploit becomes common knowledge the
+    bug count spikes for a year or so. =3
+  score: 0
+  posted_at: '2026-12-29T22:03:38Z'
+- id: '51111126'
+  parent_id: '51109588'
+  author: p_okafor
+  text: If you paste that onto a host running containers, INPUT only covers the current
+    network namespace. Containers with their own reachable IPv4 address need it too.
+  score: 0
+  posted_at: '2026-12-29T22:25:46Z'
+- id: '51111205'
+  parent_id: '51110014'
+  author: __bjoernd
+  text: "+1. Other researchers at least wait for LTS kernels to be patched. OP prefers
+    to be posing. In a world of LLMs security research no longer is about being the
+    best, but about making most noise."
+  score: 0
+  posted_at: '2026-12-29T22:31:40Z'
+- id: '51111206'
+  parent_id: '51110829'
+  author: grey-area
+  text: Thanks for that, as usual Ubuntu hasn&#x27;t even started thinking about patching
+    it.
+  score: 0
+  posted_at: '2026-12-29T22:31:45Z'
+- id: '51111284'
+  parent_id: '51109623'
+  author: Quekid5
+  text: Yeah, their security stance has proved quite wise in terms of security. OTOH
+    compatibility is a huge driver of adoption, so it&#x27;s a catch 22 of sorts.
+    (Or at least &#x27;was&#x27;... it seems most hardware vendors don&#x27;t see
+    drivers as a major driver of adoption these days, so most stuff just works.)<p>Ultimately,
+    I think desktop OS&#x27;es will <i>have</i> to be capability-based to regain any
+    sort of control of our own computers... but that seems unlikely.
+  score: 0
+  posted_at: '2026-12-29T22:38:21Z'
+- id: '51111514'
+  parent_id: '51111205'
+  author: agusnicco
+  text: I wait until the kernel CNA makes the announcement first. Once they announce
+    the vulnerability themselves, I post to oss-security. I wrote the fix so it would
+    apply to every supported stable kernel, that is as much as I can do to get it
+    fixed ASAP on LTS kernels.
+  score: 0
+  posted_at: '2026-12-29T22:58:07Z'
+article:
+  url: https://www.openwall.com/lists/oss-security/2026/12/29/9
+  title: 'oss-security - CVE-2026-157840 "ConfusedTCP": Linux remote kernel memory
+    corruption on default configuration from v3.6 (2012-09-30) to v7.4'
+  fetch_status: success
+  content: "| [![Openwall](/logo.png)](/) | |\n\n| \n\n| [Follow @Openwall on Twitter
+    for new release announcements and other news](https://twitter.com/openwall) |\n\n
+    |\n\n[[\\<prev]](8) [[next\\>]](10) [[thread-next\\>]](11) [[day]](.) [[month]](..)
+    [[year]](../..) [[list]](../../..)\n\n    Message-ID: <20261229190159.61446-1-juanagusnicco@gmail.com>\n
+    \   Date: Tue, 29 Dec 2026 14:01:59 -0500\n    From: Juan Agustin Niccolini <juanagusnicco@...il.com>\n
+    \   To: oss-security@...ts.openwall.com\n    Subject: CVE-2026-157840 \"ConfusedTCP\":
+    Linux remote kernel memory corruption on default configuration from v3.6 (2012-09-30)
+    to v7.4\n    \n    Hello everyone,\n    \n    I am writing to inform you about
+    CVE-2026-157840, \"ConfusedTCP\", a flaw\n    in the Linux IP/TCP stack that allows
+    a remote unauthenticated attacker\n    to trigger an out-of-bounds read of a value
+    that the kernel uses as a\n    pointer for an increment.\n    \n    Servers that
+    support both IPv4 and IPv6 are vulnerable. The flaw is\n    remotely reachable
+    in three different ways, one on any configuration,\n    one on default configuration,
+    and another one in a special case. None of\n    them require a race condition
+    but the first two need an attacker to\n    guess a value, which they can do remotely.
+    A remote kernel panic was\n    achieved on production conditions and remote code
+    execution was achieved\n    under laboratory conditions.\n    \n    Affected versions\n
+    \   -----------------\n    Introduced in v2.6.12-rc2 or earlier (2005-04-16) with
+    commit 1da177e4c3f4\n    Fixed in v7.4 (2026-12-20) with commit 10d1066aa67c\n
+    \   \n    A fix has also been released in the following stable versions: 7.3.11,\n
+    \   6.18.71\n    \n    Source: kernel.org CNA -[https://lore.kernel.org/linux-cve-announce/2026122913-CVE-2026-157840-a1f1@gregkh/](https://lore.kernel.org/linux-cve-announce/2026122913-CVE-2026-157840-a1f1@gregkh/)Remote
+    kernel memory corruption became possible in v3.6 (2012-09-30).\n    \n    A patch
+    is not available for the stable branches 6.12, 6.6 and 6.1 as of\n    2026-12-29.\n
+    \   \n    Mitigation\n    ----------\n    The two default configuration attack
+    methods involve an ICMPv4 error\n    that quotes a packet sent from 127.0.0.6
+    to 127.0.0.6. While such packet\n    is valid, a legitimate client will never
+    send it. Block it:\n    \n        sudo iptables -I INPUT ! -i lo -p icmp --icmp-type
+    destination-unreachable -m u32 --u32 \"0>>22&0x3C@...0x7f000006\" -j DROP\n    \n
+    \   This does not protect L2TP tunnels over UDP/IPv6 that were created\n    without
+    a peer port. If using those, run:\n    \n        sudo sysctl -w net.ipv4.ip_no_pmtu_disc=2\n
+    \   \n    It blocks all three attacks but it turns off IPv4 path MTU discovery,\n
+    \   which can reduce performance or hang connections on some network paths.\n
+    \   \n    Note that both commands apply only to the network namespace where they\n
+    \   are run, so containers with their own reachable IPv4 address need them\n    too.
+    Neither survives a reboot.\n    \n    Source:[https://agus.red/ConfusedTCP#mitigation](https://agus.red/ConfusedTCP#mitigation)Impact\n
+    \   ------\n    A remote attacker first brute forces a hash collision or a SYN
+    cookie of\n    a v4mapped address. The first one takes 2^32 attempts (1.2 TB of\n
+    \   traffic) and the second one 2^29 guesses (40 GB of traffic). Speed\n    depends
+    on how many guesses the network and the server can handle per\n    unit of time.
+    On a VM with 4 vCPUs, running an nginx server and Ubuntu\n    24.04, the SYN cookie
+    remote attack took 48 minutes to guess a cookie\n    and cause memory corruption
+    that panicked the kernel. If the server runs\n    an L2TP tunnel over UDP/IPv6
+    bound to :: (non-default), the attack is\n    deterministic from the start and
+    needs no guessing.\n    \n    If the attacker finds a hash collision they can
+    cause memory corruption\n    deterministically and repeatedly until the server
+    reboots or panics, and\n    resets the hashing keys. The value read out of bounds
+    is used as a\n    pointer for a per-CPU statistics increment.\n    \n    The minimum
+    an attacker can achieve is a kernel panic, and the maximum\n    is code execution,
+    but that requires a way past KASLR that the bug does\n    not provide directly.\n
+    \   \n    For a detailed explanation of how each remote attack works, see:[https://agus.red/ConfusedTCP#exploiting](https://agus.red/ConfusedTCP#exploiting)Remote
+    code execution\n    ---------------------\n    RCE was achieved under these conditions:\n
+    \   - Kernel: 6.12.118+deb13-cloud-amd64\n    - Configuration: default except
+    for KASLR, which was disabled.\n    - Server: a Go server on port 8080.\n    \n
+    \   The remote attacker was another machine in the same datacenter. It took\n
+    \   80 minutes to exploit the primitive to overwrite core_pattern with an\n    attacker
+    chosen command. core_pattern sets where core dumps go. If it\n    starts with
+    a pipe, the kernel runs the rest as a command, as root, the\n    next time a program
+    crashes and dumps core.\n    \n    The exploit was given a hash collision for
+    free, before the attack\n    started. The guessing oracle was tested separately,
+    it took an average\n    of 16.1 hours per server (n=6) to guess and detect a hash
+    collision\n    remotely.\n    \n    The SYN cookie route is the fastest for a
+    crash and the hash collision\n    route is the only realistic one for code execution
+    since it has an\n    oracle that does not rely on crashing the kernel and the
+    attacker can\n    use the colliding tuple as many times as they want until reboot.\n
+    \   \n    Bug summary\n    -----------\n    A type confusion flaw was found in
+    the Linux kernel's TCP/IP stack. The\n    code that handles IPv4 ICMP errors does
+    not check whether the socket it\n    finds is communicating over IPv6. By sending
+    a forged \"fragmentation\n    needed\" error that quotes 127.0.0.6, the placeholder
+    that the kernel\n    stores in the IPv4 address fields of IPv6 connections, a
+    remote attacker\n    can cause an IPv4 route to be saved in an IPv6 socket. For
+    the kernel to\n    find such a socket, the attacker must first find a hash collision
+    or\n    guess a SYN cookie, except for certain L2TP tunnels, which need neither.\n
+    \   \n    The next time that socket sends a packet, the IPv6 code treats the saved\n
+    \   route as an IPv6 route, which is a larger structure, and reads a pointer\n
+    \   out of bounds. The kernel follows that pointer to find a per-CPU\n    statistics
+    counter and increments it. This corrupts kernel memory, which\n    can lead to
+    a kernel panic or, potentially, remote code execution.\n    \n    For an accessible
+    and detailed explanation of the bug, see:[https://agus.red/ConfusedTCP#bug](https://agus.red/ConfusedTCP#bug)Proof
+    of Concept\n    ----------------\n    A proof of concept is not yet provided and
+    the RCE technique is not yet\n    described because a patch is not available for
+    the stable branches 6.12,\n    6.6 and 6.1 as of 2026-12-29.\n    \n    Credit\n
+    \   ------\n    Discovered by: Hyunwoo Kim (syncookie route) and Juan Agustin
+    Niccolini\n    (hash collision route and L2TP route)\n    Fixed by: Juan Agustin
+    Niccolini\n    \n    Thanks to Willem de Bruijn for reviewing the patch.\n    \n
+    \   Further references\n    ------------------\n    For a detailed technical writeup,
+    see:[https://agus.red/ConfusedTCP](https://agus.red/ConfusedTCP)CVE.org entry
+    for the CVE:[https://www.cve.org/CVERecord?id=CVE-2026-157840](https://www.cve.org/CVERecord?id=CVE-2026-157840)The
+    fix is available here:[https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=10d1066aa67c856816581a4c474dc57db092078e](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=10d1066aa67c856816581a4c474dc57db092078e)I
+    am happy to answer any questions. You may reply to this email or\n    email in
+    private if preferred.\n    \n    Best,\n    Juan Agustin Niccolini\n    juanagusnicco@...il.com[https://agus.red](https://agus.red)\n\n[Powered
+    by blists](https://www.openwall.com/blists/) - [more mailing lists](https://lists.openwall.net)\n\nPlease
+    check out the[Open Source Software Security Wiki](https://oss-security.openwall.o"
+  error:
+  fetched_at: '2026-12-29T23:12:37Z'
+archived_at: '2026-12-29T23:12:39Z'

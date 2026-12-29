@@ -1,0 +1,110 @@
+---
+post:
+  id: lo-m2bjb4
+  source: lobsters
+  title: Tips for git e-mail patch workflows in meli
+  url: https://meli-email.org/posts/2026-12-28-Patch-workflow.html
+  hn_url: https://lobste.rs/s/m2bjb4
+  score: 12
+  author: epilys
+  posted_at: '2026-12-29T08:43:37Z'
+  fetched_at: '2026-12-29T23:12:40Z'
+  article_url: https://meli-email.org/posts/2026-12-28-Patch-workflow.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-29T23:12:43Z'
+  raw_comment_count: 0
+  tags:
+  - email
+  - programming
+  - vcs
+comments: []
+article:
+  url: https://meli-email.org/posts/2026-12-28-Patch-workflow.html
+  title: Tips for git e-mail patch workflows in meli - meli MUA
+  fetch_status: success
+  content: "_Note_: Written for version 0.9.0\n\n- [1. Applying a patch without exiting
+    `meli`](#applying-a-patch)\n- [2. Diff syntax highlight](#diff-syntax)\n- [3.
+    Use `listing.highlight_self` to distinguish mailing list patches that Cc you](#highlight_self)\n-
+    [4. Highlight `[PATCH ...]` etc subject prefixes in the mailbox list](#highlight-subject-prefixes)\n-
+    [5. Import patches/threads from \\<lore.kernel.org\\>](#import-from-lore)\n\n##
+    [1. Applying a patch without exiting `meli`](#applying-a-patch)\n\nWhile viewing
+    a patch e-mail:\n\n1. Change directory to the git repository with the command
+    `cd /path/to/repository`\n2. Pipe attachment to `git am -3` with the command:
+    `pipe-attachment 0 git am -3`\n3. Optionally, enter a terminal session to inspect
+    what happened after applying with the `shortcuts.general.open_terminal` shortcut
+    (default: ). Exiting the shell will return you to `meli`.\n\n## [2. Diff syntax
+    highlight](#diff-syntax)\n\n![Screenshot of meli: viewing an e-mail of a patch
+    sent with git-send-email formatted with the bat pager](/images/posts/2026-12-28-Patch-workflow/bat_highlight.svg)\n_Viewing
+    an e-mail of a patch sent with git-send-email formatted with the bat pager.Screenshot
+    captured with tmux capture-pane -p -e and converted to SVG with anstyle-svg_\n\nUse
+    the `pager.filter` setting to automatically filter e-mail through an external
+    program before viewing it inside `meli`. This allows an external program highlight
+    diff syntax before it is displayed.\n\nOne possibility is [the `bat` pager](https://github.com/sharkdp/bat)
+    which supports syntax highlight for diffs:\n\n[pager]\n    filter = \"bat --language
+    Diff --force-colorization --paging=never --wrap=never --style=plain --theme=Nord\"\n\n_This
+    goes in your configuration file, usually ~/.config/meli/config.toml.Run meli edit-config
+    to open your configuration files in $EDITOR directly._\n\nInstead of a global
+    setting, you can enable it per mailbox, e.g. only in mailboxes that contain patch
+    mailing lists.\n\n[accounts.work]\n    format = \"imap\"\n    server_hostname
+    = 'imap.example.com'\n    listing.index_style = \"threaded\"\n    # rest of account
+    configuration\n    \n    [accounts.work.mailboxes]\n    \"INBOX/Lists/qemu-devel\"
+    = { pager.filter = \"bat --language Diff --force-colorization --paging=never --wrap=never
+    --style=plain --theme=Nord\" }\n\n_This goes in your configuration file, usually
+    ~/.config/meli/config.toml.Run meli edit-config to open your configuration files
+    in $EDITOR directly._\n\n## [3. Use `listing.highlight_self` to distinguish mailing
+    list patches that Cc you](#highlight_self)\n\n![Screenshot of meli: Viewing a
+    mailing list mailbox with index_style set to threaded. E-mails that contain my
+    address in From, To or Cc headers are highlighted with ✸.](/images/posts/2026-12-28-Patch-workflow/highlight_self.svg)\n_Viewing
+    a mailing list mailbox with index_style set to threaded. E-mails that contain
+    my address in From, To or Cc headers are highlighted with \"✸\".Screenshot captured
+    with tmux capture-pane -p -e and converted to SVG with anstyle-svg_\n\nEnable
+    the setting with:\n\n[listing]\n    highlight_self = true\n\n_This goes in your
+    configuration file, usually ~/.config/meli/config.toml.Run meli edit-config to
+    open your configuration files in $EDITOR directly._\n\nInstead of a global setting,
+    you can enable it per mailbox, e.g. only in mailboxes that contain patch mailing
+    lists.\n\n[accounts.work]\n    format = \"imap\"\n    server_hostname = \"imap.example.com\"\n
+    \   # rest of account configuration\n    \n    [accounts.work.mailboxes]\n    \"INBOX/Lists/qemu-devel\"
+    = { listing.highlight_self = true }\n\n_This goes in your configuration file,
+    usually ~/.config/meli/config.toml.Run meli edit-config to open your configuration
+    files in $EDITOR directly._\n\nThe default `highlight_self` flag is \"✸\", and
+    you can change it with the `listing.highlight_self_flag` setting by setting it
+    to the string of your choice.\n\nThe flag is also themable with the `mail.listing.highlight_self`
+    theme key.\n\nSee `meli-themes(5)` manual page for more information on theming.\n\n##
+    [4. Highlight `[PATCH ...]` etc subject prefixes in the mailbox list](#highlight-subject-prefixes)\n\n![TODO](/images/posts/2026-12-28-Patch-workflow/patch_highlight.svg)\n_Screenshot
+    captured with tmux capture-pane -p -e and converted to SVG with anstyle-svg_\n\nYou
+    can edit the `text_format_regexps` setting for the `\"listing.subject\"` theme
+    key:\n\n[terminal.themes.dark.text_format_regexps.\"listing.subject\"]\n    #
+    Format the \"[...]\" part of an e-mail subject, low priority\n    \"^\\\\[[^\\\\]]*\\\\]\"
+    = { fg = \"White\", bg = \"Blue\", priority = 0 }\n    # Higher priority, matches
+    \"[ANNOUNCEMENT]\" literal exactly\n    \"^\\\\[ANNOUNCEMENT\\\\]\" = { attrs
+    = \"Bold\", fg = \"White\", bg = \"Blue\", priority = 1 }\n\n_This goes in your
+    configuration file, usually ~/.config/meli/config.toml.Run meli edit-config to
+    open your configuration files in $EDITOR directly.If you have a custom theme,
+    you can also put the text_format_regexps values in it directly._\n\nSee `meli-themes(5)`
+    manual page for more information on theming.\n\n## [5. Import patches/threads
+    from \\<lore.kernel.org\\>](#import-from-lore)\n\nWhile using `b4` is the recommended
+    way to interact with Lore, it is also possible to fetch individual e-mail and
+    entire threads from Lore inside `meli` with the commands:\n\npublic-inbox import
+    <ACCOUNT> <MAILBOX_PATH> <MESSAGE_ID>\n\n_Enter this in COMMAND mode by pressing
+    the general.enter_command_mode shortcut (default: :)_\n\nFor example, to import
+    the `Message-ID` `foo1234@example.com` to account `work` in mailbox `INBOX/Lists/qemu-devel`:\n\npublic-inbox
+    import work INBOX/Lists/qemu-devel foo1234@example.com\n\n_Enter this in COMMAND
+    mode by pressing the general.enter_command_mode shortcut (default: :)_\n\nTo retrieve
+    the entire thread, substitute `import` with `import-thread`:\n\npublic-inbox import-thread
+    work INBOX/Lists/qemu-devel foo1234@example.com\n\n_Enter this in COMMAND mode
+    by pressing the general.enter_command_mode shortcut (default: :)_\n\nIt is also
+    possible to retrieve `mbox` files from a `public-inbox` server using the `meli`
+    CLI.\n\n    $ meli tools public-inbox mbox --help\n    meli-tools-public-inbox-mbox
+    0.9.0\n    Download a single e-mail or a thread as an mbox file from a public-inbox
+    server\n    \n    USAGE:\n        meli tools public-inbox mbox [FLAGS] [OPTIONS]
+    <MESSAGE_ID>\n    \n    FLAGS:\n        -h, --help Prints help information\n        -t,
+    --thread If set, the whole thread containing the given Message-ID will be fetched\n
+    \       -V, --version Prints version information\n    \n    OPTIONS:\n            --list
+    <list> [default: all]\n            --output <OUTPUT> Default: save to mbox in
+    current directory. Use - for stdout\n            --url <url> [default: https://lore.kernel.org]\n
+    \   \n    ARGS:\n        <MESSAGE_ID>\n\nDiscussions:\n\n- [_lobste.rs_: https://lobste.rs/s/m2bjb4/tips\\_for\\_git\\_e\\_mail\\_patch\\_workflows\\_meli](https://lobste.rs/s/m2bjb4/tips_for_git_e_mail_patch_workflows_meli)\n-
+    [_reddit/r/commandline_ https://www.reddit.com/r/commandline/comments/1ywd9p4/tips\\_for\\_git\\_email\\_patch\\_workflows\\_in\\_the\\_meli/](https://www.reddit.com/r/commandline/comments/1ywd9p4/tips_for_git_email_patch_workflows_in_the_meli/)\n\nUpdates:\n\n-
+    - Added lobste.rs and reddit discussion links."
+  error:
+  fetched_at: '2026-12-29T23:12:43Z'
+archived_at: '2026-12-29T23:12:43Z'

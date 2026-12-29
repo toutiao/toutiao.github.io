@@ -1,0 +1,171 @@
+---
+post:
+  id: lo-dcizs5
+  source: lobsters
+  title: Building a statically typed shell
+  url: https://crowdhailer.me/2026-12-29/statically-typed-shell/
+  hn_url: https://lobste.rs/s/dcizs5
+  score: 15
+  author: crowdhailer
+  posted_at: '2026-12-29T13:14:05Z'
+  fetched_at: '2026-12-29T23:12:40Z'
+  article_url: https://crowdhailer.me/2026-12-29/statically-typed-shell/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-29T23:12:41Z'
+  raw_comment_count: 8
+  tags:
+  - editors
+  - plt
+comments:
+- id: lo-dmyg5f
+  parent_id: '0'
+  author: Student
+  text: Who was that guy building oil shell? I suppose the big difference here is
+    the structural editing
+  score: 2
+  posted_at: '2026-12-29T19:06:06Z'
+- id: lo-d55zjg
+  parent_id: '0'
+  author: bos
+  text: 'This is cute, but at least this post doesn’t address what most shell scripts
+    and interactions actually involve: bodging together bits and pieces of many textually-typed
+    tools and files. I’m curious what the author’s plan is in those cases.'
+  score: 7
+  posted_at: '2026-12-29T19:09:45Z'
+- id: lo-isodf5
+  parent_id: '0'
+  author: laat
+  text: |-
+    Exactly. Type signature files are needed so the shell knows what arguments are acceptable to executables. The arguments can be string, integer, flag, file (what format?), directory.
+    Type checking could go in a separate program like shellcheck.
+  score: 2
+  posted_at: '2026-12-29T19:50:16Z'
+- id: lo-mjsdwq
+  parent_id: '0'
+  author: andyc
+  text: |-
+    Yeah it sounds like a cool project, but I think there is an overloading of the term "statically typed shell" that is not what most people think of.
+    But even the author's use case seems to imply "glue":
+
+    Then I build, deploy and manage those applications using a collection of untyped shell commands.
+
+    i.e. "deploy" is classic glue, because you're literally sending your code and data to a different system.  It's glue for the dev machine, the CI machine, and the production machine :-)  For me, that is rsync, git, podman.
+    So to me the key question is if your static types do anything about rsync, git, podman, or whatever deploy tools you use.
+    Or do you want to rewrite those commands within your shell, and within your type system?  That is kind of what nushell has done to a limited extent.  But you can't fold all the commands in!  The range of "systems people deploy to" is basically unlimited ... e.g. most clouds have custom CLIs, like the gh tool and aws tool and so forth.
+    (That said, I think Elixir has done some very interesting work on set theoretic types, that could fit a shell, and I hope to learn more about that.  The structural types here are also interesting.)
+  score: 2
+  posted_at: '2026-12-29T20:08:20Z'
+- id: lo-m6xpj8
+  parent_id: '0'
+  author: conartist6
+  text: see the post directly above yours (andyc is the guy)
+  score: 2
+  posted_at: '2026-12-29T21:06:07Z'
+- id: lo-hoidg9
+  parent_id: '0'
+  author: crowdhailer
+  text: |-
+    do you want to rewrite those commands within your shell, and within your type system?
+
+    I want to say yes that in a lot of cases I tools to be rewritten in the EYG ecosystem.
+    However I don't think we need to aim that far to get some effective utility.
+
+    Writing wrappers and using the existing tool such as git, docker is possible. I do this for the things I use most. The most critical tools have very stable interfaces so it's write once get a benefit for a good while deal. Gleam started this way with the ecosystem leveraging erlang/Elixir but requiring an ffi file for each library from the existing ecosystem depended on.
+    A growing number of tools have a --json flag, such as the netlify CLI. It's easier to get a schema for that than custom parsing the output.
+    The trend to rewrite tools in rust is helpful. I am looking at deriving spec files from these rust versions. I also have a branch that embeds wasm as an effect, and using the WASI standard I can get from rust libs to EYG typed integrations fairly mechanically, it's a bit of a Heath Robinson contraption but I think long term it's the best direction.
+
+
+    the term "statically typed shell" that is not what most people think of.
+
+    Do you have a better term?
+  score: 2
+  posted_at: '2026-12-29T22:05:57Z'
+- id: lo-sk3jga
+  parent_id: '0'
+  author: crowdhailer
+  text: technically the structural editing is optional. But I do find it tedious to
+    write out things like match statements in a terminal without it
+  score: 1
+  posted_at: '2026-12-29T22:06:43Z'
+- id: lo-0o5fsh
+  parent_id: '0'
+  author: crowdhailer
+  text: Answered this in more detail below. I think there is a wave to more statically
+    typed tools, Rust being the most widespread, that I can ride here.
+  score: 1
+  posted_at: '2026-12-29T22:08:05Z'
+article:
+  url: https://crowdhailer.me/2026-12-29/statically-typed-shell/
+  title: Building a statically typed shell
+  fetch_status: success
+  content: "![The EYG shell shows the inferred type of double, a function that takes
+    an integer and returns an integer.](/2026-12-29/statically-typed-shell/share.png)\n#
+    Building a statically typed shell\n\nI write almost all my applications in statically
+    typed languages, Gleam etc. Then I build, deploy and manage those applications
+    using a collection of untyped shell commands.\n\nThis is particularly odd as shell
+    commands are rarely tested and frequently destructive.\n\nSo I’ve been building
+    a statically typed, structurally edited shell for [EYG](https://github.com/CrowdHailer/eyg-lang).\n\n![Using
+    the statically typed EYG shell](https://eyg.run/news/editions/12/shell.gif)\n\nIn
+    no particular order, EYG’s features include:\n\n- Syntax highlighting\n- Type
+    narrowing of values in scope\n- Type checking on every key press\n- Generation
+    of match branches based on type\n- Choose from the available fields on a record\n-
+    Jump to the next todo\n- Autocomplete packages from the hub\n- Autocomplete local
+    file imports\n- Choose from variables in scope\n- See the type of the focused
+    expression\n- See command history and a view of effects performed\n\nCreating
+    a statically typed shell is not the same problem as writing a statically typed
+    scripting language. Several features in EYG (algebraic effects, structural typing)
+    align well with making a statically typed shell.\n\n## Why make a statically typed
+    shell?\n\nIn short, for many of the same reasons you’d build a statically typed
+    language. I don’t want a typo to crash my program. Sometimes I forget if a function
+    returns a list or a result, and the computer can catch me getting it wrong. It’s
+    really nice to have powerful autocomplete based on type information.\n\nThis post
+    is not to convince people to like static typing. Instead, if you do value static
+    typing, then why accept an untyped glue layer on top?\n\nTwo features of shells
+    make statically typing them particularly valuable:\n\n1. People mostly do not
+    write tests for their shell invocations.\n2. Destructive actions are often executed
+    from the shell.\n\nThe rest of this post describes how EYG and a shell fit together.\n\n##
+    Keeping shell scope\n\nNearly all statically typed languages type-check a whole
+    application or package. Incremental type checking doesn’t change this.\n\nA shell
+    is different because each execution can reuse values from a previous execution.
+    This means that type checking must take into account the value of the previous
+    expressions.\n\nEYG has a structural type system and extensible tagged unions
+    to represent values that can be one thing or another. This allows the shell to
+    narrow a type if its value is known.\n\nThe return type of `!int_parse` is `Ok(Integer)
+    | Error({})`. Once the shell runs the expression, we can narrow this type to the
+    variant that actually occurred.\n\nIn this example, we first assign the result
+    of parsing `\"10\"` to the variable `result`. Press `m` on `result` and the editor
+    generates just the `Ok` branch. Try the same thing inside a function and the input
+    is still unknown, so the editor generates both branches.\n\n![The shell extracts
+    10 from Ok, then a function handles both branches and returns 0 for invalid input.](/2026-12-29/statically-typed-shell/shell-scope.gif)\n\n##
+    No type declarations\n\nA design goal was for EYG to help the programmer as much
+    as possible without requiring the programmer to do any extra work. If type checking
+    a program requires the programmer to annotate their functions or variables, that
+    is extra work. Therefore, mandatory type annotations are not acceptable in EYG.\n\nYou
+    may argue that adding some annotations improves readability, and that is fine.
+    My assertion is that requiring that annotation before the tooling (the checker)
+    can proceed is a limitation I want to avoid.\n\nCode in a shell is created quickly
+    and the ceremony of type annotations is less valuable than in other contexts.\n\nFor
+    example, we can create a function that gets the `name` field from a user record.
+    This can be used with any record that has **at least** a `name` field.\n\nAt no
+    point is there a requirement to define a `User` type.\n\n![EYG infers the name
+    field from user.name. Calling greet with both name and age returns Hello Ada.](/2026-12-29/statically-typed-shell/greet.gif)\n\n##
+    Type checking optional\n\nEven with the minimal ceremony that is the EYG type
+    system, there are still occasions when solving all edge cases is not necessary.
+    For example, we might fetch a value via a web request. It is possible that the
+    response is not valid UTF-8, but for now we just don’t care.\n\nIn that case,
+    we can parse the response. The checker will tell us that we have not handled all
+    the error cases, but we can run anyway.\n\n![The shell fetches a cat fact and
+    displays the decoded response even though the UTF-8 error branch is unfinished.](/2026-12-29/statically-typed-shell/fetch.gif)\n\n##
+    Too much typing\n\nMost shell languages are deliberately terse to save the user
+    from typing too much. This is a worthwhile goal when the user is expected to type
+    all the code. As well as being statically typed, the EYG shell is also structurally
+    edited. Read my [previous post about building that](/2025-01-02/the-evolution-of-a-structural-code-editor/).
+    Suffice to say, it saves a lot of typing without having to resort to syntactic
+    sugar that makes reading the code harder.\n\n## Try it out\n\nFollow [the install
+    instructions](https://eyg.run/guides/install-a-prebuilt-binary). Once EYG is installed,
+    start the structural shell using `eyg tui`.\n\n* * *\n I'm building [EYG](https://eyg.run)
+    an experiment in a building better languages and tools; for some measure of better.
+    \  \n All progress is reported in my irregular newsletter."
+  error:
+  fetched_at: '2026-12-29T23:12:41Z'
+archived_at: '2026-12-29T23:12:41Z'
