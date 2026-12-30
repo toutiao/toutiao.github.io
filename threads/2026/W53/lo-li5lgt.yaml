@@ -1,0 +1,156 @@
+---
+post:
+  id: lo-li5lgt
+  source: lobsters
+  title: 'Troomi Wireless: "Military-Grade Security" for Kids, Zero-Grade Security
+    in Practice'
+  url: https://pentester.ca/blog/troomi
+  hn_url: https://lobste.rs/s/li5lgt
+  score: 15
+  author: nogweii
+  posted_at: '2026-12-30T06:40:17Z'
+  fetched_at: '2026-12-30T21:06:12Z'
+  article_url: https://pentester.ca/blog/troomi
+  article_fetch_status: success
+  article_fetched_at: '2026-12-30T21:06:15Z'
+  raw_comment_count: 4
+  tags:
+  - security
+comments:
+- id: lo-oweicv
+  parent_id: '0'
+  author: robalex
+  text: |-
+    I feel like the timeline is unclear here. The report was sent early December 2025, the company said they were rolling out fixes over the holidays. Is that <30 days to fix? There's a lot of complaints about not being offered a bounty or ongoing engagement, but that seems like a separate issue and one the author shouldn't expect for unsolicited reports.
+    The environment I'm seeing for vulnerability reporting is pretty messy right now. I had one company reject a report I emailed (based on security.txt) because I didn't use their new reporting platform, then they migrated to another platform and asked reporters to resubmit. I know programs are flooded with low quality reports now so honestly I'm not sure if there's even a usable signal coming from paid bounty programs.
+    I used to make money from bounties, so I'm sad to see things change, but I've switched to short term security assessment contracts. Companies get a comprehensive review of external and internal components instead of scattershot reports of easy to detect external issues.
+  score: 3
+  posted_at: '2026-12-30T14:59:18Z'
+- id: lo-s8dn7r
+  parent_id: '0'
+  author: pyfisch
+  text: |-
+    I feel like the timeline is unclear here. The report was sent early December 2025, the company said they were rolling out fixes over the holidays.
+
+    It's 2026. They had a year.
+  score: 3
+  posted_at: '2026-12-30T17:20:09Z'
+- id: lo-hm0qni
+  parent_id: '0'
+  author: robalex
+  text: |-
+    They had a year to do what?
+    The way I'm reading the timeline the company said they were patching it in December 2025. The author doesn't seem to know exactly when but confirms it was fixed when they last checked. I'd assume it was fixed when the company said it was, unless the author presents contrary evidence.
+    The email thread that dragged on for a year sounds like it was about compensation. The company accepted a free unsolicited vulnerability report, cautioned that the author exceeded authorized testing boundaries, apparently offered to pay a reward but then changed their mind.
+  score: 1
+  posted_at: '2026-12-30T20:01:02Z'
+- id: lo-hahafz
+  parent_id: '0'
+  author: pyfisch
+  text: Sorry. The fact that the company actually fixed it, is buried in the article,
+    I missed it.
+  score: 1
+  posted_at: '2026-12-30T20:27:03Z'
+article:
+  url: https://pentester.ca/blog/troomi
+  title: 'Troomi Wireless: "Military-Grade Security" for Kids, Zero-Grade Security
+    in Practice | Pentester.ca'
+  fetch_status: success
+  content: "[![](/assets/images/Title_Element_Black.svg) BLOG ](/blog)\n\n# Troomi
+    Wireless: \"Military-Grade Security\" for Kids, Zero-Grade Security in Practice\nBy
+    Kae | Pentester.ca | \n\n_I reported this in December 2025. They said they'd compensate
+    me and explore ongoing audits. Then they stopped responding. A year later they
+    sent me a marketing email titled \"Troomi Wrapped: A Year of Protecting Childhood
+    \U0001F49B\". So here we are._\n\n## What is Troomi?\n\nTroomi Wireless is a Utah-based
+    company that sells Samsung phones loaded with their proprietary \"KidSmart OS\"
+    to parents of children ages 5-17. They've raised $11 million in venture capital,
+    were recognized on Utah Business's Fast 50 fastest-growing companies list, and
+    won Safewise's \"Best First Phone\" in their Kids Safety Awards. Their whole pitch
+    is safety. Their marketing says **\"military-grade security to combat predators
+    and intrusions\"** and **\"defense-grade security to safeguard privacy.\"** They
+    claim COPPA compliance. Plans start at $14.95/month.\n\nIn December 2025, I found
+    that their entire backend API didn't check if you owned the thing you were asking
+    about.\n\n## The Vulnerability\n\nTroomi's parent portal API (`parent.troomi.com`)
+    had a systemic [BOLA](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/)
+    across nearly every endpoint. Device IDs were sequential integers. User IDs were
+    predictable. The API validated that you had a token, but never validated that
+    the token belonged to the user or device you were requesting.\n\nEvery endpoint.
+    Every resource. Any authenticated user could access, modify, or control any other
+    user's account and any child's device on the platform.\n\n## Privilege Escalation\n\nMost
+    of the vulnerabilities below didn't require admin access. The endpoints were wide
+    open to any authenticated user. But privesc was possible and gave access to additional
+    admin-only endpoints, so let's start there.\n\n`PUT /api/v1/user` accepted arbitrary
+    field updates with no server-side validation. `{\"id\": 59466, \"data\": {\"roleId\":
+    5}}` and you're an admin.\n\n![Privilege escalation via roleId patch](/assets/images/blogs/troomi/privesc-roleid.png)\n\nOnce
+    escalated, the \"Super User\" dashboard exposed the entire customer database:
+    names, emails, phone numbers, referral codes. The sidebar had Customers, Device,
+    Phone Settings, Mobile Data, Parent Portal Content Management, Shop Content Management,
+    Fulfillment, Fraud Order Review, Config Change History, Support, Display Manager,
+    Troomi Apps, Troomi Store Blocklist, Super User Settings, and Business Stats.
+    The works.\n\n![Troomi Super User admin panel showing customer list](/assets/images/blogs/troomi/admin-panel.png)\n_The
+    Troomi \"Super User\" admin panel._\n\nBut again, most of what follows didn't
+    need this. The endpoints below were open to any authenticated user.\n\n## Reading
+    Any Child's Call Logs and Contacts\n\n`GET /api/v1/device/communication-stats`
+    accepted a `deviceId` parameter and returned the full call log for that device.
+    No ownership check. Sequential device IDs.\n\n![Child's call log showing calls
+    to Mom and Dad](/assets/images/blogs/troomi/call-log.png)\n_GET to /api/v1/device/communication-stats?deviceId=64610.
+    A child's call log: contact names, phone numbers, geocoded locations, duration,
+    timestamps._\n\nSame pattern on `GET /api/v1/deviceAddedContact?deviceId=`: every
+    contact on a child's device. Names, phone numbers, approval status.\n\n`PUT /api/v1/deviceAddedContact`
+    was worse. It let you **approve pending contact requests on any device**. Silently
+    allow strangers to contact someone else's child.\n\n## Reading and Modifying Any
+    Device\n\nNearly every device endpoint was affected. All took a `deviceId`, all
+    returned 200, none validated ownership:\n\n| Endpoint | Method | What It Did |\n|
+    --- | --- | --- |\n| `/api/v1/device/settings` | GET | Full device config: MDM
+    version, GPS interval, parental control flags, contact list, parent name |\n|
+    `/api/v1/device/settings` | PUT | **Write access** to any device's settings (enable/disable
+    calls, apps, web browser, screen time, etc.) |\n| `/api/v1/deviceApplication/statuses`
+    | GET | App install status for every app on the device |\n| `/api/v1/deviceApplication/app-usage-breakdown/dashboard`
+    | GET | Detailed app usage data |\n| `/api/v1/deviceConfig/get-total-app-time-for-day`
+    | GET | Daily screen time |\n| `/api/v1/deviceConfig/set-device-usage-limit` |
+    PUT | **Write access** to any device's usage limits |\n| `/api/v1/deviceConfig/app-store-status`
+    | POST | **Toggle the app store** on any device |\n| `/api/v1/device/google-account-names`
+    | GET | Google account emails linked to the device |\n| `/api/v1/device/command-restart`
+    | PUT | **Restart any device** (response also leaked full device info) |\n| `/api/v1/notification`
+    | GET | All notifications for any user |\n| `/api/v1/onboardingProgress/send-error`
+    | POST | Send fake error reports to any device |\n\nThe restart endpoint was the
+    gift that kept on giving. Restart someone else's child's phone, and the response
+    dumps the device record: **child's name, age, phone number, IMEI, ICCID, and Firebase
+    push token**.\n\n![Device restart response leaking child's personal information](/assets/images/blogs/troomi/restart-leak.png)\n_PUT
+    to /api/v1/device/command-restart with {\"id\": 64600}. Response: child's name,
+    age 11, phone number, IMEI, ICCID, Firebase token, line ID, device plan._\n\n##
+    Malware Distribution to Every Troomi Phone\n\nThis one's the scariest. `PUT /api/v1/registeredApplication`
+    let any authenticated user edit any app in Troomi's catalog, including system
+    apps force-installed on every device.\n\n![Editing a registered system application](/assets/images/blogs/troomi/registered-app.png)\n_PUT
+    to /api/v1/registeredApplication modifying the \"Mdm Updater\" app (id: 4). isSystemApp:
+    true, APK URL at troomi-apk.b-cdn.net, bundle ID com.troomi.mdmupdater._\n\nChange
+    the APK URL of a system app to a malicious binary. Mark any app as a system app.
+    Change an app's icon URL to a tracking pixel. **Push malware to every Troomi phone
+    in existence by replacing a core system app's APK.** Every device downloads and
+    installs it automatically. On a platform for children. Military-grade security.\n\n##
+    User Data Exfiltration and Account Takeover\n\n`PUT /api/v1/user` with an empty
+    data object (`{\"id\": 59465, \"data\": {}}`) returned the full profile of any
+    user without modifying anything. Write endpoint, read behavior.\n\nResponse: full
+    name, email, phone, billing address, shipping address, credit card last 4 + expiry,
+    auth token, role ID, referral code, timestamps.\n\nThe auth token is the important
+    part. **Any user's session token, harvestable through this endpoint.** Full account
+    takeover, no password needed. Military-grade.\n\n## Disclosure\n\nI found this
+    in early December 2025. My first messages to Troomi were filtered into spam (their
+    words, not mine). I eventually got through to the right channels.\n\n| Date |
+    What |\n| --- | --- |\n| December 8, 2025 | First attempted contact. Filtered
+    into spam. |\n| December 11, 2025 | Reached the right channels. Sent detailed
+    report with screenshots for every affected endpoint. |\n| December 12, 2025 |
+    Troomi partially patched (restricted PATCHable profile fields). Core BOLA still
+    unfixed. Reported remaining issues. |\n| December 13, 2025 | Troomi security team
+    responded. Acknowledged vulns. Noted some testing went beyond authorized boundaries
+    (fair). Offered compensation and ongoing audit relationship. |\n| December 16,
+    2025 | Troomi confirmed they were rolling fixes out in phases around the holidays.
+    Said they'd follow up about payment. |\n| January 8, 2026 | I followed up. Joe
+    Ford: _\"We have not forgotten. We will follow up soon.\"_ |\n| January 24, 2026
+    | Troomi: _\"We're still working internally to put a clear framework in place
+    around paid engagement and vulnerability handling.\"_ |\n| April 11, 2026 | I
+    followed up. No response. |\n| April 29, 2026 | I followed up again. No response.
+    |\n| December 29, 2026 | Received \"Troomi Wrapped: A Year of Protecting Childh"
+  error:
+  fetched_at: '2026-12-30T21:06:15Z'
+archived_at: '2026-12-30T21:06:15Z'

@@ -1,0 +1,280 @@
+---
+post:
+  id: lo-cyikc0
+  source: lobsters
+  title: Upgrading SSH keys
+  url: https://hugovk.dev/blog/2026/upgrading-ssh-keys/
+  hn_url: https://lobste.rs/s/cyikc0
+  score: 19
+  author: ndr
+  posted_at: '2026-12-30T12:03:40Z'
+  fetched_at: '2026-12-30T21:06:12Z'
+  article_url: https://hugovk.dev/blog/2026/upgrading-ssh-keys/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-30T21:06:12Z'
+  raw_comment_count: 18
+  tags:
+  - security
+comments:
+- id: lo-weqilw
+  parent_id: '0'
+  author: johnklos
+  text: |-
+    Why would anyone trust a for-profit company like 1Password with something as critical as ssh keys?
+    I get that 1Password doesn't yet support ecdsa-sha2-nistp384 and other new key types, in spite of literally employing people to, you know, write code to keep up with these kinds of things. But imagine writing support for generating and storing keys, like RSA keys, and deciding to not support the key lengths that OpenSSH supports, but instead just a specific subset.
+    Forgetting other questionable things that the 1Password company has done, why would anyone limit themselves with a for-profit tool where programmers take shortcuts?
+  score: 7
+  posted_at: '2026-12-30T14:30:09Z'
+- id: lo-expaiq
+  parent_id: '0'
+  author: xx
+  text: 'I''m surprised this article doesn''t mention ML-DSA keys. OpenSSH received
+    support for ssh-mldsa44-ed25519 keys some time ago, and while I''m not a crypto
+    expert whatsoever, at least Filippo Valsorda (who is one) suggests using them:
+    https://words.filippo.io/nsa-advisory/'
+  score: 18
+  posted_at: '2026-12-30T14:34:56Z'
+- id: lo-ihaxam
+  parent_id: '0'
+  author: kwas
+  text: it also got support for ssh-mldsa87-p384 within last 50 hours, hopefully it'll
+    be good for 10 years or so (but do rotate them more often)
+  score: 10
+  posted_at: '2026-12-30T15:10:21Z'
+- id: lo-myefqd
+  parent_id: '0'
+  author: mariell
+  text: 'It took me a moment to connect the dots of who got support for this, so to
+    save other easily-confused souls: OpenSSH 10.7 added support for this. GitHub,
+    1Password, and Bitwarden do not yet support any ML-DSA key (mentioning as the
+    article touches on these).'
+  score: 6
+  posted_at: '2026-12-30T15:53:30Z'
+- id: lo-jr1zcg
+  parent_id: '0'
+  author: kwas
+  text: |-
+    oh, yea, precisely.
+    I guess both xx and me just shorthand SSH to mean the OpenBSD implementation. Sorry about the confusion.
+  score: 3
+  posted_at: '2026-12-30T16:30:12Z'
+- id: lo-m7czzg
+  parent_id: '0'
+  author: mort
+  text: |-
+    I don't understand why it hasn't even been an option to use larger keys than mldsa44/ed25519. Why is everything seemingly structured around the assumption that all people need is the bare minimum? Why is 256-bit elliptic curves and ML-DSA 44 the defaults or only options so many places?
+    I had assumed that I was willfully ignoring the post-quantum cryptography all these years out of laziness but that the underlying tools (at least OpenSSH) would be ready once I had a reason to care. But then it turns out that having ML-DSA at all is so brand new that my laptop just yesterday got a version of OpenSSH which supports mldsa44-ed25519 as I upgraded to macOS 27.3.1 and it'll be a long time until all my systems are on an OpenSSH version which can use mldsa87-p384. Why the delay?
+    Assuming Ubuntu follows its normal release process, it'll stick with OpenSSH 10.2 for the life of 26.04. That means we're almost 2 years away from the point in time where it even makes sense to start to consider upgrading Ubuntu servers to a version which supports PQC. I don't get it!
+  score: 4
+  posted_at: '2026-12-30T16:54:45Z'
+- id: lo-1ybteg
+  parent_id: '0'
+  author: xx
+  text: |-
+    Sorry about that, edited my comment to specify OpenSSH.
+    GitHub has said they're thinking about it, but apparently there are some internal blockers that prevent them from immediately shipping support? https://github.com/orgs/community/discussions/214623#discussioncomment-20144230
+  score: 4
+  posted_at: '2026-12-30T16:55:42Z'
+- id: lo-umseng
+  parent_id: '0'
+  author: StevenAndrewCoffman
+  text: |-
+    Fwiw, bitwarden uses ML-DSA for new accounts: https://bitwarden.com/blog/delivering-post-quantum-cryptography/
+    But not yet for ssh keys: https://community.bitwarden.com/t/add-support-for-hybrid-post-quantum-ssh-keys-ssh-mldsa44-ed25519-in-the-ssh-agent/105032
+  score: 1
+  posted_at: '2026-12-30T17:09:58Z'
+- id: lo-4yigoh
+  parent_id: '0'
+  author: mariell
+  text: No need to be sorry, it happens to the best of us. I appreciate the clarification!
+  score: 1
+  posted_at: '2026-12-30T17:37:35Z'
+- id: lo-8zkohf
+  parent_id: '0'
+  author: kwas
+  text: 256-field ECC and ML-DSA-44 was more than  enough until a few weeks ago. Too
+    much protocol agility is a minefield for downgrade and misuse. It's all a balance,
+    no?
+  score: 3
+  posted_at: '2026-12-30T17:54:34Z'
+- id: lo-46smdx
+  parent_id: '0'
+  author: mort
+  text: |-
+    They were assumed to provide 128 bits of security, which has been the bare minimum for a while.
+    But more importantly, it wasn't available until literally yesterday. That's at least half a decade too late.
+  score: 3
+  posted_at: '2026-12-30T18:01:34Z'
+- id: lo-dzlyfo
+  parent_id: '0'
+  author: refi64
+  text: |-
+    Why is 256-bit elliptic curves and ML-DSA 44 the defaults or only options so many places?
+
+    For EC, my understanding is that larger bit sizes are required to be different curves by nature, and P-384 is actually from a completely different algorithm family than ed25519. The larger elliptic curve variant of EdDSA is ed448, which was only released in 2015.
+    (Beware that the terminology may be a bit off here, as I'm not a cryptographer.)
+  score: 3
+  posted_at: '2026-12-30T18:19:04Z'
+- id: lo-xzq7bp
+  parent_id: '0'
+  author: FIGBERT
+  text: |-
+    The article does mention ML-DSA keys!
+
+    $ ssh -Q key | grep -i mldsa
+    [no output]
+
+    This shows... I can’t create quantum-safe SSH keys yet.
+
+    It is admittedly brief, but it's there.
+  score: 1
+  posted_at: '2026-12-30T19:41:01Z'
+- id: lo-iohybj
+  parent_id: '0'
+  author: altano
+  text: |-
+    I’m sure 1p uses standard tools under the covers for key generation. When people talk about needing 1p support they mean support for storing (in your vault) and using (through their ssh agent) pqc keys.
+    The only thing I need to trust is that putting my ssh keys in 1p is a security upgrade over leaving my private key in cleartext on my hard drive. I may switch to the built-in security enclave but that wasn’t supported when I initially adopted 1p.
+  score: 1
+  posted_at: '2026-12-30T19:52:27Z'
+- id: lo-cjldsn
+  parent_id: '0'
+  author: mort
+  text: If ed448 was released in 2015, why did it take over a decade for it to show
+    up in OpenSSH?
+  score: 1
+  posted_at: '2026-12-30T19:52:59Z'
+- id: lo-n7noaf
+  parent_id: '0'
+  author: edwintorok
+  text: |-
+    ML-DSA was only standardized in 2024.
+    If not implemented carefully an MLDSA implementation can appear to pass standard test vectors, and yet allow private key recovery within seconds on classical hardware: https://cr.yp.to/papers/mldsa-20260601.pdf
+    Just because the algorithm is post quantum, it doesn't mean that it is immune to classic implementation bugs.
+    So having some time between standardization and deployment is not that bad, to allow the community to find and fix bugs, although if it is deployed as a hybrid the risk is less (as long as the code doesn't have classical C buffer overflow bugs).
+  score: 4
+  posted_at: '2026-12-30T20:09:33Z'
+- id: lo-zffp6k
+  parent_id: '0'
+  author: edwintorok
+  text: |-
+    Also P-521 is riskier to implement than P-384, see this Putty bug where it compromised the private keys of only P-521, but not P-384 and P-256. It generated only 512 bit nonces, so the upper bits for 521 bits were all known to be zero, which allows private key recovery by observing signatures: https://www.chiark.greenend.org.uk/~sgtatham/putty/wishlist/vuln-p521-bias.html
+    These days if an implementation follows RFC-6979 then P-521 should be safe from this point of view (but the implementation in Putty predated the RFC) .
+    There were also concerns early on about AES-256 potentially being weaker than AES-128 which may have caused some reluctance in moving beyond that: https://www.schneier.com/blog/archives/2011/08/new_attack_on_a_1.html
+  score: 1
+  posted_at: '2026-12-30T20:15:50Z'
+- id: lo-xomod0
+  parent_id: '0'
+  author: lonjil
+  text: |-
+    If ed448 was released in 2015, why did it take over a decade for it to show up in OpenSSH?
+
+    When did it show up in OpenSSH? I don't think it will ever be added.
+    Anyway, OpenSSH has supported ECDSA with 256, 384, and 521 bit keys for a good while.
+
+    Assuming Ubuntu follows its normal release process, it'll stick with OpenSSH 10.2 for the life of 26.04. That means we're almost 2 years away from the point in time where it even makes sense to start to consider upgrading Ubuntu servers to a version which supports PQC. I don't get it!
+
+    Anything that is supposedly being supported into the 2030s must receive the needed cryptographic updates to OpenSSH and others. Either with an updated OpenSSH or by means of backporting a lot of stuff.
+
+    I had assumed that I was willfully ignoring the post-quantum cryptography all these years out of laziness but that the underlying tools (at least OpenSSH) would be ready once I had a reason to care. But then it turns out that having ML-DSA at all is so brand new that my laptop just yesterday got a version of OpenSSH which supports mldsa44-ed25519 as I upgraded to macOS 27.3.1 and it'll be a long time until all my systems are on an OpenSSH version which can use mldsa87-p384. Why the delay?
+
+    Well, everything was already post-quantum for key exchange, which was the only one where we really needed to hurry. For signatures, the general timeline we all were going for was basically "have it ready by 2026-2027ish, have it deployed in important places by 2029, everywhere else by at least 2035". But now suddenly everyone is scared and wants it to be deployed everywhere by the end of 2027 :D
+  score: 1
+  posted_at: '2026-12-30T20:26:54Z'
+article:
+  url: https://hugovk.dev/blog/2026/upgrading-ssh-keys/
+  title: Upgrading SSH keys · Hugo van Kemenade
+  fetch_status: success
+  content: |-
+    There’s a lot going on in cryptography right now, and we should start moving to post-quantum algorithms and making keys stronger.
+
+    Post-quantum isn’t quite ready, but I expect we’ll need to get into the habit of rotating keys. So let’s get started with stronger keys!
+
+    ## Terminology #
+
+    - RSA: the Rivest–Shamir–Adleman cryptosystem, one of the oldest public-key cryptosystems.RSA-4096: a 4,096-bit RSA key. Much bigger and slower than elliptic-curve keys. Recommended fallback when P-384 isn’t supported.
+
+    - RSA-4096: a 4,096-bit RSA key. Much bigger and slower than elliptic-curve keys. Recommended fallback when P-384 isn’t supported.
+
+    - EdDSA: Edwards-curve Digital Signature Algorithm, based on twisted Edwards curves, designed to be faster than existing digital signature schemes without sacrificing security.Ed25519: signature scheme using SHA-512 and an elliptic curve related to Curve25519. Much faster than RSA. Previously recommended as the fastest and most secure option.
+
+    - Ed25519: signature scheme using SHA-512 and an elliptic curve related to Curve25519. Much faster than RSA. Previously recommended as the fastest and most secure option.
+
+    - ECDSA: Elliptic Curve Digital Signature Algorithm, uses elliptic-curve cryptography.P-256: a 256-bit curve, being phased out.P-384: a 384-bit curve, more secure than P-256. Smaller and faster than RSA-4096. Recommended today.
+
+    - P-256: a 256-bit curve, being phased out.
+
+    - P-384: a 384-bit curve, more secure than P-256. Smaller and faster than RSA-4096. Recommended today.
+
+    Roughly: prefer P-384, fall back to RSA-4096 if your tools don’t yet support it, and avoid P-256 and Ed25519.
+
+    ## Find your keys #
+
+    Here’s how I upgraded my SSH key.
+
+    First find what keys need upgrading:
+
+    - Seth Larson: How to find and upgrade SSH and PGP keys using P‑256, ED25519, and Curve25519 on your machine.
+
+    - Jamie Tanna: Finding usages of SSH and GPG keys, and their algorithms, on GitHub and on GitLab.
+
+    Seth’s commands:
+
+    $ ssh-add -L | grep -E '^[^ ]*(nistp256|25519)' | grep -vE '^[^ ]*ml-?dsa' ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGTTCyZejfWSW277j177F09VOt8dctuFRpDnsLe+7Ifw $ gpg -k --keyid-format long | grep -E '^(pub|sub|sec|ssb)[#>]? +[^/ ]*(25519|256)' | grep -viE 'ky[0-9]|dil[0-9]|ml-?kem|ml-?dsa' [no output] $ ssh -Q key | grep -i mldsa [no output]
+
+    This shows I have an Ed25519 SSH key that needs upgrading, no GPG keys that need upgrading, and I can’t create quantum-safe SSH keys yet.
+
+    ## Create new key #
+
+    Both Seth and GitHub (as of 9th December 2026) recommend ECDSA with the P-384 curve as first choice, or if not supported by your system, then RSA-4096 as a fallback.
+
+    I first tried to switch to P-384, which GitHub supports. But, just like Seth found Bitwarden doesn’t yet support it, I discovered neither does 1Password:
+
+    > Unsupported SSH KeyThe key you chose was not a supported SSH key: unsupported key type: ecdsa-sha2-nistp384.
+
+    Unsupported SSH Key
+
+    The key you chose was not a supported SSH key: unsupported key type: ecdsa-sha2-nistp384.
+
+    Today, 1Password supports Ed25519 and RSA (2048, 3072, and 4096-bit). They have post-quantum plans for Q1 2027.
+
+    Instead, I went for RSA-4096.
+
+    You can generate a key directly with 1Password or via the command line. -C takes a comment to help you distinguish the key from others, you can put anything in there:
+
+    $ ssh-keygen -t rsa -b 4096 -C "hugovk-rsa4096" Generating public/private rsa key pair. Enter file in which to save the key (~/.ssh/id_rsa): Enter passphrase for "~/.ssh/id_rsa" (empty for no passphrase): Enter same passphrase again: Your identification has been saved in ~/.ssh/id_rsa Your public key has been saved in ~/.ssh/id_rsa.pub The key fingerprint is: SHA256:60m5suYuz4wqVhYaks3p5n4gJ/1LbbzkFTDCEGCa9iY hugovk-rsa4096 The key's randomart image is: +---[RSA 4096]----+ |.oo. | |o. o | |o= .o o | |+.=. . o | |.Eoo. S | |o.Oo o + | | *oo. = = | |....+Bo= o | |.ooooBXo+ | +----[SHA256]-----+
+
+    I store my private SSH key in 1Password and not on disk. Import the new key:
+
+    - 1Password > File > New Item > SSH Key
+
+    Add to GitHub:
+
+    - Key type: Authentication Key
+
+    - Paste in contents of public key id_rsa.pub
+
+    - Click “Add SSH key”
+
+    Verify:
+
+    $ ssh -T -o IdentitiesOnly=yes -i ~/.ssh/id_rsa.pub git@github.com Hi hugovk! You've successfully authenticated, but GitHub does not provide shell access.
+
+    Now that it works, delete the private key from disk:
+
+    rm ~/.ssh/id_rsa
+
+    If you use the old key for PSF infra, rotate: python/psf-salt#683.
+
+    ## Remove the old key #
+
+    If you’re keeping the old key around for a while, before removing it from GitHub, add this to ~/.ssh/config so it only uses the new one:
+
+    Host github.com IdentityFile ~/.ssh/id_rsa.pub IdentitiesOnly yes
+
+    Then do some Git stuff to check it works, and finally delete the old key from github.com/settings/ssh.
+
+    Header photo: Keys to Viipuri County Prison, in use until 1944 at the latest, from the Prison Museum collection of the National Museum of Finland. Photo by Anni Minkkinen (CC BY 4.0).
+  error:
+  fetched_at: '2026-12-30T21:06:12Z'
+archived_at: '2026-12-30T21:06:12Z'

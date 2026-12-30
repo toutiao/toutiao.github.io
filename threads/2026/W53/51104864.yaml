@@ -4,14 +4,14 @@ post:
   title: 'Show HN: Windows 3.1 ported to WebAssembly, no emulator or VM'
   url: https://john-leitch.github.io/win31.html
   hn_url: https://news.ycombinator.com/item?id=51104864
-  score: 220
+  score: 278
   author: ''
   posted_at: '2026-12-29T15:16:26Z'
-  fetched_at: '2026-12-30T13:48:22Z'
+  fetched_at: '2026-12-30T21:05:55Z'
   article_url: https://john-leitch.github.io/win31.html
   article_fetch_status: error
-  article_fetched_at: '2026-12-30T13:48:22Z'
-  raw_comment_count: 101
+  article_fetched_at: '2026-12-30T21:05:55Z'
+  raw_comment_count: 120
 comments:
 - id: '51107832'
   parent_id: '51104864'
@@ -786,11 +786,104 @@ comments:
   text: Would be great to read about the process to get this working
   score: 0
   posted_at: '2026-12-30T13:04:47Z'
+- id: '51119703'
+  parent_id: '51111469'
+  author: cmd123
+  text: Interesting. Claude wouldnt let me when I was working on this for my machine.
+    Claude said it was copyrighted, as well as Soiltaire and Minesweeper.
+  score: 0
+  posted_at: '2026-12-30T15:06:05Z'
+- id: '51119801'
+  parent_id: '51115616'
+  author: cmd123
+  text: It just works.
+  score: 0
+  posted_at: '2026-12-30T15:12:21Z'
+- id: '51120112'
+  parent_id: '51112892'
+  author: ThrowawayR2
+  text: "&gt; &quot;<i>Not only did it exceed my expectations, it generated this in
+    ~18hrs. Surprising considering the initial estimate was &quot;several days&quot;.</i>&quot;<p>There
+    was a poster in another recent submission that suggested this is because the LLM
+    is unconsciously (for lack of a better word) giving an estimate in human engineer
+    time, not an estimate based on its own capabilities and environment.  It would
+    be intriguing to explore what the LLM thinks its estimates are based on.<p>As
+    an unrelated aside, it&#x27;s also a unsubtle hint that reinforces my belief that,
+    regardless of whatever is going on under the hood, the LLM is not actually performing
+    thinking&#x2F;reasoning or self-aware."
+  score: 0
+  posted_at: '2026-12-30T15:39:10Z'
+- id: '51120388'
+  parent_id: '51113182'
+  author: pwdisswordfishq
+  text: I guess I still don&#x27;t, because I managed to crash it with the message:<p>&gt;
+    WINSETUP caused a General Protection Fault in module SETUP.EXE at 008C:028F<p>As
+    far as I know, a General Protection Fault is a non-concept in WebAssembly.
+  score: 0
+  posted_at: '2026-12-30T15:59:39Z'
+- id: '51120913'
+  parent_id: '51114848'
+  author: theandrewbailey
+  text: This calculator doesn&#x27;t have the Pentium FDIV bug either.
+  score: 0
+  posted_at: '2026-12-30T16:41:14Z'
+- id: '51122621'
+  parent_id: '51114080'
+  author: PKop
+  text: If I maximize the Windows folder, then try to open arches.bmp, I see infinite
+    hourglass.
+  score: 0
+  posted_at: '2026-12-30T18:59:33Z'
+- id: '51123103'
+  parent_id: '51120388'
+  author: JohnLeitch
+  text: |-
+    I&#x27;ve already posted the source in another comment, feel free to pick through it. Here&#x27;s the code generates the string you&#x27;re seeing:<p><pre><code>  static void task_doom(TASKREC *t, MOD *m)
+      {
+        static const char *const why[] = { &quot;a General Protection Fault&quot;, &quot;a Divide by Zero&quot;, &quot;a Stack Fault&quot;, &quot;an Application Fault&quot; };
+        char s[300]; const char *n = m ? m-&gt;name : &quot;BOOT&quot;;
+        Iwsprintf(s, &quot;%s caused %s in\nmodule %s at %04X:%04X.\n\nChoose close. %s will close.&quot;, (LPSTR)n, (LPSTR)why[(t-&gt;fault - 1) &amp; 3], (LPSTR)(m ? base(m-&gt;file) : &quot;&lt;unknown&gt;&quot;), HIWORD(t-&gt;at), LOWORD(t-&gt;at), (LPSTR)n);
+        SysErrorBox(s, &quot;Application Error&quot;, 0, 0x8008 &#x2F;* SEB_CLOSE, default *&#x2F;, 0);
+      }
+    </code></pre>
+    Here&#x27;s where the task record is built:<p><pre><code>  EXPORT(task_fault) i32 task_fault(i32 i, i32 kind, u32 at)
+      {
+        TASKREC *t = &amp;tasks[i]; if (i &lt; 1 || i &gt;= NTASKS || !t-&gt;state || !t-&gt;hq || !t-&gt;sig || t-&gt;dying) return 0;      &#x2F;* USER is not up, or it crashed while ending *&#x2F;
+        t-&gt;fault = kind; t-&gt;at = at; t-&gt;dying = 1; t-&gt;events++; lock_task = 0; return 1;
+      }
+    </code></pre>
+    And task_fault itself is actually called from JS:<p><pre><code>  function run() {
+        queued = false; if (dead) return; const end = performance.now() + 14; let t = 1, rest = false, soon = 0;
+        try { call(ex.tick); soon = call(ex.mm_tick); while (performance.now() &lt; end &amp;&amp; !dead &amp;&amp; rested() &amp;&amp; (t = call(ex.sched_pick))) { began = performance.now(); step(t); if (ex.idle_flag()) rest = true; if (pay(began) || rest) break; } }
+        catch (e) {      &#x2F;&#x2F; a program crashed: Windows says so and ends that program; if that cannot be done, everything stops
+          log(&#x27;CRASH &#x27; + e + &#x27;\n&#x27; + e.stack); const c = cur, s = String(e), at = &#x2F;:0x([0-9a-f]+)&#x2F;.exec(e.stack || &#x27;&#x27;); cur = 0; let ok = 0;
+          try { ok = c &amp;&amp; ex.asyncify_get_state() === 0 &amp;&amp; call(ex.task_fault, c, &#x2F;divide|overflow&#x2F;i.test(s) &amp;&amp; !&#x2F;stack&#x2F;i.test(s) ? 2 : &#x2F;stack|recursion&#x2F;i.test(s) ? 3 : &#x2F;unreachable&#x2F;.test(s) ? 4 : 1, at ? parseInt(at[1], 16) : 0); } catch (x) { }
+          if (ok) parked[c] = false; else { dead = true; opt.oncrash &amp;&amp; opt.oncrash(e); }
+        }
+        paint(); if (dead) return; if (hold) idle = setTimeout(kick, Math.max(0, Math.min(10, hold - performance.now()))); else if (t &amp;&amp; !rest) kick(); else idle = setTimeout(kick, rest || soon ? 4 : 10);
+      }
+    </code></pre>
+    Maybe there&#x27;s not enough here to convince you, but I promise it&#x27;s smoke and mirrors. Like I said, copy a win16 binary over that isn&#x27;t included in the WASM build and try to run it. It won&#x27;t work.
+  score: 0
+  posted_at: '2026-12-30T19:33:16Z'
+- id: '51123105'
+  parent_id: '51116993'
+  author: JohnLeitch
+  text: Already posted, look for the mega links.
+  score: 0
+  posted_at: '2026-12-30T19:33:26Z'
+- id: '51123279'
+  parent_id: '51115148'
+  author: JohnLeitch
+  text: If I get time, I hope to realize the vision of the original Win31 devs by
+    making it a usable mobile application.
+  score: 0
+  posted_at: '2026-12-30T19:44:48Z'
 article:
   url: https://john-leitch.github.io/win31.html
   title: Windows 3.1
   fetch_status: error
   content: ''
   error: insufficient content (0 chars)
-  fetched_at: '2026-12-30T13:48:22Z'
-archived_at: '2026-12-30T13:48:27Z'
+  fetched_at: '2026-12-30T21:05:55Z'
+archived_at: '2026-12-30T21:06:11Z'
