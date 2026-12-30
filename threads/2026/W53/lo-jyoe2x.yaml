@@ -1,0 +1,155 @@
+---
+post:
+  id: lo-jyoe2x
+  source: lobsters
+  title: String operations are evil (2025)
+  url: https://boppreh.com/strings
+  hn_url: https://lobste.rs/s/jyoe2x
+  score: 11
+  author: seb
+  posted_at: '2026-12-30T03:20:37Z'
+  fetched_at: '2026-12-30T13:48:27Z'
+  article_url: https://boppreh.com/strings
+  article_fetch_status: success
+  article_fetched_at: '2026-12-30T13:48:31Z'
+  raw_comment_count: 2
+  tags:
+  - programming
+comments:
+- id: lo-09kuzn
+  parent_id: '0'
+  author: bediger4000
+  text: This article is absolutely correct. When it comes to BOM (byte order marks).
+    Paths as an array of parts is also an interesting idea. A lot of the Unicode problems
+    arise because written human language is simply weird. What a mixed bag of a post.
+  score: 1
+  posted_at: '2026-12-30T04:45:08Z'
+- id: lo-lskbpw
+  parent_id: '0'
+  author: strongoose
+  text: Please nobody go and check how the entire DevOps ecosystem works.
+  score: 3
+  posted_at: '2026-12-30T09:10:42Z'
+article:
+  url: https://boppreh.com/strings
+  title: String operations are evil - BoppreH.com
+  fetch_status: success
+  content: |-
+    Have you ever seen a CSV parser that's a bit optimistic?
+
+    for line in csv_text.split('\n'): fields = line.split(',')
+
+    Or perhaps a junior developer following an old SQL tutorial:
+
+    db.query(f'SELECT * FROM users WHERE email = "{email}"')
+
+    Or a seemingly innocent shell script that destroys your backup if you have a file named --delete:
+
+    rsync -r * ~/my_backup
+
+    Or a hacker getting into private files:
+
+    https://example.com/query?filename=../../etc/passwd
+
+    Or a user causing havoc by naming themselves:
+
+    <script>alert()</script>
+
+    OWASP lists dozens of vulnerability categories under the umbrella term “injection”, with tens of thousands of CVEs. And those are just the security problems, not counting the plain bugs that corrupt data, frustrate users, waste developer time, and generally make things miserable.
+
+    We learned to work around the most glaring issues, until it seemed normal. I want you to break the cycle.
+
+    ## Temptation¶
+
+    The problem begins with string manipulation looking easy. Compare the methods on a Python string:
+
+    >>> [p for p in dir(str) if not p.startswith('__')] ['capitalize', 'casefold', 'center', 'count', 'encode', 'endswith', 'expandtabs', 'find', 'format', 'format_map', 'index', 'isalnum', 'isalpha', 'isascii', 'isdecimal', 'isdigit', 'isidentifier', 'islower', 'isnumeric', 'isprintable', 'isspace', 'istitle', 'isupper', 'join', 'ljust', 'lower', 'lstrip', 'maketrans', 'partition', 'removeprefix', 'removesuffix', 'replace', 'rfind', 'rindex', 'rjust', 'rpartition', 'rsplit', 'rstrip', 'split', 'splitlines', 'startswith', 'strip', 'swapcase', 'title', 'translate', 'upper', 'zfill']
+
+    With the methods on another important immutable datatype, the tuple:
+
+    >>> [p for p in dir(tuple) if not p.startswith('__')] ['count', 'index']
+
+    Worse yet, strings have regular expressions, an immensely powerful tool. In theory it could work just as well for any sequence type:
+
+    from listregex import search, optional my_list = [0, 1, 3, 4] pattern = [1, optional(2), 3] search(pattern, my_list) # Match(1, 3)
+
+    We just never bothered, because we've sold our souls to strings and it's easy to go with the flow. The username goes in the URL path. An empty option means that the default should be used. File paths are printed to stdout, one per line.
+
+    This embedding of values and choices, using the string as a communication channel, is a type of in-band signaling. You can do it with other data structures too, but strings are particularly susceptible. They whisper to you: easy to input! Human readable! Keep the same type declaration!
+
+    The whispers make good points. How bad could it be?
+
+    ## Case study¶
+
+    Let's take a concrete example: file paths.
+
+    path = "my_dir/my_file.json"
+
+    That's a simple, straightforward string. What happens when you concatenate?
+
+    path + "suffix" # Might be useful to append .zip or .swp, # but not much else. path + "/my_other_file" # Changes the meaning of "my_file.json" to # treat it like a dir. "../" + path # Starts the path one level higher. "other_dir/" + path # Starts the path one level lower. "." + path # Starts the path at a hidden dir of the same name. "prefix" + path # Changes the first dir of the path to "prefixmy_dir".
+
+    That's a lot of meanings for a simple +! Unless you tightly control the operands, concatenating to a path is a gamble.
+
+    Back in 2015, Steam was bitten by this operation in their Linux uninstall script:
+
+    rm -rf "$STEAMROOT/"*
+
+    They hoped to concatenate $STEAMROOT (directory) + / (separator) + * (wildcard). However, a bug caused $STEAMROOT to be empty. So they got rm -rf /*, reinterpreting the separator as "root". And because of the wildcard, the root-preserving protections didn't trigger. It deleted all user files.
+
+    If the path were an array of names, instead of slash-separated, the empty path segment would have been an error.
+
+    Okay, but that's only one string operation. Surely there are useful ones that won't damn my soul? How about splitting?
+
+    path.split("/") # Make a list of names out of it. Sounds useful, # until you remember that "/./../a///b/" is a # valid path and that Windows uses "\". Sometimes. path.split(".") # Fails on `/etc/rc.d/`, `~/.config/kde.org/` (twice), # `src/.gitignore`, `Mr. Smith's invoice.docx`.
+
+    Okay, let's try just testing the extension:
+
+    path.endswith(".json") # True
+
+    That looks like it's validating the file. But is it really? Well, the path might not even exist, or be a directory. It might not actually be JSON. If it is a valid JSON file, it's also a valid .yaml or .txt file, but the extension doesn't say that. And because extensions are short and not namespaced, it might be something completely unrelated that just picked the same 2-4 letters. What have we actually learned from it?
+
+    Let's not go into indexing characters ("character" can mean many things, are you sure you know what you're getting back?).
+
+    Meanwhile, paths are littered with arbitrary limitations. Like \n randomly breaking Linux scripts, and con being a forbidden name on Windows (with any extension or casing!). Actually, you can't even put an ISO 8601 timestamp in a Windows file name because : is also forbidden. Good luck naming your log files. Or reliably copying between case-sensitive and case-insensitive filesystems.
+
+    You might be okay with all that if you're using a terminal and entering literal paths everywhere. But how can you build a reliable automated system on top of this mess? And that's just paths. You'll likely interact with URLs, usernames, emails, shell arguments, stdout from other tools... Can you smell the sulfur already?
+
+    But at least strings are human readable, right? Well, sort of. I think "being able to visually compare them" is a pretty important requirement for readability. But here are different strings that could point to the same file in a hypothetical machine:
+
+    "my_file.txt" "./my_file.txt" "../my_dir/my_file.txt" "/tmp/my_dir/my_file.txt" "other_dir/../my_file.txt" "my_symlink" "renamed_file.txt"
+
+    And conversely you can have visually identical paths that point to different files, because of...
+
+    ## Unicode shenanigans¶
+
+    The Unicode standard is a miracle. It supports 175 scripts and an astounding amount of cultural complexity mixed with unavoidable technical compromises.
+
+    If comparing things by eye is important to you, Unicode text is not the right medium. Here's a sample of the features you'll be fighting against:
+
+    - Confusables: there are 74 different codepoints that can be confused with the letter "l", some of them pixel-identical. Things get worse when you add more characters (just ask rnicrosoft.com). And if you're looking for a good prank idea, ";" is a Greek question mark that freaks compilers out.
+
+    - Ligatures: some codepoints are fancy ways of combining characters (like U+FB01 ﬁ), and when you add font rendering things get so complicated that you can encode a whole video game or LLM.
+
+    - Right-to-left override: "ann‮cod.exe" actually ends in .exe (try selecting it!). This is a nasty one for defacing sites too.
+
+    - Invisible characters: newlines on Windows (\r\n) differ from Linux (\n), tabs vs spaces, trailing whitespace. On macOS try echo text > "hello.jpg "; open "hello.jpg ", it'll guess the file type and open as text, but Finder obviously doesn't show the trailing space.
+
+    - Control characters: U+0007 makes a sound in some terminals, U+0008 erases the previous character, and U+000B gives vertical separation. Thank ASCII for those.
+
+    - UTF-8 vs UTF-16, BOM, surrogate pairs.
+
+    - Violated expectations: 'ß'.upper().lower() != 'ß'.lower() "i".upper() depends on your locale len("﷽") == 1 ' '.isspace() == True a single line can stretch vertically with z̴̨̜͎̣̦͈̥̙̹̞̐͊̽ȃ̷̞̹̈̽̄̍̓͒͆̚͝ļ̶̺̣̯̦̍g̴̱̐̍̅̓̃͐͝͝ơ̴̢̡̨̺̫̟̣̘͕͔̦̓̅͑̌̆̄ ''.join(reversed('João')) == 'õaoJ' (note where the accent goes)
+
+    - 'ß'.upper().lower() != 'ß'.lower()
+
+    - "i".upper() depends on your locale
+
+    - len("﷽") == 1
+
+    - ' '.isspace() == True
+
+    - a single line can stretch vertically with z̴̨̜͎̣̦͈̥̙̹̞̐͊̽ȃ̷̞̹̈̽̄̍̓͒͆̚͝ļ̶̺̣̯̦̍g̴̱̐̍̅̓̃͐͝͝ơ̴̢̡̨̺̫̟̣̘͕͔̓̅͑̌̆̄
+  error:
+  fetched_at: '2026-12-30T13:48:31Z'
+archived_at: '2026-12-30T13:48:32Z'

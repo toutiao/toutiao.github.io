@@ -1,0 +1,126 @@
+---
+post:
+  id: lo-hmqabp
+  source: lobsters
+  title: Why I love Julia
+  url: https://blog.ofdisorder.de/blogs/006.html
+  hn_url: https://lobste.rs/s/hmqabp
+  score: 11
+  author: crmsnbleyd
+  posted_at: '2026-12-30T08:26:57Z'
+  fetched_at: '2026-12-30T13:48:27Z'
+  article_url: https://blog.ofdisorder.de/blogs/006.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-30T13:48:29Z'
+  raw_comment_count: 0
+  tags:
+  - programming
+comments: []
+article:
+  url: https://blog.ofdisorder.de/blogs/006.html
+  title: 006 - Why I love Julia | Artemis Blog Zone
+  fetch_status: success
+  content: "[Julia](https://github.com/JuliaLang/julia) is a free and open source
+    high level programming language. It is dynamically typed (but you don’t have to),
+    is JIT compiled in LLVM (but you don’t have to) and borrows heavily from functional
+    programming (but with mutable structs). Are you confused yet?\n\nI was, let’s
+    say, _unwillingly_ introduced to this language, trying to understand some JuliaHEP
+    code, and trying to do any scientific computing in any language ever since that
+    has been a disappointing experience. Here’s everything I’ve tried so far:\n\n-
+    CPP\n- Rust\n- Python\n- R\n- MATLAB\n\nAnd none of them come even close: CPP
+    and MATLAB are stuck in package manager hell; CPP, Rust and Python don’t support
+    matrices cleanly; R, MATLAB and Python are just slow.\n\nNothing does everything
+    as effortlessly and yet quickly like Julia does. So, here’s 7 (heavily opinionated)
+    good reasons to switch to Julia:\n\n### 1. Code Clarity: \n\nAll loops in 0-indexed
+    programming are, in my opinion, uglier because the last index is `arr.size() -
+    1`, and `arr[n]` is actually the `n-1` st element. Julia is 1 indexed, making
+    for much cleaner (and intuitive) DP code, and loops in general.\n\nFor example,
+    here’s good old levenshtein distance in Julia:\n\n    function lev(s::AbstractString,
+    t::AbstractString)\n        ls = length(s)\n        lt = length(t)\n        matr
+    = zeros(Int, ls + 1, lt + 1)\n    \n        for i in 0:ls\n            matr[i+1,
+    1] = i\n        end\n        for j in 0:lt\n            matr[1, j+1] = j\n        end\n
+    \   \n        for i in 1:ls\n            for j in 1:lt\n                cost =
+    (s[i] == t[j] ? 0 : 1)\n                matr[i + 1, j + 1] = min(\n                    matr[i,
+    j + 1] + 1,\n                    matr[i + 1, j] + 1,\n                    matr[i,
+    j] + cost)\n            end\n        end\n        return matr[ls + 1, lt + 1]\n
+    \   end\n\nand here’s the same code in CPP:\n\n    int lev(string s, string t){\n
+    \       int ls = s.size();\n        int lt = t.size();\n    \n        vector<vector<int>>
+    ret(ls+1, vector<int>(lt+1, 0));\n       \n        for(int i = 0; i < ls+1; i++)
+    {ret[i][0] = i;}\n        for(int j = 0; j < lt+1; j++) {ret[0][j] = j;}\n    \n
+    \       for(int i = 1; i <= ls; i++){\n            for(int j = 1; j <= lt; j++){\n
+    \               int cost = !(s[i-1] == t[j-1]);\n                ret[i][j] = min({\n
+    \                   ret[i - 1][j] + 1,\n                    ret[i][j - 1] + 1,\n
+    \                   ret[i - 1][j - 1] + cost\n                });\n            }\n
+    \       }\n    \n        return ret[ls][lt];\n    }\n\nand hopefully, it is obvious
+    how much messier CPP is: both because of longer loop arguments, and the curly
+    braces spam.\n\nJulia solves the curly brace problem with the `end` keyword: which
+    is the block structure for both structs and functions, much like `{}` in cpp:
+    and is essentially the same as lua. It solves python/haskell’s reliance on indentation,
+    which is often messy and editor-centric, and I think makes logic flow _way_ more
+    natural.\n\nNot everything needs rigid typing either: variables get typed to the
+    value they are assigned, and abstract structures which can handle specifics, like
+    `AbstractFloat` handling both `Float32` and `BigFloat`, with the only difference
+    being SIMD storage vs Heap allocation (Which still motivates static typing for
+    speed!).\n\nI think Julia code is a good bit more readable than any other language
+    I’ve used (except maybe Ruby).\n\n### 2. Distribution: \n\nJulia has an incredible
+    package manager: `Pkg`. Everything you need for the language can be downloaded
+    straight from:\n\n    duck@Artemis:~$ julia\n    julia> ]\n    (@v1.13) pkg> add
+    Flux\n\nand it fetches the dependencies, fixes clashes, precompiles everything
+    for you, and then cleans up after itself. It’s beautiful! I have no idea how _so
+    many_ modern languages get this wrong.\n\nYou can use Pkg in your programs using:\n\n
+    \   using Pkg\n    Pkg.status()\n\nWhich is incredibly useful because `Pkg` supports
+    project specific environments, so you can `Pkg.activate(\"./\"); Pkg.instantiate()`
+    at the beginning of your main script, and `Pkg.activate()` at the end of your
+    script to return to default environment, and distribute it freely.\n\nIt is much
+    like `pip` - only better. `Pkg.update()` automatically updates all your packages.
+    I don’t have to upgrade everything one-by-one or use a `pip list --outdated` workaround.\n\nAnd
+    this doesn’t just apply to packages, Julia itself is distributed using `juliaup`
+    by default, its free and open source version manager, and whenever there’s an
+    update:\n\n    duck@Artemis:~$ juliaup update\n    # Fetches the latest Julia
+    version and cleans up older version\n    duck@Artemis:~$ julia\n    julia> ]\n
+    \   (@v1.13) pkg> update\n    # Brings all my packages to the latest version\n\nPython
+    couldn’t dream of an update workflow so smooth.\n\n### 3. Scientific Computing:
+    \n\nEverything up until now had been highly arguable: But Julia is objectively
+    a scientific computing workhorse. For data science or machine learning tasks,
+    it is ridiculously optimized and fabulously simple.\n\nLet’s take the example
+    of a small 31 parameter neural network:\n\n    _____________  _________________
+    \ ____\n    |1| |-1 0 1| |-1| |-1 0 1 -1| | 0|\n    |2| -> | 2 -1 0| + | 0| ->
+    | 2 -1 2 0| + | 1|\n    |3| |-2 3 -1| |-1| |-2 2 -1 1| |-1|\n    --- | 0 -1 0|
+    | 0| ------------- ----\n                ---------- ----\n    x_in layer 1 layer
+    2\n\nIn Julia, this whole mess looks like:\n\n    x_in = 1:3\n    w1 = [-1 0 1;
+    2 -1 0; -2 3 -1; 0 -1 0]\n    b1 = [-1 0]\n    b1 = vcat(b1', b1')\n    # b1 =
+    [-1; 0; -1; 0] would work too! Just showcasing tools here!\n    \n    w2 = [-1
+    0 1 -1; 2 -1 2 0; -2 2 -1 1]\n    # w2 = Matrix(CSV.read(\"NN.csv\", DataFrame))\n
+    \   b2 = [0; 1; -1]\n    \n    x_out = w2 * (w1 * x_in .+ b1) .+ b2\n\nThis is
+    how simple the concept of neural networks is, mathematically speaking. Let’s do
+    something fun with this: Let’s try to plot the output’s distance from the origin
+    as a function of x\\_in. This should allow us to use a bunch of cool features
+    from Julia.\n\n    using Plots\n    w1 = [-1 0 1; 2 -1 0; -2 3 -1; 0 -1 0]\n    b1
+    = [-1; 0; -1; 0]\n    w2 = [-1 0 1 -1; 2 -1 2 0; -2 2 -1 1]\n    b2 = [0; 1; -1]\n
+    \   \n    rang = 0:0.01:1\n    x_out = zeros(Float64, 101, 101, 6)\n    for i
+    in rang, j in rang\n        for k in 0:0.2:1\n            x_in = [i; j; k]\n            temp
+    = w2 * (w1 * x_in .+ b1) + b2\n            x_out[round(Int, i*100)+1, round(Int,
+    j*100)+1, round(Int, k*5)+1] = sqrt.(temp' * temp)\n        end\n    end\n    \n
+    \   p1 = plot()\n    for k in axes(x_out, 3)\n        p1 = surface!(Vector(rang),
+    Vector(rang), x_out[:, :, k])\n    end\n    display(p1)\n\nThe output plot looks
+    like:\n\nNotice how insanely short that code is! Now let me tell you everything
+    I was able to hide inside that tiny patch of code:\n\n- **3D Matrices** : Functions
+    in Julia natively support multi-level matrices, meaning I can use x\\_out[:, :,
+    index] like a regular 2d matrix, or push an entire vector into x[index, :, index]
+    if I’d like.\n\n- **Typecasting in Functions** : For mathematical functions, I
+    can just call `function(Int, args...)` if I want the output to be typecasted into
+    an integer. This saves on bracket glut near the end of functions.\n\n- **Adjoint**
+    : `Vector'` converts a column vector into a row vector: Notably, this is different
+    from `reshape(Vec, size(Vec, 2), size(Vec, 1))`\n\n- **Broadcasting** : Notice
+    the `.` in `size.(temp' * temp)`: It indicates broadcasting, allowing a function
+    to act on each element of the vector (or matrix!)\n\n- **Mutation** : Notice the
+    `!` in `surface!()`: The exclamation mark indicates mutation. So `sort(arr)` allocates
+    new memory, and `sort!(arr)` sorts in place. So, for us to stack the 5 surfaces,
+    we call `surface!()` and to allocate an empty plot we call `plot()`.\n\nYou can
+    see how this makes scientific computing tasks a breeze.\n\n### 4. Speed: \n\nJulia
+    is fast. Insanely fast. It compiles into the same LLVM backend as your favorite
+    “low level” language, only with more distribution options than binaries and their
+    compatibility nightmares.\n\nJulia remains"
+  error:
+  fetched_at: '2026-12-30T13:48:29Z'
+archived_at: '2026-12-30T13:48:30Z'

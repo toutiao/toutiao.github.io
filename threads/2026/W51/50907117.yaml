@@ -1,0 +1,185 @@
+---
+post:
+  id: '50907117'
+  title: Kyber – An OSS in-database reactivity engine for live queries in Postgres
+  url: https://kybersql.com/whitepaper
+  hn_url: https://news.ycombinator.com/item?id=50907117
+  score: 65
+  author: colinmcd
+  posted_at: '2026-12-15T16:42:00Z'
+  fetched_at: '2026-12-30T13:48:33Z'
+  raw_comment_count: 21
+comments:
+- id: '50907274'
+  parent_id: '50907117'
+  author: wrongnebula
+  text: I tried it it&#x27;s so fing fast
+  score: 0
+  posted_at: '2026-12-15T16:51:59Z'
+- id: '50908649'
+  parent_id: '50907117'
+  author: colinmcd
+  text: Creator here.<p>Started pulling on this thread a few months ago with the goal
+    of having proper live queries for arbitrary SELECT queries in PG. Turns out an
+    index-range invalidation approach (similar to what Convex uses) can go really
+    far here (and be fully implemented in-database as a C extension). TL;DR it hooks
+    into the executor to track the index ranges accessed during query execution which
+    can then be used for smart invalidation on future writes. There&#x27;s also a
+    dedicated fast path for single-row updates.<p>One particularly cool thing is that
+    RLS still works because queries rerun inside Postgres under the subscriber&#x27;s
+    role and session settings (like JWT claims), with scans inside policies tracked
+    alongside the query.<p>Main catch is that managed Postgres hosts (RDS, Cloud SQL,
+    Supabase, Neon, etc.) don&#x27;t allow arbitrary C extensions, so for now it&#x27;s
+    self-hosted &#x2F; bring-your-own-container. Just starting the approval process
+    with a few of them now, not sure how receptive they&#x27;ll be.<p>Repo (MIT) -
+    <a href="https:&#x2F;&#x2F;github.com&#x2F;reylosql&#x2F;kyber" rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;reylosql&#x2F;kyber</a><p>Live
+    drawing demo - <a href="https:&#x2F;&#x2F;draw.kybersql.com" rel="nofollow">https:&#x2F;&#x2F;draw.kybersql.com</a><p>Benchmarks
+    - <a href="https:&#x2F;&#x2F;kybersql.com&#x2F;benchmarks" rel="nofollow">https:&#x2F;&#x2F;kybersql.com&#x2F;benchmarks</a>
+  score: 0
+  posted_at: '2026-12-15T18:25:51Z'
+- id: '50908687'
+  parent_id: '50907117'
+  author: pcthrowaway
+  text: Does this include guaranteed delivery (the main thing I miss about pg listen&#x2F;notify)
+  score: 0
+  posted_at: '2026-12-15T18:28:09Z'
+- id: '50909129'
+  parent_id: '50908687'
+  author: colinmcd
+  text: Sort of, if your client disconnects it catches up to the latest result when
+    it reconnects. So you don&#x27;t end up with stale data like you would after a
+    missed NOTIFY, but it&#x27;s not a queue &amp; it won&#x27;t replay changes one
+    by one. If a lot of commits land together you just get the end state.
+  score: 0
+  posted_at: '2026-12-15T18:57:13Z'
+- id: '50909225'
+  parent_id: '50909129'
+  author: pcthrowaway
+  text: Not sure why your comment was dead (possibly using an LLM which HN detects
+    now?).<p>I&#x27;d be curious to know more about how this works and compares to
+    NOTIFY. NOTIFY is even a bit confusing in how it does, in some contexts, hold
+    outgoing messages in memory until delivery, while dropping it in others, and messages
+    are still tied to a session
+  score: 0
+  posted_at: '2026-12-15T19:04:46Z'
+- id: '50909478'
+  parent_id: '50907117'
+  author: teabee89
+  text: 'I thought it was Kyber the realtime streaming&#x2F;control project: <a href="https:&#x2F;&#x2F;kyber.tech&#x2F;"
+    rel="nofollow">https:&#x2F;&#x2F;kyber.tech&#x2F;</a>'
+  score: 0
+  posted_at: '2026-12-15T19:25:29Z'
+- id: '50909879'
+  parent_id: '50909478'
+  author: knorker
+  text: No, it&#x27;s the algorithm name for ML-KEM, the post quantum encryption (well,
+    key exchange) the world is rolling out.
+  score: 0
+  posted_at: '2026-12-15T19:58:14Z'
+- id: '50910149'
+  parent_id: '50907117'
+  author: sambstudio
+  text: I’ve built dashboards with thousands of live cells. The bigger issue for me
+    was always how often the UI had to update.<p>Can you set the batching window per
+    subscriber? Say I only want 10 updates a second regardless of how many writes
+    are coming through.
+  score: 0
+  posted_at: '2026-12-15T20:18:08Z'
+- id: '50910153'
+  parent_id: '50907117'
+  author: Tepix
+  text: Kyber is an award-winning post-quantum algorithm. Can&#x27;t you come up with
+    a better name?
+  score: 0
+  posted_at: '2026-12-15T20:18:11Z'
+- id: '50910850'
+  parent_id: '50910153'
+  author: unethical_ban
+  text: If I can search for Golang and rustlang, I can search for Kybersql.
+  score: 0
+  posted_at: '2026-12-15T21:17:43Z'
+- id: '50910946'
+  parent_id: '50909879'
+  author: pezezin
+  text: Which is in turn named after the crystals used to build lightsabers. Likewise,
+    the original name for it&#x27;s sibling ML-DSA is dilithium...
+  score: 0
+  posted_at: '2026-12-15T21:24:36Z'
+- id: '50911041'
+  parent_id: '50907117'
+  author: polskibus
+  text: How does this compare to Materialize that has been around for long?
+  score: 0
+  posted_at: '2026-12-15T21:30:40Z'
+- id: '50911519'
+  parent_id: '50910850'
+  author: knorker
+  text: Amusingly I remember the Go authors being super annoyed when people refer
+    to it as &quot;golang&quot;. &quot;It&#x27;s not &#x27;golang&#x27;, it&#x27;s
+    Go!&quot;.<p>And they work for a search company…
+  score: 0
+  posted_at: '2026-12-15T22:09:54Z'
+- id: '50911554'
+  parent_id: '50911519'
+  author: johnisgood
+  text: I think there is a difference though. If you refer to the language, you say
+    Go. If you want to find something related to it, you put another keyword like
+    &quot;lang&quot;. Maybe they were annoyed when people referred to it as Golang
+    in a conversation or whatever, and not at the search query.
+  score: 0
+  posted_at: '2026-12-15T22:12:35Z'
+- id: '50911573'
+  parent_id: '50910149'
+  author: colinmcd
+  text: Not yet but interesting idea! I&#x27;ll investigate.
+  score: 0
+  posted_at: '2026-12-15T22:14:06Z'
+- id: '50911754'
+  parent_id: '50911041'
+  author: colinmcd
+  text: They both read the WAL but otherwise the approaches are really different.<p>Materialize
+    sits on top of your database and maintains its own state (much heavier). Also
+    because it&#x27;s streaming changes out of the WAL and detecting changes in its
+    own engine it gets a lot of replication lag.<p>Meanwhile Kyber runs inside the
+    DB as an extension, so (on the primary) it can instantly retrigger when a row&#x2F;resultset
+    is modified based on index access profiling. No lag. The in-db approach also means
+    Kyber &quot;just works&quot; for any SELECT (except volatile&#x2F;non-deterministic
+    ones) and RLS etc also work.
+  score: 0
+  posted_at: '2026-12-15T22:29:48Z'
+- id: '50913562'
+  parent_id: '50911573'
+  author: colinmcd
+  text: This is landing in Kyber 0.2 shortly as a &quot;throttle&quot; option.
+  score: 0
+  posted_at: '2026-12-16T01:31:23Z'
+- id: '50918094'
+  parent_id: '50911519'
+  author: genxy
+  text: Live by the spork, die by the spork
+  score: 0
+  posted_at: '2026-12-16T11:38:32Z'
+- id: '50920576'
+  parent_id: '50907117'
+  author: ninefathom
+  text: Love the concept - very nice work.  Loathe the re-re-re-use of the name.
+  score: 0
+  posted_at: '2026-12-16T14:56:03Z'
+- id: '50937054'
+  parent_id: '50911519'
+  author: 0xjnml
+  text: I am with the Go authors in this case.<p>If I communicate with a search engine
+    I write golang.<p>But humans are not search engines, hence I say Go.
+  score: 0
+  posted_at: '2026-12-17T15:19:22Z'
+- id: '51104400'
+  parent_id: '50913562'
+  author: sambstudio
+  text: Oh that was quick! I tested it locally with 8000 cells and 500 writes&#x2F;sec.
+    Went from roughly 490 updates&#x2F;sec down to 10 - with the final data intact.
+    Pretty impressive!<p>Can you adjust the throttle on the fly? Say, when the browser
+    tab goes into the background?
+  score: 0
+  posted_at: '2026-12-29T14:44:51Z'
+article:
+archived_at: '2026-12-30T13:48:57Z'

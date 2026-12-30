@@ -1,0 +1,116 @@
+---
+post:
+  id: lo-e7iwsj
+  source: lobsters
+  title: File descriptors with strings attached
+  url: https://lwn.net/SubscriberLink/1114754/fc455c25ce466a37/
+  hn_url: https://lobste.rs/s/e7iwsj
+  score: 11
+  author: vinipsmaker
+  posted_at: '2026-12-30T02:08:21Z'
+  fetched_at: '2026-12-30T13:48:27Z'
+  article_url: https://lwn.net/SubscriberLink/1114754/fc455c25ce466a37/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-30T13:48:31Z'
+  raw_comment_count: 3
+  tags:
+  - programming
+  - security
+  - unix
+comments:
+- id: lo-nzjjd8
+  parent_id: '0'
+  author: david_chisnall
+  text: Linux really will do anything to avoid implementing Capsicum.
+  score: 6
+  posted_at: '2026-12-30T10:07:04Z'
+- id: lo-kyp7y7
+  parent_id: '0'
+  author: m_eiman
+  text: From the title I expected meta data attached to fds, which would be useful
+    for things like adding MIME-types to stdin/stdout. But this is useful too, I guess.
+  score: 2
+  posted_at: '2026-12-30T10:16:16Z'
+- id: lo-cuvnt8
+  parent_id: '0'
+  author: msingle
+  text: |-
+    What if they come up with a capability system, but nobody tells them until after?
+    Reminds me of Guido's opposition to lambdas; "NO, that sounds too theoretical/complicated", "wait, this is actually useful!"
+  score: 1
+  posted_at: '2026-12-30T12:06:22Z'
+article:
+  url: https://lwn.net/SubscriberLink/1114754/fc455c25ce466a37/
+  title: File descriptors with strings attached [LWN.net]
+  fetch_status: success
+  content: "> | \n> ### Welcome to LWN.net\n> \n> The following subscription-only
+    content has been made available to you by an LWN subscriber. Thousands of subscribers
+    depend on LWN for the best news from the Linux and free software communities.
+    If you enjoy this article, please consider [subscribing to LWN](/subscribe/).
+    Thank you for visiting LWN.net!\n> \n> |\n\n By **Jonathan Corbet**  \nDecember
+    28, 2026 \nA process that possesses a file descriptor can normally read from or
+    write to it, depending on how the file was opened. But holding a file descriptor
+    also enables a wide range of other actions, including reopening it with different
+    access modes, calls, rebinding sockets, and more. When file descriptors are passed
+    from one process to another, the process that creates the descriptor may not trust
+    the recipient with all of those capabilities. Josef Bacik has put together [a
+    proposed mechanism](/ml/all/20261218-b4-ofd-seals-v3-0-93593b025d9b@bacik.io)
+    that allows the holder of a file descriptor to attach \"seals\" that restrict
+    the actions that can be performed on that descriptor.\n\nBacik wants this feature
+    as a complement to his [cells proposal](/Articles/1102593/), which creates a real
+    container object type supported by the kernel. Part of the creation of a cell
+    involves injecting file descriptors into it. Since the whole purpose of a cell
+    is to contain the processes incarcerated therein, allowing those processes to
+    perform surprising actions with the file descriptors they are given is undesirable.
+    Possible consequences include a process reopening a file (via ) with permissions
+    it was not given initially, such as the ability to read an append-only log file.
+    A directory file descriptor might be used to escape a filesystem subtree. There
+    is all kinds of mischief that could be caused by calls. A file descriptor for
+    a socket could be reconnected to an entirely different peer. And so on.\n\n####
+    Version two\n\nThis series has evolved considerably in its short history. [The
+    second version](/ml/all/20261216-b4-ofd-seals-v2-0-96cfcda62dbf@bacik.io) implemented
+    the feature as described here; even though the implementation has changed (see
+    below), it is worth looking at how it has changed in response to the feedback
+    received.\n\nThe patch series added a new call:\n\n    status = fcntl(fd, F_OFD_ADD_SEALS,
+    seals);\n\nWhere is the file descriptor to be changed, and is the set of restrictions
+    to be applied. The possibilities defined in this patch set are:\n\n> \n\nAny seals
+    applied to a file descriptor will affect all holders of that descriptor, including
+    the process applying the seals. If a process needs to have an unrestricted file
+    descriptor while passing a restricted one to others, it will need to open the
+    file twice. Applying seals to a descriptor is restricted to the process that originally
+    opened it (or a process with ), so recipients of a file descriptor cannot impose
+    restrictions on the original opener.\n\n#### What it looks like now\n\nWhile this
+    series generally received supportive responses, Andy Lutomirski[expressed reservations](/ml/all/CALCETrXGmDqY9zv-e8z8=VDe=Aq9-MoHovyYXoEmc8zHhitZUA@mail.gmail.com)
+    about that last rule regarding who can add seals to a file descriptor. Rather
+    than track who the original opener was, he suggested, it might be better to make
+    the addition of seals happen as part of opening the file rather than a separate
+    operation afterward. Matthew Wilcox, instead, [pointed out](/ml/all/ayMfV-aASdqJgqus@casper.infradead.org)
+    that this feature increases the amount of memory used to track open files by&nbsp;5%.
+    \"\". There were also concerns that could lead to software breaking with future
+    kernel releases.\n\nIn response to those comments, the third version includes
+    a number of changes. One of those was to drop entirely; callers will now always
+    have to explicitly request the seals that they want to apply, and nobody will
+    be surprised by the addition of new types of seals in future kernel releases.
+    The biggest change, though, was to move the application of seals to ordinary file
+    descriptors from to . That system call takes a argument that, in current kernels,
+    is defined as:\n\n    struct open_how {\n    \t__u64 flags;\n    \t__u64 mode;\n
+    \   \t__u64 resolve;\n        };\n\nBacik's series appends another field, called
+    , to this structure; any seals requested there are applied to the file descriptor
+    before it is returned to user space. Since the size of the structure is also provided
+    to , programs built before the addition of that field will simply apply no seals
+    at all, so their behavior does not change. For ordinary files, is now the only
+    way to apply seals; the operation only works for sockets, character devices, and
+    anonymous files — all cases where applying the seals at open time is difficult
+    or impossible.\n\nThis series is still changing quickly; it is clearly not material
+    for the upcoming 7.5 release. Developers and maintainers are busy with the ongoing
+    flood of fixes and what looks to be yet another record-breaking development cycle,
+    so they may be a bit slow to consider this new feature. There does seem to be
+    support for the overall concept, though, so while the deal probably will not be
+    sealed for a little while yet, the chances of this feature landing in a future
+    development cycle seem reasonably good.\n\n| Index entries for this article |\n|
+    --- |\n| [Kernel](/Kernel/Index) | [Containers](/Kernel/Index#Containers) |\n|
+    [Kernel](/Kernel/Index) | [File descriptors](/Kernel/Index#File_descriptors) |\n\n
+    \ \n\n| |\n\n  \n\n* * *"
+  error:
+  fetched_at: '2026-12-30T13:48:31Z'
+archived_at: '2026-12-30T13:48:31Z'
