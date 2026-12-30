@@ -1,0 +1,153 @@
+---
+post:
+  id: lo-ldpnxo
+  source: lobsters
+  title: glibc local privilege escalation bug
+  url: https://wakefield.co/research/glibc-local-privilege-escalation
+  hn_url: https://lobste.rs/s/ldpnxo
+  score: 23
+  author: radex
+  posted_at: '2026-12-29T20:41:35Z'
+  fetched_at: '2026-12-30T05:22:47Z'
+  article_url: https://wakefield.co/research/glibc-local-privilege-escalation
+  article_fetch_status: success
+  article_fetched_at: '2026-12-30T05:22:48Z'
+  raw_comment_count: 5
+  tags:
+  - linux
+  - security
+comments:
+- id: lo-h849sn
+  parent_id: '0'
+  author: einacio
+  text: That prose is quite illegible, I couldn't even finish it
+  score: 6
+  posted_at: '2026-12-29T22:39:10Z'
+- id: lo-n6rujv
+  parent_id: '0'
+  author: williewillus
+  text: |-
+    Exhibit N of locales and encodings causing bugs and vulnerabilities.
+    At what point do we go the openbsd route, declare everything as utf8 from the kernel up, and ignore any attempt to the contrary?
+  score: 6
+  posted_at: '2026-12-30T01:01:58Z'
+- id: lo-wbchuf
+  parent_id: '0'
+  author: chrismorgan
+  text: |-
+    Also of memory unsafety causing bugs and vulnerabilities.
+    At what point do we ban C from the kernel up?
+  score: 3
+  posted_at: '2026-12-30T03:02:33Z'
+- id: lo-i4w78s
+  parent_id: '0'
+  author: spc476
+  text: There are still issues with collating (some countries sort "Á" after "A",
+    and some sort it after "Z"), decimal point and currency marker.  I do agree that
+    we should just use UTF-8 though.
+  score: 1
+  posted_at: '2026-12-30T04:42:42Z'
+- id: lo-gdi2kl
+  parent_id: '0'
+  author: FRIGN
+  text: |-
+    I am so sick of these clanker slop writeups. They are all written in the same pathetic, long-winded, silicon valley sales-pitch way. In a way they are very exhausting to read. A human writeup would have been at least 60% shorter and easier to follow.
+    I don't understand the laziness of the author: It's a cool finding after all.
+    But maybe the Internet really is dying: Clankers find vulnerabilities, clankers write blog articles. They are not really fit or even meant for human consumption. Said articles are summarised by clankers, which are included in other slop writeups people love to throw at each other, with neither the originator nor recipient usually reading them.
+    It's all just about pumping out tokens, appearing busy. Once you sign this Faustian pact, it's hard to back out again.
+    A brave new world.
+  score: 2
+  posted_at: '2026-12-30T04:44:19Z'
+article:
+  url: https://wakefield.co/research/glibc-local-privilege-escalation
+  title: glibc local root bug, CVE-2026-136270 · Wakefield
+  fetch_status: success
+  content: "We reproduced the bug on Debian, Ubuntu, RHEL, Fedora, Amazon Linux and
+    Arch and helped glibc fix it. Most systems are still vulnerable.\n\n[Are you affected?
+    ↓](#who_is_affected)\n\n[Yigit Colakoglu](https://x.com/arg3t), [Toon Kling](https://github.com/ToonKling),
+    [Ozgun Kultekin](https://x.com/kultekin), and [Taha Biyikli](https://x.com/tahabiyikli)
+    at Wakefield\n\n    su -Zsu: invalid option -- 'Z' Try 'su --help' for more information.LANGUAGE=de
+    su -Zsu: Ung **ü** ltige Option -- Z Try 'su --help' for more information.OUTPUT_CHARSET='UTF-7//_...02656.02657..._'
+    LANGUAGE=de su -Z+ACU-s: Ung **+APw-** ltige Option -- +ACU-c **+AA** _56.02657.02658.02659.02660.02661.02662.02663.02664.02665.02666.02667.02668.02669..._OUTPUT_CHARSET=\"$(python
+    exploit.py)\" LANGUAGE=de su -Zid**uid=0(root)**gid=0(root) groups=0(root)\n\n
+    \   \n\n## Nov 2026 What counts as language\n\nIn Linux, the `LANGUAGE` env variable
+    controls the language programs respond with while `OUTPUT_CHARSET` selects the
+    encoding used when printing. When testing glibc recently, Wakefield agents set
+    `LANGUAGE=de` and `OUTPUT_CHARSET=UTF-7` on Debian 12, and ran `su` with invalid
+    arguments.\n\ninvalid option\n\nUng **ü** ltige Option\n\nUng **+APw-** ltige
+    Option\n\n    $ OUTPUT_CHARSET='UTF-7//...02656.02657...' LANGUAGE=de su -Z\n
+    \   +ACU-s: Ung+APw-ltige Option -- +ACU-c\n    +AA56.02657.02658.02659...\n\nThe
+    pattern in line 2 came from the marker in `OUTPUT_CHARSET`. It should not have
+    appeared in the error message.\n\nDigging into the code, we noticed that an encoding
+    issue inside **glibc** led to attacker-controlled input being used as the second
+    parameter in `fprintf`. There was a format string vulnerability in glibc itself!\n\nWith
+    this, it took our agents a couple of cents to write an exploit that dropped a
+    root shell on Debian, Ubuntu, RHEL, Fedora, Amazon Linux and Arch.\n\n## 1999
+    → 2000 Environment variable handling in glibc\n\n`OUTPUT_CHARSET` arrived in glibc
+    in August 1999.\n\nLANGUAGE\n\nchecked in setuid programs\n\nOUTPUT\\_CHARSET\n\nnot
+    checked\n\n[glibc · c90a2db6 · Aug 22 1999 ![commit c90a2db6, Ulrich Drepper,
+    22 Aug 1999. Subject: Update. ChangeLog: intl/dcgettext.c (_nl_find_msg): Rewrite
+    to use gconv instead of iconv for glibc.](/research/glibc-lpe/r00.webp)](https://sourceware.org/git/?p=glibc.git;a=commit;h=c90a2db6e0c4)\n\n[Full
+    diff](https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=c90a2db6e0c4) · [Raw
+    patch](https://sourceware.org/git/?p=glibc.git;a=commitdiff_plain;h=c90a2db6e0c4)\n\nUlrich
+    Drepper was switching `gettext`, the part of glibc that looks up translations,
+    over to glibc’s own character converter, `gconv`. Halfway through `intl/loadmsgcat.c`
+    there’s a comment explaining what to do if the machine’s locale is set up wrong.\n\n[glibc
+    · intl/loadmsgcat.c @ c90a2db6 ![The output charset should normally be determined
+    by the locale. But sometimes the locale is not used or not correctly set up so
+    we provide a possibility to override this. outcharset = getenv (\"OUTPUT_CHARSET\");](/research/glibc-lpe/r01.webp)](https://sourceware.org/git/?p=glibc.git;a=blob;f=intl/loadmsgcat.c;hb=c90a2db6e0c4661091a9c5b1454a9beffc611e9e#l255)\n\n[Commit](https://sourceware.org/git/?p=glibc.git;a=commit;h=c90a2db6e0c4661091a9c5b1454a9beffc611e9e)
+    · [Full diff](https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=c90a2db6e0c4661091a9c5b1454a9beffc611e9e)
+    · [Raw patch](https://sourceware.org/git/?p=glibc.git;a=commitdiff_plain;h=c90a2db6e0c4661091a9c5b1454a9beffc611e9e)\n\nglibc's
+    `gettext` looks up the message, then converts the translation to the character
+    set your terminal uses. `OUTPUT_CHARSET` overrides that last step.\n\nDrepper
+    had added a check for `LANGUAGE` a year earlier, but there’s no equivalent here.
+    Even in a setuid program, glibc just called `getenv()`. This is the commit the
+    glibc team points to in the [advisory](https://www.openwall.com/lists/oss-security/2026/12/08/8).\n\nThat
+    omission let us choose the encoding of a root process’s error messages.\n\nThere
+    was a second chance to catch it. On September 26, 2000, glibc got a list of environment
+    variables to remove before starting a setuid program.\n\n\"MALLOC\\_TRACE\",\n\n\"NLSPATH\",\n\n\"RESOLV\\_HOST\\_CONF\"\n\n\"RES\\_OPTIONS\",\n\n[glibc
+    · sysdeps/generic/unsecvars.h @ 74955460 · Sep 26 2000 ![Environment variable
+    to be removed for SUID programs: GCONV_PATH, LOCALDOMAIN, LOCPATH, MALLOC_TRACE,
+    NLSPATH, RESOLV_HOST_CONF RES_OPTIONS, TMPDIR, TZDIR](/research/glibc-lpe/r02.webp)](https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/generic/unsecvars.h;hb=74955460c5#l8)\n\n[Commit](https://sourceware.org/git/?p=glibc.git;a=commit;h=74955460c5)
+    · [Full diff](https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=74955460c5)
+    · [Raw patch](https://sourceware.org/git/?p=glibc.git;a=commitdiff_plain;h=74955460c5)\n\n`OUTPUT_CHARSET`
+    wasn’t on the list either. It had been around for over a year when glibc 2.2 shipped
+    on November 9, 2000, with the new UTF-7 converter.\n\n\"NIS\\_PATH\\0\"\n\n\"NLSPATH\\0\"\n\n\"RESOLV\\_HOST\\_CONF\\0\"\n\n\"RES\\_OPTIONS\\0\"\n\nIn
+    glibc 2.44, the same list has 34 names, each now ending in `\\0` instead of being
+    separated by commas.\n\n[glibc · sysdeps/generic/unsecvars.h @ glibc-2.44 ![the
+    34-entry UNSECURE_ENVVARS list in glibc 2.44, from GCONV_PATH to TZDIR, without
+    OUTPUT_CHARSET](/research/glibc-lpe/r03.webp)](https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/generic/unsecvars.h;hb=refs/tags/glibc-2.44#l7)\n\nStill
+    no `OUTPUT_CHARSET`.\n\n## Sep 2000 UTF-7 and null termination\n\nUTF-7 was a
+    workaround for mail systems that could only handle 7-bit ASCII. Bruno Haible added
+    it to glibc in September 2000. Here’s his list of characters that get through
+    unchanged.\n\nü\n\n000000\n\n**A**\n\n001111\n\n**P**\n\n110000\n\n**w**\n\n[glibc
+    · iconvdata/utf-7.c @ f6ad4726 · Sep 2000 ![The set of direct characters: A-Z
+    a-z 0-9 ' ( ) , - . / : ? space tab lf cr](/research/glibc-lpe/r04.webp)](https://sourceware.org/git/?p=glibc.git;a=blob;f=iconvdata/utf-7.c;hb=f6ad47269a#l43)\n\n[Commit](https://sourceware.org/git/?p=glibc.git;a=commit;h=f6ad47269a)
+    · [Full diff](https://sourceware.org/git/?p=glibc.git;a=commitdiff;h=f6ad47269a)
+    · [Raw patch](https://sourceware.org/git/?p=glibc.git;a=commitdiff_plain;h=f6ad47269a)\n\nMost
+    other characters are written in Base64. Here’s the same `su` error in English
+    and German on Debian 12. For comparison, we also converted “Ungültige Option”
+    to UTF-7 with `iconv`.\n\nDebian 12Message encoding\n\n_01_ Start with an invalid
+    option\n\n     **/usr/bin/su -Z** /usr/bin/su: invalid option -- 'Z'\n    Try
+    'su --help' for more information.\n\n_02_ Switch to German\n\n     **LANGUAGE=de
+    /usr/bin/su -Z** /usr/bin/su: Ungltige Option -- Z\n    Try 'su --help' for more
+    information.\n\n_03_ Convert just the phrase to UTF-7\n\n     **echo 'Ungültige
+    Option' | iconv -f UTF-8 -t UTF-7** Ungltige Option\n\nWhat su printed in our
+    UTF-7 test\n\n    +ACU-s: Ungltige Option -- +ACU-c\n    +AA_56.02657.02658.02659..._\n\nThe
+    `+APw-` is just how UTF-7 writes `ü`.\n\nNow look at the second line. The message
+    should have ended before it. Instead there’s a `+AA`, followed by a run of numbers.
+    That’s the marker from `OUTPUT_CHARSET`, and `su` is printing it back to us.\n\n\\0\n\n000000\n\n**A**\n\n000000\n\n**A**\n\n0000\n\n**left
+    over**\n\nThe `+AA` is what’s left of the null terminator. `gettext` converts
+    it along with the rest of the message. glibc’s UTF-7 converter doesn’t pass a
+    null byte through, so it writes it in Base64, just as it did with `ü`. Base64
+    turns every six bits into one letter, and six zero bits make an `A`. The null
+    character is 16 zero bits: two `A`s, with four bits left over.\n\nThat leaves
+    three printable characters where the message should end. `printf` doesn’t stop
+    at them. It prints `+AA`, then keeps going into the next bytes in memory, which
+    hold the marker.\n\nOn its own, this is an out-of-bounds read: `su` prints whatever
+    happens to follow the message in memory.\n\n## 2020 Changes introduced in 2020\n\nThat
+    left the question of why the marker was sitting right after the message. And if
+    all the code so far had shipped by "
+  error:
+  fetched_at: '2026-12-30T05:22:48Z'
+archived_at: '2026-12-30T05:22:48Z'

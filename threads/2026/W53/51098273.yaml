@@ -1,0 +1,133 @@
+---
+post:
+  id: '51098273'
+  title: Using Merkle trees as a final line of defense and a challenge
+  url: https://blog.magnolia-ca.eu/signer/
+  hn_url: https://news.ycombinator.com/item?id=51098273
+  score: 86
+  author: ''
+  posted_at: '2026-12-29T03:01:36Z'
+  fetched_at: '2026-12-30T05:22:45Z'
+  article_url: https://blog.magnolia-ca.eu/signer/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-30T05:22:45Z'
+  raw_comment_count: 5
+comments:
+- id: '51111937'
+  parent_id: '51098273'
+  author: progbits
+  text: It&#x27;s a shame that these super interesting technical posts get barely
+    any discussion on HN these days just because they are not about LLMs.
+  score: 0
+  posted_at: '2026-12-29T23:34:33Z'
+- id: '51111969'
+  parent_id: '51098273'
+  author: progbits
+  text: If I understand the setup correctly this still brings all of linux networking
+    stack right?<p>I know authors say it&#x27;s preference because they are familiar
+    with linux but recent months have shown any complex software has a lot of RCEs...<p>Have
+    you considered running some BSD flavor? Or if not baremetal Go, how about USB
+    network card and userspace driver for it? I would assume neither throughput nor
+    latency is important here, so it could be a really simple TCP stack.
+  score: 0
+  posted_at: '2026-12-29T23:38:33Z'
+- id: '51112243'
+  parent_id: '51111969'
+  author: Retr0id
+  text: It does bring the &quot;whole&quot; stack, but they&#x27;ve clearly been careful
+    to limit the reachable attack surface.
+  score: 0
+  posted_at: '2026-12-30T00:02:39Z'
+- id: '51112253'
+  parent_id: '51111969'
+  author: hxtk
+  text: Only parts of it actually get used in the path data takes from the outside
+    world into their application. The socket they open is AF_SOCKET and SOCK_RAW,
+    which is just raw packets without so much as ethernet framing, and they mention
+    how they disable any kind of hardware offloading. The ethernet, IP, and TCP framing
+    are all being done in userspace. Start here for seeing how they do it:<p><a href="https:&#x2F;&#x2F;github.com&#x2F;geomys&#x2F;magnolia&#x2F;blob&#x2F;837fb310b8e5d80084ee50cfd276c36c821c612d&#x2F;internal&#x2F;wire&#x2F;packet_linux.go#L10-L27"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;geomys&#x2F;magnolia&#x2F;blob&#x2F;837fb310b8e5d80084ee...</a><p>They
+    also drop all traffic on that interface after the ethernet and IP stages to prevent
+    the kernel from doing things like parsing IP packet headers aside from their application.
+  score: 0
+  posted_at: '2026-12-30T00:03:18Z'
+- id: '51112522'
+  parent_id: '51111969'
+  author: nh2
+  text: Why does this need TCP&#x2F;IP at all, why not fully detach the signer from
+    the network and use much simpler protocols, like a serial cable, or even communicate
+    request&#x2F;response &quot;airgapped&quot; via a screen and camera that show
+    QR codes to each other (CSR in, cert out)?
+  score: 0
+  posted_at: '2026-12-30T00:32:46Z'
+article:
+  url: https://blog.magnolia-ca.eu/signer/
+  title: Using Merkle trees as a final line of defense (and a challenge!)
+  fetch_status: success
+  content: |-
+    # Using Merkle trees as a final line of defense (and a challenge!)
+
+    Merkle Tree Certificates integrate transparency into the certificate issuance process. This is a lot more efficient and robust than Certificate Transparency, but it also lets us build a really valuable internal security boundary.
+
+    If we can guarantee that the issuance log remains append-only and consistent, then any attack on our Certification Authority, no matter how successful, will be detectable from the public log, and can be mitigated without breaking most existing subscribers.
+
+    This is because MTC CAs don’t sign certificates. They only sign Merkle trees and subtrees. A certificate simply does not exist if it’s not in a signed log.
+
+    Obviously, we’d like not to get breached at all, and we’ll invest heavily in preventing that. However, “only sign consistent trees” is a much easier rule to enforce than “do all of ACME and domain validation correctly,” and we intend to take advantage of that in the Magnolia architecture.
+
+    If an attacker can get a misissued certificate (for example with a 0-day on the CA host) but can’t hide it from the log, this means that
+
+    - the legitimate website owner can detect this by monitoring the log;
+
+    - browsers can choose to respond by “freezing” the log or revoking a range instead of distrusting the key outright, avoiding widespread collateral damage.
+
+    (If you’re new here, you might want to read the Magnolia announcement first!)
+
+    ## The signer
+
+    Great, so how do we guarantee that? We shrink the trusted computing base and limit its attack surface as much as we can.
+
+    First, we put a machine in between the CA and the HSM. We call this the signer box. This machine exposes one API: a stateful service that signs consistent Merkle trees. Only this machine can actually obtain arbitrary signatures from the HSM.
+
+    The API allows advancing the state of a tree by providing a cryptographic consistency proof, and allows obtaining a signature on the latest tree or any of its subtrees. The new log tree head is very carefully persisted before the signature is requested from the HSM.
+
+    (It also allows signing a Certificate Revocation List, which not coincidentally is “domain separated” from log tree heads. This means you can’t get an inconsistent log head signed by pretending it is a CRL.)
+
+    If computers only do what they’re designed to do, this is sufficient. However, we were still concerned that a single Linux remote code execution vulnerability could let an attacker into the CA and then into the signer, defeating the point of this second line of defense. We considered, and still want to work towards, a fully memory-safe solution like TamaGo. However, Linux deployments are what we are most familiar with.
+
+    We can actually drastically limit the exposed attack surface of the kernel by opening an AF_PACKET socket, and shuffling packets into and out of the gVisor userspace Go netstack by doing plain read() and write() calls.
+
+    We turn off the receive offloads that parse TCP/IP (we don’t need performance!) and IPv6, apply strict IOMMU, and put the interface in its own network namespace, with a tc filter and an nftables rule that drop packets before they reach the kernel’s IP code.
+
+    This turns out to be less than 150 lines of Go. The whole service is less than 600 lines.
+
+    We also systematically tested how we persist log state in the SQLite database on disk, with guided and randomized deterministic testing sequences, simulating lost and torn writes, power losses, crashes, fsync errors, etc. both at the SQLite VFS level and at the VM level.
+
+    This is the same security boundary we intend to push deeper and deeper in the stack, and we’re working on implementing it in the HSM itself with the Crypto4A team. We also have thoughts on a generic tlog signing interface for running MTC CAs and other tlog workloads safely. We’ll write more about this work after we reach production.
+
+    ## Break it?
+
+    These internal security controls are usually hard to verify for the public. Only the CA can internally contact this service.
+
+    However, “trust us” is not really how we want to run Magnolia. So here is a VM simulating the whole stack. You start it with QEMU, and it generates some test keys and forwards a port to the service (or you can follow the instructions to inject Ethernet frames).
+
+    Remember the good old days of the mid-2010s, when everyone was running contests to “prove” the strength of their cryptography? Well! (Yes, it’s both a way to be transparent and a ploy to get everyone’s expertise and tokens.)
+
+    ### The signer challenge
+
+    The goal is to get one key to sign two inconsistent trees for the same log.
+
+    The attack must work purely over the network. The whole stack on top of QEMU is in scope: the Linux kernel, its network driver, the Go application, anything you could reach over an Ethernet cable in a real hardware deployment. QEMU issues are not in scope. “Cutting the power” is fair game, and so are public Linux vulnerabilities, but you can’t read or modify the disk, alter the image, use the console, or change the host clock.
+
+    Send us a description of the attack, an example transcript, and instructions to reproduce it at solutions@magnolia-challenge.exe.xyz. We’ll try to look at all the reports, but if we get a lot we might resort to AI agents to triage them. We can’t promise we’ll reply if you don’t succeed. If you get a reply it will be written by a human.
+
+    Update (29 December): we released v2 of the VM. The ZFS version in v1 had a known bug that could lose a write after reporting it as durable, if the power was cut at just the right time. (We don’t consider that to be feasible in non-virtualized environments, but better be safe.) Please use v2 for new attempts.
+
+    The first person to send in a complete, valid split-view attack will get 1000 € for the report. (You will need to invoice us for it as professional services rendered, and we’ll only pay if it’s legal for us to do so.) If you choose not to take the money, we can donate 2000 € to a 501(c)(3)-equivalent charity of your choice. (We reserve the right to veto the charity choice, but we probably won’t.) We’ll also send you a bunch of stickers (unless it’s illegal for us to do so) and update this post crediting you, if you’d like. If we get multiple solutions, we might or might not reward the ones after the first at our discretion. If they are cool and fully distinct and not too many, we probably will.
+
+    We’d also be curious to hear if you can get other lesser bad things to happen, for example: make /heads go back; get a key to sign something it shouldn’t; obtain a signature for a tree that is not included in the one returned by /heads; get checkpoints with out-of-order timestamps; cause an /update with multiple logs to only partially apply; get an API response without the client key; crash the kernel or the signer over the network. These ones get stickers while supplies last (unless, you guessed it, it’s illegal for us to do so).
+
+    We do not care about resource-exhaustion DoS, including out-of-memory crashes. This service is not talking to the open internet, and if the CA is trying to DoS the signing service, we have bigger problems already.
+  error:
+  fetched_at: '2026-12-30T05:22:45Z'
+archived_at: '2026-12-30T05:22:46Z'
