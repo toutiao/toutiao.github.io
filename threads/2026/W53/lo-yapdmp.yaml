@@ -1,0 +1,123 @@
+---
+post:
+  id: lo-yapdmp
+  source: lobsters
+  title: Building a tiny proof checker
+  url: https://bernsteinbear.com/blog/tiny-proof/
+  hn_url: https://lobste.rs/s/yapdmp
+  score: 14
+  author: eatonphil
+  posted_at: '2026-12-31T17:51:55Z'
+  fetched_at: '2026-12-31T21:15:01Z'
+  article_url: https://bernsteinbear.com/blog/tiny-proof/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-31T21:15:04Z'
+  raw_comment_count: 0
+  tags:
+  - formalmethods
+comments: []
+article:
+  url: https://bernsteinbear.com/blog/tiny-proof/
+  title: Building a tiny proof checker | Max Bernstein
+  fetch_status: success
+  content: "[home](/)[blog](/blog/)[microblog](/microblog/)[favorites](/favorites/)[pl
+    resources](/pl-resources/)[bread](/bread/)[recipes](/recipes/)[rss](/feed.xml)\n\n#
+    Building a tiny proof checker\n\n_December 30, 2026_\n\nEveryone is constantly
+    talking about [Lean](https://lean-lang.org/) these days. Something about needing
+    to generate large volumes of software and keep it correct.\n\nLean is a programming
+    language that doubles as a proof checker. For example, here is a proof that implication
+    is transitive (if A implies B and B implies C, then A implies C):\n\n    theorem
+    imp_trans0 (A B C : Prop): (A -> B) -> (B -> C) -> (A -> C) := by\n      intro
+    ab\n      intro bc\n      intro ha\n      apply bc\n      apply ab\n      exact
+    ha\n    \n    #print imp_trans0\n\n ![](/assets/img/lean-imp-0.png) ![](/assets/img/lean-imp-1.png)
+    ![](/assets/img/lean-imp-2.png) ![](/assets/img/lean-imp-3.png) ![](/assets/img/lean-imp-4.png)
+    ![](/assets/img/lean-imp-5.png) ![](/assets/img/lean-imp-6.png)\n\nYou can see
+    the `theorem` keyword—kind of like defining a function—with its unnamed lambda
+    parameters `A -> B` and `B -> C` and with its return type `A ->\nC`, and its body
+    after the `:=`.\n\nI imagine most people are not writing Lean interactively these
+    days, but it’s a cool experience. You start off with your theorem and there’s
+    an interactive session, almost gdb-like, with all your various local variables,
+    commands, and so on. You can poke and prod at logic like it’s memory locations.\n\nTry
+    it out with the above theorem on [Lean playground](https://live.lean-lang.org/#codez=C4Cwpg9gTmC2AEBLWAHA%2BsKBDAdgZwAZ4AKAQXgCF4BheALngAUoIUBKek8gWgD5KOfElSHVB%2FMvFEc6AXngAjAJ4AoePDzQoSoA).
+    You will see the theorem signature but with a body of `sorry`. The website will
+    download Lean to run in your browser. When it loads, start poking at it. Try deleting
+    the `sorry` and manually typing out the body above, line by line, watching the
+    state change on the right.\n\nTo learn Lean and get a feeling for formal methods,
+    I tried following some tutorials. I played the [Natural Number Game](https://adam.math.hhu.de/g/leanprover-community/nng4),
+    which was really neat, but I had a hard time getting into it. I struggle with
+    new notation, especially when I am lacking the theoretical background for the
+    topic. And I felt a little bit like I was re-doing 8th grade math, poorly (through
+    no fault of NNG guy).\n\nLike what is `intro`? `apply`? `exact`?\n\nSo I read
+    a little more and learned that the whole thing is about types. If you can state
+    your theorem as a type signature in the Lean language (as we did above), and you
+    can write a function that type checks to that signature, then you have written
+    a proof of your theorem. You don’t have to even run the program: it’s an existence
+    proof. That helped me understand a little of the background but not the funny
+    new words.\n\nI read some more and figured out that there is a distinction between
+    Lean-core and Lean-prover. The core is an elaborate type checker. Then on top
+    of it there is this “tactics engine” that helps you generate the proof-program.
+    Some of it is pretty mechanical like `intro` and `apply` but other tactics are
+    more magical, like `grind`.\n\n(As an aside, this notion of tactics seems to stem
+    from this thing called Logic for Computable Functions (LCF) in Edinburgh in the
+    1970s.)\n\nI didn’t like writing things like `apply` without understanding what
+    they did behind the scenes, so here is a second version of the above theorem.
+    Instead of writing abbreviated words and appreviated variables all the time, it
+    now has a lambda term in it `(lambda (ha) (bc (ab ha)))`:\n\n    theorem imp_trans1
+    (A B C : Prop): (A -> B) -> (B -> C) -> (A -> C) := by\n      intro ab\n      intro
+    bc\n      exact fun ha : A => bc (ab ha)\n    \n    #print imp_trans1\n\nYou can
+    also add type annotations `intro (ab : A -> B)` if you want to keep things straight
+    for yourself but Lean has type inference.\n\nFrom `imp_trans1`, you can sort of
+    start to see the code but perhaps not the whole picture. There are still `intro`
+    doing things behind your back. So we pull back the curtain more. Here I am adding
+    types to the lambda parameters:\n\n    theorem imp_trans2 (A B C : Prop): (A ->
+    B) -> (B -> C) -> (A -> C) := by\n      exact fun ab : A -> B =>\n              fun
+    bc : B -> C =>\n                fun ha : A =>\n                  bc (ab ha)\n
+    \   \n    #print imp_trans2\n\nAs a reminder, you don’t need to annotate lambda
+    terms with types. We are doing it because later in this post we implement a language
+    where it’s required.\n\nOne tactic left! Just an `exact`. And we give the `exact`
+    this new lambda term`(lambda (ab) (lambda (bc) (lambda (ha) (bc (ab ha)))))`.\n\nFrom
+    `imp_trans2` you can really start to see a correspondence between the program
+    and its type. Working outside in for the lambda parameters and then inside out
+    for the applications,\n\n- `ab : A -> B`\n- `bc : B -> C`\n- `ha : A`\n- `(ab
+    ha) : B`\n- `bc (ab ha) : C`\n\nBecause we have constructed a program with a type
+    matching the theorem’s signature, we have proven the theorem. All the tactics
+    were to a) avoid manually constructing lambdas and b) support an interactive theorem
+    proving environment.\n\nLast, here is the same program with `by` and `exact` removed.
+    Since we are providing the whole function, we don’t even need tactics.\n\n    theorem
+    imp_trans3 (A B C : Prop): (A -> B) -> (B -> C) -> (A -> C) :=\n      fun ab :
+    A -> B =>\n        fun bc : B -> C =>\n          fun ha : A =>\n            bc
+    (ab ha)\n    \n    #print imp_trans3\n\nBut I said I was not sure about my footing
+    with this whole theorem proving thing. Partially because I don’t know much about
+    math and stuff but also partially because I don’t have a good model of how the
+    thing works internally.\n\nOne surefire way for me to do that is to reimplement
+    (part of) Lean. I started reading about the math behind Lean but my eyes glazed
+    over a bit when I was trying to read about the calculus of constructions, `BVar`,
+    weak-head normal form, `MVarId`, blah blah. It was too much and too fast.\n\nSo
+    I went smaller. Much smaller. I implemented a tiny “proof checker” on top of the
+    simply-typed lambda calculus (STLC). It really helped me. I got enough of a footing
+    to even understand the introduction to this post. I hope you will too.\n\n## Simply-typed
+    lambda calculus\n\nWelcome back to the stone age. All we have is rocks to bang
+    together. The[Wikipedia page](https://en.wikipedia.org/wiki/Simply_typed_lambda_calculus)
+    is a tad dry but tells us that we have two kinds of things to work with: _types_and
+    _expressions_. (And remember, types=theorems and expressions=proofs.)\n\nFor the
+    type language, we have:\n\n    ty ::= T | t -> t\n    where T is some set of atoms\n\nThis
+    means a type is either some symbolic constant, like our proposition `A` up there,
+    or a function from a type to a type. Or you can think of it like an implication
+    from a type to a type. They are the same.\n\nFor the expression language, we have:\n\n
+    \   expr ::= x | (lambda (x : ty) expr) | (expr expr)\n\nThis means an expression
+    is either a variable name, or a lambda with a type-annotated parameter, or a function
+    application.\n\nLet’s implement these types.\n\nI tried to model this in both
+    Ruby and Python first but found that I really missed my OCaml ADTs and the brevity
+    with which I could encode types and pattern matching. Feel free to translate along
+    if you like.\n\n    type ty =\n      | Prop of int\n      | Imp of ty * ty\n    \n
+    \   type expr =\n      | Var of string\n      | Lam of string * ty * expr\n      |
+    App of expr * expr\n\nI also chose to call the constructors `Prop` and `Imp` because
+    the goal is to do some proof checking. And I made `Prop` take an int because it
+    would be less keyboarding than typing a string. But I made `Var` take a string
+    so I wouldn’t accidentally confuse the two. It’s not that important.\n\nSince
+    we have variables, we should also have variable type environments (contexts).
+    This gives the names meaning. We will store the environments in an[association
+    list](https://en.wikipedia.org/wiki/As"
+  error:
+  fetched_at: '2026-12-31T21:15:04Z'
+archived_at: '2026-12-31T21:15:04Z'
