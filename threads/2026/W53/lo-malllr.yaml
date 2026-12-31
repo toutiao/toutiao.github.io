@@ -1,0 +1,121 @@
+---
+post:
+  id: lo-malllr
+  source: lobsters
+  title: A deep dive into an NSO zero-click iMessage exploit (2021)
+  url: https://projectzero.google/2021/12/a-deep-dive-into-nso-zero-click.html
+  hn_url: https://lobste.rs/s/malllr
+  score: 10
+  author: madsmtm
+  posted_at: '2026-12-30T17:33:10Z'
+  fetched_at: '2026-12-31T14:01:32Z'
+  article_url: https://projectzero.google/2021/12/a-deep-dive-into-nso-zero-click.html
+  article_fetch_status: success
+  article_fetched_at: '2026-12-31T14:01:37Z'
+  raw_comment_count: 2
+  tags:
+  - ios
+  - reversing
+comments:
+- id: lo-cigsyr
+  parent_id: '0'
+  author: madsmtm
+  text: |-
+    Oh, and the sequel is:
+    https://projectzero.google/2022/03/forcedentry-sandbox-escape.html
+  score: 5
+  posted_at: '2026-12-30T18:22:11Z'
+- id: lo-xqkxco
+  parent_id: '0'
+  author: 3ulalia
+  text: |-
+    Ian Beer's iOS writeups never cease to amaze me. His 30k words on an AirDrop vulnerability he found during the pandemic [1] is one of my favorite pieces of technical writing.
+    [1] https://projectzero.google/2020/12/an-ios-zero-click-radio-proximity.html
+  score: 2
+  posted_at: '2026-12-31T05:36:38Z'
+article:
+  url: https://projectzero.google/2021/12/a-deep-dive-into-nso-zero-click.html
+  title: 'A deep dive into an NSO zero-click iMessage exploit: Remote Code Execution
+    - Project Zero'
+  fetch_status: success
+  content: |-
+    Posted by Ian Beer & Samuel Groß of Google Project Zero
+
+    We want to thank Citizen Lab for sharing a sample of the FORCEDENTRY exploit with us, and Apple’s Security Engineering and Architecture (SEAR) group for collaborating with us on the technical analysis. The editorial opinions reflected below are solely Project Zero’s and do not necessarily reflect those of the organizations we collaborated with during this research.
+
+    Earlier this year, Citizen Lab managed to capture an NSO iMessage-based zero-click exploit being used to target a Saudi activist. In this two-part blog post series we will describe for the first time how an in-the-wild zero-click iMessage exploit works.
+
+    Based on our research and findings, we assess this to be one of the most technically sophisticated exploits we've ever seen, further demonstrating that the capabilities NSO provides rival those previously thought to be accessible to only a handful of nation states.
+
+    The vulnerability discussed in this blog post was fixed on September 13, 2021 in iOS 14.8 as CVE-2021-30860.
+
+    NSO
+
+    NSO Group is one of the highest-profile providers of "access-as-a-service", selling packaged hacking solutions which enable nation state actors without a home-grown offensive cyber capability to "pay-to-play", vastly expanding the number of nations with such cyber capabilities.
+
+    For years, groups like Citizen Lab and Amnesty International have been tracking the use of NSO's mobile spyware package "Pegasus". Despite NSO's claims that they "[evaluate] the potential for adverse human rights impacts arising from the misuse of NSO products" Pegasus has been linked to the hacking of the New York Times journalist Ben Hubbard by the Saudi regime, hacking of human rights defenders in Morocco and Bahrain, the targeting of Amnesty International staff and dozens of other cases.
+
+    Last month the United States added NSO to the "Entity List", severely restricting the ability of US companies to do business with NSO and stating in a press release that "[NSO's tools] enabled foreign governments to conduct transnational repression, which is the practice of authoritarian governments targeting dissidents, journalists and activists outside of their sovereign borders to silence dissent."
+
+    Citizen Lab was able to recover these Pegasus exploits from an iPhone and therefore this analysis covers NSO's capabilities against iPhone. We are aware that NSO sells similar zero-click capabilities which target Android devices; Project Zero does not have samples of these exploits but if you do, please reach out.
+
+    From One to Zero
+
+    In previous cases such as the Million Dollar Dissident from 2016, targets were sent links in SMS messages:
+
+    Screenshots of Phishing SMSs reported to Citizen Lab in 2016
+
+    source: https://citizenlab.ca/2016/08/million-dollar-dissident-iphone-zero-day-nso-group-uae/
+
+    The target was only hacked when they clicked the link, a technique known as a one-click exploit. Recently, however, it has been documented that NSO is offering their clients zero-click exploitation technology, where even very technically savvy targets who might not click a phishing link are completely unaware they are being targeted. In the zero-click scenario no user interaction is required. Meaning, the attacker doesn't need to send phishing messages; the exploit just works silently in the background. Short of not using a device, there is no way to prevent exploitation by a zero-click exploit; it's a weapon against which there is no defense.
+
+    One weird trick
+
+    The initial entry point for Pegasus on iPhone is iMessage. This means that a victim can be targeted just using their phone number or AppleID username.
+
+    iMessage has native support for GIF images, the typically small and low quality animated images popular in meme culture. You can send and receive GIFs in iMessage chats and they show up in the chat window. Apple wanted to make those GIFs loop endlessly rather than only play once, so very early on in the iMessage parsing and processing pipeline (after a message has been received but well before the message is shown), iMessage calls the following method in the IMTranscoderAgent process (outside the "BlastDoor" sandbox), passing any image file received with the extension .gif:
+
+      [IMGIFUtils copyGifFromPath:toDestinationPath:error]
+
+    Looking at the selector name, the intention here was probably to just copy the GIF file before editing the loop count field, but the semantics of this method are different. Under the hood it uses the CoreGraphics APIs to render the source image to a new GIF file at the destination path. And just because the source filename has to end in .gif, that doesn't mean it's really a GIF file.
+
+    The ImageIO library, as detailed in a previous Project Zero blogpost, is used to guess the correct format of the source file and parse it, completely ignoring the file extension. Using this "fake gif" trick, over 20 image codecs are suddenly part of the iMessage zero-click attack surface, including some very obscure and complex formats, remotely exposing probably hundreds of thousands of lines of code.
+
+    Note: Apple inform us that they have restricted the available ImageIO formats reachable from IMTranscoderAgent starting in iOS 14.8.1 (26 October 2021), and completely removed the GIF code path from IMTranscoderAgent starting in iOS 15.0 (20 September 2021), with GIF decoding taking place entirely within BlastDoor.
+
+    A PDF in your GIF
+
+    NSO uses the "fake gif" trick to target a vulnerability in the CoreGraphics PDF parser.
+
+    PDF was a popular target for exploitation around a decade ago, due to its ubiquity and complexity. Plus, the availability of javascript inside PDFs made development of reliable exploits far easier. The CoreGraphics PDF parser doesn't seem to interpret javascript, but NSO managed to find something equally powerful inside the CoreGraphics PDF parser...
+
+    Extreme compression
+
+    In the late 1990's, bandwidth and storage were much more scarce than they are now. It was in that environment that the JBIG2 standard emerged. JBIG2 is a domain specific image codec designed to compress images where pixels can only be black or white.
+
+    It was developed to achieve extremely high compression ratios for scans of text documents and was implemented and used in high-end office scanner/printer devices like the XEROX WorkCenter device shown below. If you used the scan to pdf functionality of a device like this a decade ago, your PDF likely had a JBIG2 stream in it.
+
+    A Xerox WorkCentre 7500 series multifunction printer, which used JBIG2
+
+    for its scan-to-pdf functionality
+
+    source: https://www.office.xerox.com/en-us/multifunction-printers/workcentre-7545-7556/specifications
+
+    The PDFs files produced by those scanners were exceptionally small, perhaps only a few kilobytes. There are two novel techniques which JBIG2 uses to achieve these extreme compression ratios which are relevant to this exploit:
+
+    Technique 1: Segmentation and substitution
+
+    Effectively every text document, especially those written in languages with small alphabets like English or German, consists of many repeated letters (also known as glyphs) on each page. JBIG2 tries to segment each page into glyphs then uses simple pattern matching to match up glyphs which look the same:
+
+    Simple pattern matching can find all the shapes which look similar on a page,
+
+    in this case all the 'e's
+
+    JBIG2 doesn't actually know anything about glyphs and it isn't doing OCR (optical character recognition.) A JBIG encoder is just looking for connected regions of pixels and grouping similar looking regions together. The compression algorithm is to simply substitute all sufficiently-similar looking regions with a copy of just one of them:
+
+    Replacing all occurrences of similar glyphs with a copy of just one often yields a document which is still quite legible and enables very high compression ratios
+
+    In this case the output is perfectly readable but the amount of information to be stored is significantly reduced. Rat
+  error:
+  fetched_at: '2026-12-31T14:01:37Z'
+archived_at: '2026-12-31T14:01:37Z'

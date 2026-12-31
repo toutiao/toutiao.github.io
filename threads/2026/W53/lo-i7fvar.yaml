@@ -1,0 +1,103 @@
+---
+post:
+  id: lo-i7fvar
+  source: lobsters
+  title: What's under VLC's Santa Hat?
+  url: https://priyavr.at/blog/vlc-santa-hat/
+  hn_url: https://lobste.rs/s/i7fvar
+  score: 10
+  author: raoulmillais
+  posted_at: '2026-12-31T01:31:20Z'
+  fetched_at: '2026-12-31T14:01:32Z'
+  article_url: https://priyavr.at/blog/vlc-santa-hat/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-31T14:01:35Z'
+  raw_comment_count: 2
+  tags:
+  - programming
+comments:
+- id: lo-83hyrg
+  parent_id: '0'
+  author: tjf
+  text: mpv does something similar since 2019. I have conflicting opinions on easter
+    eggs in software, but I fully support this one.
+  score: 3
+  posted_at: '2026-12-31T08:21:33Z'
+- id: lo-vmvwgm
+  parent_id: '0'
+  author: chrismorgan
+  text: I was hoping it would be that the image had multiple layers, and that if you
+    removed the hat there was something behind it.
+  score: 3
+  posted_at: '2026-12-31T11:56:31Z'
+article:
+  url: https://priyavr.at/blog/vlc-santa-hat/
+  title: What's under VLC's Santa Hat?
+  fetch_status: success
+  content: |-
+    ‘Tis that time of the year: everyone is out burning leftover vacation days (forcing companies into a change freeze), the Geminids meteor shower has peaked, and VLC media player has spawned a Christmas hat.
+
+    This time last year, I spent three months working on Reversing YouTube’s “Most Replayed” Graph, and it paid off by landing on the front page of Hacker News (read the HN discussion). This year’s target is VLC’s Santa hat, though I’m on a tighter clock, since Christmas doesn’t stick around forever and I’d love to ship this before the hat vanishes. Two holiday deep dives in, and I’m dangerously close to starting an advent-of-reversing tag.
+
+    That hat has been a December fixture for me since childhood. I can’t even remember how VLC ended up on my PC. Probably from one of those “101 Software in 1” DVDs, or a friend quietly sliding vlc-win32.exe onto a USB stick along with a folder of movies. What I do remember is the first time the hat showed up: I genuinely thought my computer had caught a Christmas-themed trojan.
+
+    Years later, it’s finally time to peek under it. The goal is simple: dig into a codebase older than me and figure out whether the hat is just a lone if statement at startup, or if there’s more hiding underneath. And don’t let “older than me” intimidate you: I’ve never worked professionally on a production C++ codebase either, yet a bit of curious poking got me there. Follow along, or better yet, try hunting it down yourself first and see how your route compares to mine.
+
+    ## How we’ll explore
+
+    There’s no shortage of ways to explore a repo: GitHub’s web UI, a full-blown IDE, a GUI editor, or straight from the CLI. Every route ends with reading code, but the CLI forces you to think a little more programmatically as you follow each clue. (Yes, you could also ask an LLM and get the answer in five seconds, but where’s the fun in that?)
+
+    Prior to cloning, I was just curious. VLC’s repo was at 113,861 commits at the time of writing, so I went in and tried to click my way back to commit #1 on GitHub. The calendar picker on GitHub would only go back to 2005-04-07, so I did a quick mental binary search in the URL bar (going back in years and months by setting since= and until=) until I hit VLC's August 1999 commits on GitHub. There it was, the first commit: “Initial revision” by Michel Kaempf on August 8th 1999. The fact that it’s called a “revision” rather than a “commit” is a very strong hint that there’s even more history prior to Git.
+
+    > Update: Good catch from exmadscientist! I over-read the word “revision.” Git wasn’t released until April 7, 2005 (which is also why GitHub’s calendar picker stops right on 2005-04-07). Older VCS tools like CVS called commits “revisions.” So “Initial revision” is simply the actual start of the repository’s VCS history rather than a sign of missing pre-Git commits.
+
+    Update: Good catch from exmadscientist! I over-read the word “revision.” Git wasn’t released until April 7, 2005 (which is also why GitHub’s calendar picker stops right on 2005-04-07). Older VCS tools like CVS called commits “revisions.” So “Initial revision” is simply the actual start of the repository’s VCS history rather than a sign of missing pre-Git commits.
+
+    GitHub’s calendar picker cuts off at April 7th 2005.
+
+    VLC’s earliest commit on GitHub, titled ‘Initial revision’, dated August 8, 1999.
+
+    Our first step is cloning the repository, and how we clone a 27-year-old project matters. A plain git clone drags down decades of commit history, branches, and tags, which is slow to download and heavy on disk. Since we only want to read the code, we can clone just the latest snapshot with no history: a shallow clone.
+
+    Below you’ll see my terminal sessions embedded using one of my favorite tools, asciinema. These aren’t videos, you can actually pause them, select the text and copy commands straight out of the player. Where useful I’ve added in some markers to help with navigation. If you’re reading this on a phone I’d recommend switching to landscape and using fullscreen.
+
+    > Following along? Add --revision=d7fd5d864e1f8b258a40bc9387b2ad8b50dd36f0 to your git clone so you get the exact commit used here. By the time you’ve read this VLC’s master branch will have moved on and the line numbers may not match up any more.
+
+    Following along? Add --revision=d7fd5d864e1f8b258a40bc9387b2ad8b50dd36f0 to your git clone so you get the exact commit used here. By the time you’ve read this VLC’s master branch will have moved on and the line numbers may not match up any more.
+
+    Shallow clone of master, then a disk usage check (du -sh: -s to summarize, -h for human readable sizes) and a compact git log --oneline.
+
+    Even as a shallow clone it downloaded 29.32 MiB over the wire and once unpacked, du -sh reports 200M! Can’t help but be impressed by that ~7x compression (that’d make a great post for another day). And as git log --oneline shows there’s just a single commit with all the prior history squashed into it: a grafted commit.
+
+    > If you noticed the custom prompt, I gave PS1 (Prompt String 1) a little touch so the terminal feels like it’s living inside the blog: blog-url @ \w, where \w is the current working directory. I built it with Bash Prompt Generator, so feel free to have a look if you want to refresh your own. Mine looks like this:PS1='\[\033[0;32m\]https://priyavr.at/blog/vlc-santa-hat/ \[\033[0;36m\]@ \w\n\[\033[0;32m\]└─ $\[\033[0;32m\] ▶\[\033[0m\] '
+
+    If you noticed the custom prompt, I gave PS1 (Prompt String 1) a little touch so the terminal feels like it’s living inside the blog: blog-url @ \w, where \w is the current working directory. I built it with Bash Prompt Generator, so feel free to have a look if you want to refresh your own. Mine looks like this:
+
+    PS1='\[\033[0;32m\]https://priyavr.at/blog/vlc-santa-hat/ \[\033[0;36m\]@ \w\n\[\033[0;32m\]└─ $\[\033[0;32m\] ▶\[\033[0m\] '
+
+    ## Hunting for the Christmas cone
+
+    When stepping into an unfamiliar repo blind, I like searching specific to generic. Start with an obvious filename guess (christmas, x-mas, xmas, santa): if luck cooperates, you’re there in one command; if not, widen the net toward common asset directories (assets/, resources/, res/) or generic folders like images/ and icons/. Sure, it’s educated guessing. The textbook alternative is learning the UI framework (Qt), compiling VLC locally, and setting breakpoints in a debugger. That’s the cute way of doing it.
+
+    Let’s try guessing first.
+
+    Find the files in the current directory using -iname (for case insensitive matching) and -o (for logical OR).
+
+    Luck was with us! We immediately found vlc-xmas in share/icons/ in a number of sizes (plus VLC-Xmas.icns under modules/gui/macosx/ for macOS), probably for different screen resolutions or different spots in the UI. It’s worth noting that VLC’s asset folder (share/icons/) didn’t actually match any of the ‘obvious’ ones that we’d been expecting.
+
+    Next, let’s see which files reference "vlc-xmas" using grep.
+
+    > For the grep sessions, I’ve simply reduced the font size a bit so that each result fits on a single line rather than wrapping into an unreadable mess. If the text looks too small then feel free to switch to fullscreen.
+
+    For the grep sessions, I’ve simply reduced the font size a bit so that each result fits on a single line rather than wrapping into an unreadable mess. If the text looks too small then feel free to switch to fullscreen.
+
+    Running a recursive grep for “vlc-xmas”. Look at the output all dressed up in Christmas colors, what are the odds?(I may have nudged those odds by adding alias grep='grep --color=auto' to my .bashrc.)
+
+    Of the 7 matches, 3 are in share/Makefile.am which we can safely ignore as that’s only used for build and package VLC. Of the other 4, two are in assets.qrc (declaring relative paths to the icon files) and two are in qt.cpp and systray.cpp. Let’s open assets.qrc first.
+
+    Opening assets.qrc in Vim at line 7, mapping share/icons/ paths to resource aliases.
+
+    > I’m using Vim because it
+  error:
+  fetched_at: '2026-12-31T14:01:35Z'
+archived_at: '2026-12-31T14:01:35Z'

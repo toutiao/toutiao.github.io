@@ -1,0 +1,208 @@
+---
+post:
+  id: lo-erkoqx
+  source: lobsters
+  title: Drawing 2D SDFs as if they were vector shapes
+  url: https://hugodaniel.com/posts/drawing-2d-sdfs-as-if-they-were-vector-shapes/
+  hn_url: https://lobste.rs/s/erkoqx
+  score: 12
+  author: HugoDaniel
+  posted_at: '2026-12-30T22:52:05Z'
+  fetched_at: '2026-12-31T14:01:32Z'
+  article_url: https://hugodaniel.com/posts/drawing-2d-sdfs-as-if-they-were-vector-shapes/
+  article_fetch_status: success
+  article_fetched_at: '2026-12-31T14:01:34Z'
+  raw_comment_count: 6
+  tags:
+  - graphics
+  - math
+comments:
+- id: lo-e5gd8m
+  parent_id: '0'
+  author: Screwtape
+  text: |-
+    I'm a bit confused. The article says things like:
+
+    Play a bit with the angle and keep an eye on the white dot.
+
+    ...but it's just an image, there doesn't appear to be any controls to adjust?
+  score: 2
+  posted_at: '2026-12-31T02:07:43Z'
+- id: lo-hoqrl3
+  parent_id: '0'
+  author: pervognsen
+  text: There's an interactive slider captioned "Tag angle" right below.
+  score: 1
+  posted_at: '2026-12-31T04:47:30Z'
+- id: lo-licif6
+  parent_id: '0'
+  author: Screwtape
+  text: |-
+    I don't see the slider (no hits for "Tag angle" anywhere on the page) in Firefox, Chromium, or WebKit, even if I turn off my ad-blocker. I don't see any errors in the browser console.
+    Digging deeper, it looks like this code tries to use the WebGPU API, and if it's not available, it silently replaces the examples with static images... but doesn't replace any of the text that describes the examples.
+  score: 2
+  posted_at: '2026-12-31T07:23:57Z'
+- id: lo-8ngeef
+  parent_id: '0'
+  author: HugoDaniel
+  text: ahh yes, I default to just an image when there is no WebGPU support :( i'll
+    make it stand out more in those cases. it is indeed an awful experience as it
+    is, sorry for this
+  score: 3
+  posted_at: '2026-12-31T08:24:57Z'
+- id: lo-5xvmns
+  parent_id: '0'
+  author: pervognsen
+  text: Ah, yeah, that's a very unfortunate fallback.
+  score: 2
+  posted_at: '2026-12-31T10:29:46Z'
+- id: lo-ynlitn
+  parent_id: '0'
+  author: HugoDaniel
+  text: I’m sorry, I’ve wrongly assumed that WebGPU is ubiquitous, when in practice
+    it still doesn’t work in a lot of places, including my partner phone as well.
+    The examples now have a proper fallback. I’m really sorry for this
+  score: 2
+  posted_at: '2026-12-31T11:26:48Z'
+article:
+  url: https://hugodaniel.com/posts/drawing-2d-sdfs-as-if-they-were-vector-shapes/
+  title: Drawing 2D SDFs as if they were vector shapes
+  fetch_status: success
+  content: |-
+    In this post I am going to go about doing stuff in shaders that is commonly done in 2D vector drawing apps, in the hope of trying to reconstruct a part of the mental model of a vector drawing application but inside a fragment shader.
+
+    Suppose I would like to draw a hole in a rectangle and give it a border.
+
+    In a vector drawing app I would draw a rectangle, put a circle on top of it and move the circle around until it sits exactly where I want it. Then I would select both shapes and click "Subtract".
+
+    I have been playing with the same idea in shaders for the [Camaradas demos](https://demozoo.org/groups/140149/). Here I will try to reconstruct part of the mental model of a vector drawing app inside a fragment shader.
+
+    I use 2D signed distance fields (SDFs) for the shapes, that is, instead of using the regular vector primitives made of vertices and curves I will use distances. A circle is done with an SDF by knowing the distance of every pixel to its border, a pixel can be outside, inside or on the edge.
+
+    ## Ai laibe iu pikatchoina
+
+    Take a look at this scene from the [latest demo we did in Camaradas](https://www.youtube.com/watch?v=e9bDzH-ZOeA) for [Inércia 2026](https://2026.inercia.pt/pt/).
+
+    The little yellow square/squircle is the main character (pikatchoina) and in it I want to position the eyes, mouth, cheeks and head bow relative to the body (a squircle) and then be done with it, regardless of what the pendulum is up to or where the body ends up.
+
+    In a vector drawing app I would group all those layers and then put the group inside the pendulum group. In the shader I do much the same thing with a transformation stack where the bow has a position on the square, the square has a position on the pendulum, and so on.
+
+    ## Low budget tag
+
+    For a considerably lower budget version of that idea I have a tag (luggage? baggage? price? who cares, it's just a rectangle) hanging from a pin, with a white dot in it that plays the part of the bow.
+
+    Play a bit with the angle and keep an eye on the white dot.
+
+    The grid on the tag moves with the dot, so its _local_ coordinates stay the same. The dot moves across the grid on the table, so its _world_ coordinates change.
+
+    For its _screen_ coordinates I count pixels from the top left corner of the image to the dot.
+
+    ![A blue luggage tag on an orange pin. A white dot marks the opposite end of the tag.](/images/sdf-tag-pin.png)
+    _Seeing still images instead of sliders? The interactive examples need JavaScript and either WebGPU or WebGL._
+
+    ### Only cams
+
+    Cameras are cool because they allow us to maintain the scene in its world coordinats and only change which parts of it that are being visible.
+
+    For instance the zoom in the example, only the screen coordinates change, as the tag is still in the same place on the table.
+
+    In pikatchoina I used a camera to pan and zoom around a much bigger scene, and introducing elements or animating them as we pan around.
+
+    ### Going back and forth
+
+    When I am putting together a more complicated scene I like to think of the layers panel in vector drawing apps. These layer panels tend to reflect the hierarchy that we have in a given area, and each layer can be positioned inside another layer and be affected by its hierarchy of changes.
+
+     ![Sketch showing a UFO lifting a person and the layers that make up the scene.](/images/sketch_complex.png)
+
+    In the shader I keep a `Transform` struct per element that holds two matrices instead of just one.
+
+        struct Transform {
+          fwd: mat3x3f,
+          inv: mat3x3f,
+        }
+
+    I use `tag.fwd` to take a point on the tag (say, the white dot) out to the parent (which is table in the example above). I use `tag.inv` to go the other way and find out where the point I am painting falls on the tag.
+
+    I know I could keep just the forward matrix and invert it myself, but WGSL [does not have a built-in function to invert a matrix](https://github.com/gpuweb/gpuweb/issues/2580) and besides, I like to pay my sacrifices to the gods of memory vs compute tradeoffs.
+
+    ## Don't be a poser
+
+    I use a helper called `pose(position, angle)` that returns a `Transform` whose `.fwd` matrix rotates around the origin and then translates to `position`. The `.inv` matrix undoes the translation first, then the rotation.
+
+    The WGSL for pose
+
+    The translation `t` is a pair of numbers and the angle is a single number (`f32`) in radians. WGSL takes matrices one column at a time. The columns of the rotation matrix `r` are the rotated X and Y axes. Swapping the rows and columns (`transpose`) gives us the inverse rotation `back`.
+
+    On the way back I want `back * (point - t)`. Expanding that multiplication gives me the slightly odd-looking `-(back * t)` in the last column.
+
+        fn pose(t: vec2f, angle: f32) -> Transform {
+          let c = cos(angle);
+          let s = sin(angle);
+          let r = mat2x2f(vec2f(c, s), vec2f(-s, c));
+          let back = transpose(r);
+          return Transform(
+            mat3x3f(vec3f(r[0], 0), vec3f(r[1], 0), vec3f(t, 1)),
+            mat3x3f(vec3f(back[0], 0), vec3f(back[1], 0), vec3f(-(back * t), 1))
+          );
+        }
+
+    For rotation anchor points I offset the shape so that the anchor point is at the center, and the apply pose again to bring it back to where it was and rotate at the same time:
+
+        let hole = vec2f(-100, 0);
+        let offset = pose(-hole, 0.0);
+        let pin = pose(vec2f(-100, 0), u.angle); // Slider angle in radians.
+
+    Once I have the tag hanging from the pin, I would like to forget all about how I got it there. I use a generic simple `compose` function that puts two transforms together and out comes another `Transform` that takes me all the way from the tag to the table and back.
+
+        fn compose(parent: Transform, child: Transform) -> Transform {
+          return Transform(parent.fwd * child.fwd, child.inv * parent.inv);
+        }
+
+    This means that the tag is the composition of the pin and offset above, and I then just use the `tag` output transform around.
+
+        var tag = compose(pin, offset);
+        let tip = (tag.fwd * vec3f(100, 0, 1)).xy;
+
+    ### Might as well draw the other eye
+
+    Composing transforms is super useful and can be used to create complex shapes that are just made of simple SDFs primitives.
+
+    Here is a sticker on the tag that can be turn around:
+
+    ![A yellow smiley sticker on the blue tag. Both pupils are looking to the right.](/images/sdf-tag-sticker.png)
+
+    The sticker is a child of the tag with its own angle (`u.stickerAngle`), and both eyes are children of the sticker.
+
+        let sticker = compose(tag, pose(vec2f(80, 0), u.stickerAngle));
+        let leftEye = compose(sticker, pose(vec2f(-20, 0), 0.0));
+        let rightEye = compose(sticker, pose(vec2f(20, 0), 0.0));
+
+    I can still use `pin` to draw the orange bit and `sticker` to draw the face.
+
+    This also lets me draw both eyes with a single `drawEye(world, eye)` call per eye, where `eye.fwd` takes the pupil all the way to the background grid, and `eye.inv` brings the point I am painting back into the eye.
+
+        let pupil = (eye.fwd * vec3f(5, 0, 1)).xy;
+        let inEye = (eye.inv * vec3f(world, 1)).xy;
+
+    ## Drawing the hole
+
+    Back to the hole I wanted to draw in the first place.
+
+    For the tag body I use `roundBox` to draw a rectangle with rounded corners, there are a lot of these 2D functions in [Inigo Quilez's list](https://iquilezles.org/articles/distfunctions2d/).
+
+        let p = (tag.inv * vec3f(world, 1)).xy;
+        let tagBody = roundBox(p, vec2f(140, 74), 24.0);
+        let cutter = length(p - hole) - u.radius; // the circle
+
+    Then subtract it, in SDF jargon this means doing the max of the two distances (intersection) but with one of them flipped so that it gets removed from the inside of the other (distance is negative inside of a shape).
+
+        let d = max(tagBody, -cutter);
+
+    That is my "Subtract" button, for the other common CSG (Constructive Solid Geometry) operations I use `max(tagBody, cutter)` for the intersection and `min(tagBody, cutter)` for the union.
+
+    ### A border around the hole
+
+    After the subtraction, `d` is zero along the outside edge of the
+  error:
+  fetched_at: '2026-12-31T14:01:34Z'
+archived_at: '2026-12-31T14:01:35Z'

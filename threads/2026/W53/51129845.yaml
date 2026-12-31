@@ -1,0 +1,297 @@
+---
+post:
+  id: '51129845'
+  title: 'Show HN: Picgrep – ripgrep for images: cat{2} on sofa -dog, OCR, CLIP'
+  url: https://github.com/sunmodza/picgrep
+  hn_url: https://news.ycombinator.com/item?id=51129845
+  score: 99
+  author: ''
+  posted_at: '2026-12-31T07:55:34Z'
+  fetched_at: '2026-12-31T14:01:00Z'
+  article_url: https://github.com/sunmodza/picgrep
+  article_fetch_status: success
+  article_fetched_at: '2026-12-31T14:01:00Z'
+  raw_comment_count: 20
+comments:
+- id: '51129856'
+  parent_id: '51129845'
+  author: sunmodza
+  text: |-
+    Hi HN -- I built picgrep, a local CLI and MCP server that lets you combine image filters (counts, layout, OCR, CLIP, and more), so coding agents save time, save tokens, and make fewer mistakes.<p><pre><code>  picgrep -r &quot;cat{2} on sofa -dog&quot; .&#x2F;photos
+      picgrep -r -l &#x27;-dark text:&#x2F;Error 500&#x2F; @top&#x27; .&#x2F;screenshots
+      picgrep -r --top 10 &#x27;-blur clip:&quot;wild animals in nature&quot; -person&#x27; .&#x2F;photos
+      picgrep -r --limit 16 --contact-sheet review.jpg &#x27;-blur person text:&#x2F;INV-\d+&#x2F;&#x27; .&#x2F;invoices
+    </code></pre>
+    Highlights (v0.2.1 evals):
+    - Agents (Pi, N=1 per cell): 0.953 avg F1 (vs 0.787 baseline), 3.2x fewer tokens, 7.8x fewer images opened.
+    - vs rclip: +50% to 2.4x F1 on counts, exclusions, and OCR; faster on duplicates (55 ms vs 1.16 s). rclip is faster on pure CLIP.<p>Docs &amp; benchmarks: <a href="https:&#x2F;&#x2F;sunmodza.github.io&#x2F;picgrep&#x2F;" rel="nofollow">https:&#x2F;&#x2F;sunmodza.github.io&#x2F;picgrep&#x2F;</a>
+  score: 0
+  posted_at: '2026-12-31T07:56:06Z'
+- id: '51130521'
+  parent_id: '51129845'
+  author: haixiao584
+  text: 'The query syntax is the interesting part here — cat{2} on sofa -dog reads
+    like something a person would actually type, which is rare for local image search
+    tools. Two things I&#x27;d want to know before pointing it at a large photo library:
+    is indexing incremental (so adding a folder doesn&#x27;t re-run OCR&#x2F;CLIP
+    over everything), and how do you handle near-duplicates when counting, e.g. burst
+    shots of the same two cats? Counting feels like the feature most likely to surprise
+    people with false positives, so showing why an image matched would help a lot.'
+  score: 0
+  posted_at: '2026-12-31T09:39:39Z'
+- id: '51130968'
+  parent_id: '51130521'
+  author: sunmodza
+  text: Thanks! Yes, it&#x27;s incremental. Results are cached by file content, so
+    adding a folder only runs on new images, and moving or renaming files won&#x27;t
+    re-run them.<p>Burst shots aren&#x27;t grouped yet. Counting is per image, so
+    5 shots give you 5 matches. --similar can find lookalikes, but it won&#x27;t merge
+    them.<p>For false positives, --explain prints the count and threshold, and --contact-sheet
+    draws the boxes. You can also set a higher threshold like cat~0.7{2}.
+  score: 0
+  posted_at: '2026-12-31T10:36:25Z'
+- id: '51131088'
+  parent_id: '51129845'
+  author: tontinton
+  text: Syntax is super nice, starred :)
+  score: 0
+  posted_at: '2026-12-31T10:50:38Z'
+- id: '51131146'
+  parent_id: '51131088'
+  author: sunmodza
+  text: Thanks, appreciate it! :)
+  score: 0
+  posted_at: '2026-12-31T10:58:18Z'
+- id: '51131152'
+  parent_id: '51129856'
+  author: larodi
+  text: Pair it with some vector index for speed, I can’t see how it does any good
+    for millions of images.<p>Also - Dino3 is missing from the picture and LFMs models
+    are not to be underestimated.
+  score: 0
+  posted_at: '2026-12-31T10:58:34Z'
+- id: '51131267'
+  parent_id: '51129845'
+  author: jimmcslim
+  text: Is there any model or other technique that can detect likely bit rot in an
+    image, in the absence of checksums etc. i.e. images that can be rendered from
+    a file format spec perspective but end up with some glitch when viewed.
+  score: 0
+  posted_at: '2026-12-31T11:11:27Z'
+- id: '51131328'
+  parent_id: '51131152'
+  author: sunmodza
+  text: 'Thanks! I think it can run, but yeah, I haven&#x27;t tested it on millions
+    of images yet. Right now it&#x27;s mainly a quick tool for AI agents and terminal
+    use, and that&#x27;s what the benchmarks cover.<p>A vector index would help clip:
+    and --similar at that size, though not really counts, -dog, or exact OCR. Every
+    run still reads every file to hit the cache (about 174 ms for 5,000 cached images),
+    so for millions of images it probably makes more sense to filter with a vector
+    DB first and pipe the file list into picgrep over stdin.<p>DINOv2 is already in
+    the catalog, so DINOv3 makes sense to look at for --similar. LFMs should work
+    fine with it too, reading --contact-sheet or using it through CLI&#x2F;MCP. I
+    definitely plan to add larger benchmarks and more models later.'
+  score: 0
+  posted_at: '2026-12-31T11:18:38Z'
+- id: '51131514'
+  parent_id: '51131267'
+  author: sunmodza
+  text: For context, picgrep sits between the LLM&#x2F;CLI and the models (YOLO, OCR,
+    etc.). As for bit rot, a few techniques help, though I haven&#x27;t found an off-the-shelf
+    model for this yet.<p>For JPEGs, checking decode warnings with jpeginfo -c catches
+    some files even when they still open. For camera photos, comparing against the
+    embedded thumbnail helps too (edits can cause false positives). You could also
+    train a classifier on bit-flipped JPEGs.<p>picgrep doesn&#x27;t have this yet,
+    though I&#x27;m thinking about adding a non-model check first (decode warnings
+    and thumbnail mismatches), and maybe a model pack later if that&#x27;s not enough.
+    If you train one yourself, convert it to ONNX and add it with picgrep pack add.
+  score: 0
+  posted_at: '2026-12-31T11:42:32Z'
+- id: '51131868'
+  parent_id: '51129845'
+  author: progx
+  text: vidgrep next please :-)
+  score: 0
+  posted_at: '2026-12-31T12:25:10Z'
+- id: '51131918'
+  parent_id: '51129856'
+  author: mc007
+  text: 'nice, i&#x27;ve built something similar - as part of an search &#x2F; indexer,
+    creating re-usable sidecars for images : <a href="https:&#x2F;&#x2F;github.com&#x2F;polymech-info&#x2F;search.cpp&#x2F;blob&#x2F;main&#x2F;src&#x2F;search&#x2F;source_adapter.hpp"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;polymech-info&#x2F;search.cpp&#x2F;blob&#x2F;main&#x2F;src&#x2F;se...</a>
+    - enabling searches across larger folders, just for inspiration :)'
+  score: 0
+  posted_at: '2026-12-31T12:31:49Z'
+- id: '51131985'
+  parent_id: '51129845'
+  author: bazmou
+  text: sounds exciting ngl, i might make something along the lines now :v
+  score: 0
+  posted_at: '2026-12-31T12:39:20Z'
+- id: '51132157'
+  parent_id: '51129845'
+  author: krzyk
+  text: Why compare to &quot;ripgrep&quot; and not original grep (like on github)?
+  score: 0
+  posted_at: '2026-12-31T12:58:53Z'
+- id: '51132218'
+  parent_id: '51132157'
+  author: jauntywundrkind
+  text: Presumably because it&#x27;s better to compare against the far better far
+    more amazing competitor than an old and dusty one?
+  score: 0
+  posted_at: '2026-12-31T13:04:43Z'
+- id: '51132393'
+  parent_id: '51129845'
+  author: weinzierl
+  text: |-
+    Oh, this is great.<p>Can I use it to filter
+     my huge and amassed over decades photo collection for a presentable subset? Doesn&#x27;t need to be perfect, I can go through a fee thousand photos myself. A good pre-filter that goes beyond the usual duplicate and near duplicate removal and uses a model thzt is trained on what people usually like would be great.
+  score: 0
+  posted_at: '2026-12-31T13:21:57Z'
+- id: '51132514'
+  parent_id: '51129845'
+  author: themaxdavitt
+  text: 'Cool! Reminded me of ripgrep-all, which lets you search in other file formats
+    using “adapters”: <a href="https:&#x2F;&#x2F;github.com&#x2F;phiresky&#x2F;ripgrep-all"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;phiresky&#x2F;ripgrep-all</a>'
+  score: 0
+  posted_at: '2026-12-31T13:34:14Z'
+- id: '51132573'
+  parent_id: '51131868'
+  author: Alifatisk
+  text: There is one already, forgot the name of the project, but it utilized Gemmas
+    multimodal capabilities.
+  score: 0
+  posted_at: '2026-12-31T13:41:36Z'
+- id: '51132609'
+  parent_id: '51129845'
+  author: nsagent
+  text: "@dang @tomhow How is this post on the front page with so many upvotes? The
+    engagement seems entirely drummed up. Almost all of the comments are from bots
+    (and there are a bunch of them)."
+  score: 0
+  posted_at: '2026-12-31T13:44:38Z'
+- id: '51132657'
+  parent_id: '51130521'
+  author: nsagent
+  text: |-
+    <p><pre><code>  Two things I&#x27;d want to know
+    </code></pre>
+    @dang @tomhow This is clearly a bot. That&#x27;s hallmark LLM speak and this is its only comment after the account was created 7 days ago.
+  score: 0
+  posted_at: '2026-12-31T13:47:47Z'
+- id: '51132662'
+  parent_id: '51132157'
+  author: sunmodza
+  text: Yeah, I could have been more consistent there. My prof used to flag that in
+    my papers too. I mean, basically, at least I&#x27;m consistent about being inconsistent.<p>To
+    be fair, I do have a small excuse. On HN, I went with ripgrep mainly because titles
+    are short and it quickly suggests both speed and Rust. On GitHub, grep works better
+    for the search algo, and there is more room to explain the Rust part directly.
+  score: 0
+  posted_at: '2026-12-31T13:48:17Z'
+article:
+  url: https://github.com/sunmodza/picgrep
+  title: 'GitHub - sunmodza/picgrep: Grep for local images in Rust — search by objects,
+    layout, OCR & CLIP for terminals and AI agents. · GitHub'
+  fetch_status: success
+  content: |-
+    ## Latest commit
+
+    ## History
+
+    ## Folders and files
+
+    ## Repository files navigation
+
+    ### ripgrep for local images — built for terminals, CI, and AI coding agents.
+
+    Count objects · Check spatial layout · Match OCR text · Filter exclusions · Find duplicates · Search with CLIP 100% local · Offline-ready · Read-only · Zero telemetry
+
+    Detections from picgrep -r "cat{2} on sofa -dog" (layout composed for illustration): 3 matches kept (top), 3 filtered out because of -dog, only 1 cat, or no sofa (bottom).
+
+    ## Install in 10 Seconds
+
+    One command installs picgrep, bundles ONNX Runtime, and sets up the starter models (blur/color, object detection, and OCR) on macOS, Linux, and Windows:
+
+    # macOS / Linux curl -fsSL https://sunmodza.github.io/picgrep/install.sh | sh
+
+    # Windows (PowerShell) irm https://sunmodza.github.io/picgrep/install.ps1 | iex
+
+    # Update anytime (verifies SHA-256 and safely swaps binaries even on Windows) picgrep update # update to latest release (or `picgrep update --check`) # Package managers brew tap sunmodza/picgrep https://github.com/sunmodza/picgrep brew install sunmodza/picgrep/picgrep scoop install https://raw.githubusercontent.com/sunmodza/picgrep/main/packaging/scoop/picgrep.json cargo binstall picgrep-cli # or: cargo install --git https://github.com/sunmodza/picgrep picgrep-cli docker run -i --rm -v "$PWD:/data:ro" ghcr.io/sunmodza/picgrep:latest
+
+    Run your first queries immediately:
+
+    # Object counts, positions, and exclusions picgrep -r "cat{2} on sofa -dog" ./photos # QA screenshots: sharp, light-mode pages with "Error 500" near the top picgrep -r -l '-dark text:/Error 500/ @top' ./screenshots # Receipts & invoices: sharp photos with a person and an invoice number picgrep -r '-blur person text:/INV-\d+/' ./invoices # Open-ended CLIP search combined with object/quality filters picgrep -r --top 10 '-blur clip:"wild animals in nature" -person' ./photos # Find visually similar or near-duplicate photos (works offline, zero models needed) picgrep -r --similar ./ref.jpg --top 10 ./photos # Render matches into one labeled grid image (great for quick review or Vision LLMs) picgrep -r --limit 16 --contact-sheet review.jpg '-blur person text:/INV-\d+/' ./invoices
+
+    ## Built for AI Coding Agents
+
+    Vision models hit image limits and burn millions of tokens when asked to inspect folders of screenshots, UI diffs, or photo datasets. picgrep lets your agent filter locally in milliseconds, return matching file paths or JSON, or hand back one labeled contact sheet instead of opening 50 raw images.
+
+    ### Real Coding Agent Results (AgenticBench-V1)
+
+    Measured on unmodified @mariozechner/pi-coding-agent across 3 labs (Claude Haiku 5.5, GPT-6 Luna, Qwen4 35B — 45 live trials, 1 run per model × arm × task on blind shuffled folders with identical Python/PIL tools in every arm, using picgrep v0.2.1 vs rclip v5.1.6). Read the full report in docs/AGENTIC_BENCHMARK.md.
+
+    > On exclusion queries ("people with no cars, buses, or trucks"), picgrep used 26.5× fewer tokens and opened 0 raw images while beating both baseline and rclip in accuracy.
+
+    On exclusion queries ("people with no cars, buses, or trucks"), picgrep used 26.5× fewer tokens and opened 0 raw images while beating both baseline and rclip in accuracy.
+
+    ### Connect to Your Agent in One Command
+
+    Option 1 — Agent Skill (best for agents with a terminal: Claude Code, Codex, Gemini CLI, Pi, Cursor, OpenCode):
+
+    npx skills add sunmodza/picgrep # Works across 20+ coding agents /plugin install picgrep --marketplace sunmodza/picgrep # Claude Code (Skill + MCP) gemini extensions install https://github.com/sunmodza/picgrep # Gemini CLI pi install git:github.com/sunmodza/picgrep # Pi Coding Agent # Codex CLI: $skill-installer https://github.com/sunmodza/picgrep
+
+    Option 2 — MCP Server (best for apps without a terminal: Claude Desktop, Cursor, Windsurf, Cline):
+
+    Published on the Official MCP Registry (io.github.sunmodza/picgrep) and listed on Glama MCP (browse tools, check server score, or test with MCP Inspector). Exposes 9 typed tools (picgrep_search, picgrep_contact_sheet, picgrep_packs, picgrep_install, picgrep_add_pack, picgrep_plan, picgrep_explain, picgrep_models, picgrep_vocab) over local stdio:
+
+    { "mcpServers": { "picgrep": { "command": "picgrep", "args": ["mcp"] } } }
+
+    Using an offline sandbox? Run picgrep setup --with-clip once outside the sandbox to preload verified models, then pass --no-auto-install for offline execution with zero network calls.
+
+    ## Why picgrep?
+
+    ## Fast by Design: Cheapest Checks First
+
+    picgrep never wastes time running heavy models on images that already fail cheap checks. Every query runs from cheapest to most expensive — stopping on an image the moment the result is decided — and caches detections locally so repeat queries and threshold tweaks finish in milliseconds.
+
+    ## Benchmarks
+
+    Tested on CPU-only Intel Core Ultra 7 270K Plus: head-to-head comparison vs rclip v5.1.6 & czkawka 12.0.2 measured with picgrep v0.2.1 (docs/COMPARISON.md); 5,000-image cache scaling and short-circuit speed tables measured with picgrep v0.1.0 (docs/BENCHMARKS.md — same-model YOLOX-S short-circuit yields 1.54×–2.81×, while 4.51× / 11.36× swap to smaller YOLOX-Nano, and 72 of 120 street frames are blurry/dark). Explore interactively at sunmodza.github.io/picgrep/benchmarks.html.
+
+    ## Query Syntax
+
+    Everyday CLI flags: -r (recursive) · -l (paths only) · -0 (xargs -0) · -c (count) · -v (invert) · --json / --jsonl · --limit N · --top N · --similar <img.jpg> · --contact-sheet out.jpg · --explain (dry-run plan) · -p (terminal image preview) · -i (interactive TUI) · Exit codes: 0 found, 1 none, 2 error.
+
+    Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, PNM, HEIC/HEIF, plus 16 Camera RAW formats (DNG, CR2, CR3, NEF, ARW, ORF, RAF, RW2, etc.).
+
+    ## Model Packs & Custom Models
+
+    picgrep ships with 35 verified packs and 11 curated bundles across 11 native Rust ONNX runners — browse them in docs/PACKS.md (full license & commercial-safety matrix), the Pack Hub, or via picgrep pack list / picgrep pack info <id>:
+
+    > License & Commercial Safety: picgrep pack list and picgrep pack info <id> display explicit [COMMERCIAL-SAFE] / [NON-COMMERCIAL/RESTRICTED] badges for every pack and bundle. Pass --commercial-only to enforce MIT/Apache-2.0 models only. See docs/PACKS.md for full details (including face/arcface alignment notes).
+
+    License & Commercial Safety: picgrep pack list and picgrep pack info <id> display explicit [COMMERCIAL-SAFE] / [NON-COMMERCIAL/RESTRICTED] badges for every pack and bundle. Pass --commercial-only to enforce MIT/Apache-2.0 models only. See docs/PACKS.md for full details (including face/arcface alignment notes).
+
+    Bring your own model (Hugging Face or local .onnx — auto-validated, zero Python):
+
+    # Add any ONNX model from Hugging Face (auto SHA-256, config.json id2label & live ONNX dry-run validation) picgrep pack add my/helmet --from hf://owner/repo/helmet.onnx --role detector --classes helmet,vest # Or add a local .onnx / manifest.yaml and validate anytime picgrep pack add factory/defect --from ./defect.onnx --role detector --classes scratch,dent picgrep pack validate --all
+
+    - Supports private Hugging Face repos via HF_TOKEN, custom Python/PyTorch/VLM plugins over JSON-RPC (picgrep trust <pkg>), and community submissions via the Web Pack Builder (registry/CONTRIBUTING.md).
+
+    ## Roadmap
+
+    - Accuracy / Performance / Balanced Pack Solver (--profile fast | balanced | accurate): Replace static/ID-length pack tie-breaking with a solver that ranks competing packs by latency, accuracy, or a balanced score.
+
+    - Per-Class Accuracy Metadata in Pack Manifests: Let every pack declare optional overall_accuracy and per-class class_accuracy scores in manifest.yaml (e.g., person: 0.94, cat: 0.91) so the solver automatically picks the strongest or fastest pack for the exact classes in each query.
+
+    - See full milestones in docs/ROADMAP.md.
+
+    ## Privacy, Docs & License
+
+    - 100% local & read-only: Never modifies your image directories an
+  error:
+  fetched_at: '2026-12-31T14:01:00Z'
+archived_at: '2026-12-31T14:01:32Z'
