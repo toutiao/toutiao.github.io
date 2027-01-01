@@ -1,0 +1,123 @@
+---
+post:
+  id: lo-wxgxpq
+  source: lobsters
+  title: 'Anchorsort: Simple Stable In-Place O(n log n) Sorting'
+  url: https://orlp.net/blog/anchorsort/
+  hn_url: https://lobste.rs/s/wxgxpq
+  score: 14
+  author: fanf
+  posted_at: '2026-12-31T19:55:40Z'
+  fetched_at: '2027-01-01T14:40:01Z'
+  article_url: https://orlp.net/blog/anchorsort/
+  article_fetch_status: success
+  article_fetched_at: '2027-01-01T14:40:06Z'
+  raw_comment_count: 0
+  tags:
+  - compsci
+comments: []
+article:
+  url: https://orlp.net/blog/anchorsort/
+  title: 'Anchorsort: Simple Stable In-Place O(n log n) Sorting | orlp.net'
+  fetch_status: success
+  content: "# [Anchorsort: Simple Stable In-Place O(n log n) Sorting](/blog/anchorsort/)\n\n_Anchorsort
+    sorting 128 elements with a block size of 8. Compared elements are\ngreen, swapped
+    elements are orange. The colored squares at the bottom show each\nelement's original
+    position, note how the equal elements in the middle end up in\ntheir original
+    order._\n\nA [stable sorting algorithm](https://en.wikipedia.org/wiki/Sorting_algorithm#Stability)is
+    one that keeps elements that are equal in the same order as they were in the input.
+    This is often useful if you are sorting some sequence of objects by only one attribute,
+    for example a list of songs by author. It’s nice that then the list remains sorted
+    by its previous order, e.g. by duration. Another nice property is that this makes
+    a sorting algorithm’s output fully-defined and deterministic.\n\nIt’s been known
+    since the 70’s that implementing this _in-place_, that is without any extra memory,
+    while keeping the optimal $O(n \\log n)$ runtime complexity is possible. However
+    almost all methods have been rather complicated, usually operating in many stages,
+    needing to find unique elements, stuffing extra bits of information in relative
+    order, having fallback strategies in case not enough unique elements are found,
+    etc. I love sorting and have spent many hours thinking about it, but even I struggled
+    to understand some of them properly.\n\nIn this article I will present anchorsort,
+    a (to my knowledge) novel sorting algorithm that is stable, in-place and has a
+    worst-case runtime of $O(n \\log n).$ It does not need to find unique elements,
+    nor does it try to hide bits of information in the relative order of elements,
+    it is fairly direct and implementable in \\<100 lines of code. No attempt is made
+    at making it run fast in practice, its purpose is to be understandable.\n\n##
+    [Mergesort](#mergesort)\n\nThe basis of our algorithm will be [mergesort](https://en.wikipedia.org/wiki/Merge_sort).
+    I’m going to assume you’re familiar with it. Our invocation is fairly standard,
+    except for reasons we’ll see later we’ll always make sure our left-hand side is
+    a power of two.\n\n    /// Stable in-place O(n log n) merge sort.\n    pub fn
+    anchorsort<T: Ord>(v: &mut [T]) {\n        if v.len() > 1 {\n            let mid
+    = v.len().next_power_of_two() / 2;\n            anchorsort(&mut v[..mid]);\n            anchorsort(&mut
+    v[mid..]);\n            merge(v, mid);\n        }\n    }\n\nThis doesn’t affect
+    the runtime, the recursive depth is still $O(\\log n)$, so as long as we can find
+    an in-place linear-time `merge` we’re golden. We are going to attack this linear
+    merge in three steps:\n\n1. Split the input into sorted blocks of $O(\\log n)$
+    elements.\n\n2. Stably rearrange the blocks in linear time such that if one block
+    is strictly greater than another block it comes after it.\n\n3. Repeatedly merge
+    block-by-block from right-to-left into a growing output.\n\nFor simplicity I will
+    discuss the complexity of the final merges first before jumping into how we rearrange
+    blocks.\n\n## [Small merges](#small-merges)\n\nSuppose we have two sorted subarrays,
+    the left of which has length at most $O(\\log n)$ of our original array. We can
+    then do a traditional linear merge in-place by keeping track of where our $O(\\log
+    n)$ left elements move after each swap:\n\n    const B: usize = 64; // Must be
+    power of two >= log2(n).\n    \n    /// Merges the sorted lists v[..mid] and v[mid..]
+    where mid <= B.\n    fn merge_small<T: Ord>(v: &mut [T], mid: usize) {\n        //
+    Traditional linear merge, except we store the unmerged elements\n        // from
+    left in out..r. They get shuffled by the swaps, so we\n        // track where
+    each one is (left_idx[i]) and which one is at each\n        // place in out..r
+    (left_at[out % B]).\n        let (mut out, mut l, mut r) = (0, 0, mid);\n        let
+    mut left_idx: [usize; B] = std::array::from_fn(|i| i);\n        let mut left_at:
+    [u8; B] = std::array::from_fn(|i| i as u8);\n        while l < mid {\n            let
+    take_right = r < v.len() && v[r] < v[left_idx[l]];\n            let from = if
+    take_right { r } else { left_idx[l] };\n    \n            v.swap(out, from);\n
+    \           let moved = left_at[out % B];\n            left_idx[moved as usize]
+    = from;\n            left_at[from % B] = moved;\n    \n            l += !take_right
+    as usize;\n            r += take_right as usize;\n            out += 1;\n        }\n
+    \   }\n\nThis needs `B` = $O(\\log n)$ words of storage space, which easily fits
+    on the stack. `left_at` can be accessed using `out` modulo `B`, since `out..r`
+    holds the ≤ `B` left elements.\n\nHow much time does this function take? We do
+    exactly one iteration for each left element, plus one iteration each time we pass
+    an element from the right. So regardless of how large our array gets, we’re bounded
+    by the left size plus how many elements on the right are strictly smaller than
+    the greatest left element.\n\nNow suppose we rearranged the blocks such that if
+    one block is strictly greater than another block it comes after it. How much time
+    would it take to repeatedly call `merge_small` with our blocks from right-to-left?
+    Linear!\n\nTo see why, after rearranging our array it will be some mix of left
+    and right blocks:\n\n    LLLRRLRLRLRLLLRRLLRRLLRRLRRR\n\nNote that we never have
+    to call `merge_small` on right blocks after rearranging, the only blocks that
+    can come after a right block are other right blocks which are already fully in
+    the correct relative order, or left blocks that were put there because they are
+    strictly larger than it, so no merging is necessary.\n\nWe do have to call `merge_small`
+    on our left blocks, but as we just saw each such call is bounded by the length
+    of the block itself and the number of elements to the right strictly smaller than
+    its largest element. Those can only be in **the right blocks up to the next left
+    block, plus at most one more**. If there were more, the first of those would be
+    strictly smaller than that next left block, and we would have placed it before
+    that left block. So the total amount of work is linear.\n\n## [Rearranging the
+    blocks](#rearranging-the-blocks)\n\nOur goal is to rearrange the blocks so that
+    if one block is strictly greater than another block it comes after it. Note that
+    this is already immediately the case for the left blocks and right blocks independently,
+    as the left and right parts of our merge are sorted. So we really only need to
+    check for left blocks that are strictly greater than right blocks. Another conclusion
+    we can make that will come in handy later is that left blocks only ever have to
+    move right, and right blocks only ever have to move left.\n\nA cool trick for
+    stably comparing two sorted blocks all at once is that if the_smallest_ element
+    of the left block is greater than the _biggest_ element of the right block, the
+    left block is strictly bigger. To make this easier we’re going to swap the first
+    and last element of the right blocks, if they’re different. This ensures for any
+    two blocks the two elements of interest (which we’ll call the _anchor_ elements)
+    are at the front, and from this point on our problem is equivalent to stably sorting
+    the blocks by the anchor elements.\n\nAssuming we’ve done that swap we can compute
+    the target location of each block like such:\n\n    /// The sorted index of block
+    i.\n    fn sort_idx<T: Ord>(v: &[T], left_blocks: usize, i: usize) -> usize {\n
+    \       let (left, right) = v.as_chunks::<B>().0.split_at(left_blocks);\n        if
+    i < left_blocks {\n            i + right.partition_point(|r| r[0] < left[i][0])\n
+    \       } else {\n            let i_r = i - left_blocks;\n            i_r + left.partition_point(|l|
+    !(l[0] > right[i_r][0]))\n        }\n    }\n\nIn case you are unfamiliar, Rust’s[`partition_point`](https://doc.rust-lang.org/std/primitive.slice.html#method.partition_point)is
+    a simple $O(\\log n)$ binary search, over our blocks in this case.\n\nIn plain
+    English, if our current block `i` is a left block its desired output index is
+    the number of left blocks before it (in other words, `i`), plus the number of
+    right blocks stric"
+  error:
+  fetched_at: '2027-01-01T14:40:06Z'
+archived_at: '2027-01-01T14:40:06Z'
