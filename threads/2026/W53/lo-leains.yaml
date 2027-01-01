@@ -1,0 +1,125 @@
+---
+post:
+  id: lo-leains
+  source: lobsters
+  title: Ruby 4.1 changes
+  url: https://rubyreferences.github.io/rubychanges/4.1.html
+  hn_url: https://lobste.rs/s/leains
+  score: 11
+  author: squadette
+  posted_at: '2026-12-31T18:26:15Z'
+  fetched_at: '2027-01-01T05:46:21Z'
+  article_url: https://rubyreferences.github.io/rubychanges/4.1.html
+  article_fetch_status: success
+  article_fetched_at: '2027-01-01T05:46:35Z'
+  raw_comment_count: 0
+  tags:
+  - ruby
+comments: []
+article:
+  url: https://rubyreferences.github.io/rubychanges/4.1.html
+  title: Ruby 4.1 changes - Ruby Changes
+  fetch_status: success
+  content: "# Ruby 4.1\n\n- Released at: Dec 25, 2026 (NEWS.md)\n\n- Status: 4.1.0
+    (Dec 25, 2026) was just released (last checked Dec 30, 2026)\n\n- This document
+    first published: Dec 30, 2026\n\n- Last change to this document: Dec 30, 2026\n\n\U0001F1FA\U0001F1E6
+    \U0001F1FA\U0001F1E6 This changelog is created as a gift to the Ruby community
+    by a serving Ukrainian officer during the full-scale Russian invasion of Ukraine.
+    If you find my work useful, please donate to the Ukrainian cause. This page lists
+    many trusted grassroots fundraisers, both military and humanitarian. \U0001F1FA\U0001F1E6
+    \U0001F1FA\U0001F1E6\n\n> Note: As explained in the Introduction, this changelog
+    focuses on changes to the Ruby language and its libraries. The CRuby implementation
+    section covers selected changes that affect Ruby programmers.\n\nNote: As explained
+    in the Introduction, this changelog focuses on changes to the Ruby language and
+    its libraries. The CRuby implementation section covers selected changes that affect
+    Ruby programmers.\n\n## Highlights\n\n- Method definitions: trailing commas and
+    &nil\n\n- autoload_relative\n\n- Range#clamp\n\n- Source code introspection and
+    Ruby::Prism\n\n- AbstractMethodError\n\n- Binary data packing and unpacking\n\n-
+    Ractor improvements\n\n- Ruby::Box usability improvements\n\n- IO::Buffer improvements\n\n##
+    Language changes\n\n### Method definitions and arguments\n\n#### Trailing commas
+    in method parameters\n\nMethod definitions can end their parameter list with a
+    comma. This makes multiline signatures easier to extend.\n\n- Discussion: Feature
+    #19107\n\n- Code: def export( name, format: :csv, ) \"#{name}.#{format}\" end
+    export(\"sales\") #=> \"sales.csv\" # Inline version works too, though less justifiable:
+    def export(name, format: :csv,) = \"#{name}.#{format}\"\n\ndef export( name, format:
+    :csv, ) \"#{name}.#{format}\" end export(\"sales\") #=> \"sales.csv\" # Inline
+    version works too, though less justifiable: def export(name, format: :csv,) =
+    \"#{name}.#{format}\"\n\n- Notes: A trailing comma is still a syntax error after
+    a block parameter or ....\n\n#### &nil in a method definition rejects blocks\n\nDeclare
+    &nil in a method signature to raise ArgumentError if the caller supplies a block.\n\n-
+    Discussion: Feature #19979\n\n- Code: def read_config_file(path, &nil) File.read(path)
+    end read_config_file(\"my.config\") #=> ...file contents... # The method user
+    might assume it has a block form, # like many other read methods: read_config_file(\"my.config\")
+    { |config| p config } # ArgumentError: no block accepted # A method without an
+    explicit &nil still accepts a block, # even if it is not used: def read_config_file(path)
+    File.read(path) end read_config_file(\"my.config\") { |config| p config } # =>
+    ...file contents, block ignored\n\ndef read_config_file(path, &nil) File.read(path)
+    end read_config_file(\"my.config\") #=> ...file contents... # The method user
+    might assume it has a block form, # like many other read methods: read_config_file(\"my.config\")
+    { |config| p config } # ArgumentError: no block accepted # A method without an
+    explicit &nil still accepts a block, # even if it is not used: def read_config_file(path)
+    File.read(path) end read_config_file(\"my.config\") { |config| p config } # =>
+    ...file contents, block ignored\n\n- Notes: The feature is most useful for APIs
+    that either changed “whether they accept blocks” and need to notify client code
+    about it, or when there is a reason to assume the code user might expect block
+    to be accepted (like in the “read file” example above). It is undesirable to mark
+    every method that doesn’t accept blocks with an explicit &nil.\n\n#### ruby2_keywords
+    is deprecated\n\nThe Ruby 2 keyword-forwarding bridges are deprecated. Use ...
+    to forward positional arguments, keywords, and the block together, or forward
+    them explicitly.\n\n- Discussion: Feature #22205\n\n- Code: class Report def export(format:)
+    = \"report.#{format}\" # Earlier forwarding pattern. ruby2_keywords def download(*args,
+    &block) export(*args, &block) end # Forward positional arguments, keywords, and
+    block on modern Ruby. def download(...) = export(...) end Report.new.download(format:
+    :csv) #=> \"report.csv\"\n\nclass Report def export(format:) = \"report.#{format}\"
+    # Earlier forwarding pattern. ruby2_keywords def download(*args, &block) export(*args,
+    &block) end # Forward positional arguments, keywords, and block on modern Ruby.
+    def download(...) = export(...) end Report.new.download(format: :csv) #=> \"report.csv\"\n\n-
+    Notes: Module#ruby2_keywords, top-level ruby2_keywords, and Proc#ruby2_keywords
+    are scheduled for removal in Ruby 4.4. Hash.ruby2_keywords_hash and Hash.ruby2_keywords_hash?
+    are scheduled for removal in Ruby 4.5.\n\n### Method lookup and scope\n\n####
+    Module#dup and #clone preserve method scope\n\nMethods copied by Module#dup or
+    Module#clone now resolve constants and class variables in their original lexical
+    scope. Changing a constant on the copy no longer changes what a copied method
+    sees.\n\n- Reason: Copying a class or module was a special case. Ruby rewrote
+    each copied method’s scope as if the method had been defined on the copy. With
+    inheritance or module inclusion, a method already looked up names where it was
+    defined. All three now follow the same rule.\n\n- Discussion: Feature #21981\n\n-
+    Code: class Report FORMAT = :text def format = FORMAT end copy = Report.dup copy.send(:remove_const,
+    :FORMAT) copy.const_set(:FORMAT, :html) copy.new.format # Ruby 4.0: :html -- from
+    `copy` # Ruby 4.1: :text -- from the original module\n\nclass Report FORMAT =
+    :text def format = FORMAT end copy = Report.dup copy.send(:remove_const, :FORMAT)
+    copy.const_set(:FORMAT, :html) copy.new.format # Ruby 4.0: :html -- from `copy`
+    # Ruby 4.1: :text -- from the original module\n\n#### super through refinements
+    and mixins\n\nWhen a refinement on a module calls super into the original module
+    method, that method’s own super can now continue up the receiver’s ancestor chain.
+    This lets a refinement wrap a method supplied by a module that already wraps an
+    inherited implementation.\n\n- Discussion: Feature #22309\n\n- Code: class Report
+    def title = \"Sales\" end module DraftTitle def title = \"Draft: #{super}\" end
+    class DraftReport < Report include DraftTitle end module TitleFormatting refine
+    DraftTitle do def title = super.upcase end end using TitleFormatting DraftReport.new.title
+    # Ruby 4.0: NoMethodError: super: no superclass method 'title' for an instance
+    of DraftReport # Ruby 4.1: => \"DRAFT: SALES\"\n\nclass Report def title = \"Sales\"
+    end module DraftTitle def title = \"Draft: #{super}\" end class DraftReport <
+    Report include DraftTitle end module TitleFormatting refine DraftTitle do def
+    title = super.upcase end end using TitleFormatting DraftReport.new.title # Ruby
+    4.0: NoMethodError: super: no superclass method 'title' for an instance of DraftReport
+    # Ruby 4.1: => \"DRAFT: SALES\"\n\n#### Deprecated lookup rules for alias and
+    Module#alias_method\n\nRuby 4.1 warns about two lookup paths used by alias and
+    Module#alias_method. Both are scheduled to change in Ruby 4.3.\n\n- A module can
+    still alias a method found only by falling back to Object. In Ruby 4.3 that fallback
+    will raise NameError. Define or include the method in the module’s own ancestor
+    chain to keep it available for aliasing. Bug #22276\n\n- An alias can still capture
+    a method from a prepended module. In Ruby 4.3 lookup will start at the class or
+    module defining the alias, after its prepended modules. Use a forwarding method
+    when calls through the new name should go through the prepended wrapper. Bug #22273\n\nAn
+    alias can still capture a method from a prepended module. In Ruby 4.3 lookup will
+    start at the class or module defining the alias, after its prepended modules.
+    Use a forwarding method when calls through the new name should go through the
+    prepended wrapper. Bug #22273\n\n- Reason: A prepended module wraps the original
+    method. Capturing the wrapper in an alias can make a call enter that same wrapper
+    again, with surprising results for super. A forwarding method uses normal lookup
+    when it is called.\n\n- Code: Warning[:deprecated] = true module Identifiable
+    alias label to_s # Ruby 4.0: creates the alia"
+  error:
+  fetched_at: '2027-01-01T05:46:35Z'
+archived_at: '2027-01-01T05:46:36Z'
