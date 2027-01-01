@@ -1,0 +1,125 @@
+---
+post:
+  id: lo-m0faiw
+  source: lobsters
+  title: Functor, Applicative, Monad
+  url: https://vitez.me/functor-applicative-monad
+  hn_url: https://lobste.rs/s/m0faiw
+  score: 13
+  author: abhin4v
+  posted_at: '2027-01-01T14:13:39Z'
+  fetched_at: '2027-01-01T21:37:53Z'
+  article_url: https://vitez.me/functor-applicative-monad
+  article_fetch_status: success
+  article_fetched_at: '2027-01-01T21:37:55Z'
+  raw_comment_count: 0
+  tags:
+  - haskell
+comments: []
+article:
+  url: https://vitez.me/functor-applicative-monad
+  title: Mitchell Vitez
+  fetch_status: success
+  content: "# Functor, Applicative, Monad\n\nSadly, after years of resistance, I have
+    finally written a Monad Tutorial.\n\nI was tasked with doing this as a live presentation.
+    However, I don’t believe watching a presentation is an effective way to learn
+    hard skills. [Educational research](https://www.pnas.org/doi/10.1073/pnas.1319030111)
+    consistently finds that actively practicing outperforms passively consuming. So,
+    my approach is unusually exercise-driven, and a little experimental. A coworker
+    described it as “Socraticmaxxing”.\n\nThere are many monad _explanations_ online
+    already, but not too many well-structured paths based on real practice. One other
+    exercise-focused public resource I would recommend is [The Monad Challenges](https://mightybyte.github.io/monad-challenges/)
+    (disclaimer: I contributed a tiny amount to them). As the Challenges say:\n\n>
+    Monads cannot be taught. They must be discovered. The problem with monad tutorials
+    is that they are predicated on someone teaching/explaining monads. But you must
+    explore them yourself. You will never really understand monads until you do this.\n\nHere,
+    I’ll provide another (very different) path for that vital exploration.\n\nIt’s
+    tough to give precise prerequisites, but you should at least know how to fully
+    unpack the definitions of datatypes, understand the mechanics of typeclasses,
+    and be able to mentally perform basic type applications.\n\n## For Instructors\n\nThese
+    are some extra instructions for instructors, on how to run these lessons as a
+    live presentation. Again, deliberate practice is far more important than attending
+    such a thing.\n\nClick to view some code and setup instructions for selecting
+    random learners without replacement until everyone has had a turn.\n\nRandom Learner
+    Selection\n1. Make a `.hs` file with these contents\n\n    {-# LANGUAGE ImportQualifiedPost
+    #-}\n    \n    -- ghciwatch --command \"ghci Main.hs\" --watch Main.hs --test-ghci
+    main\n    \n    import Prelude hiding (fmap, pure, Semigroup(..))\n    import
+    Control.Monad hiding (fmap)\n    import Data.Map.Strict qualified as M\n    import
+    Data.IORef\n    import Data.List (singleton)\n    import System.IO.Unsafe (unsafePerformIO)\n
+    \   import Data.List.NonEmpty qualified as NE (NonEmpty(..))\n    import System.Random
+    (randomRIO)\n    \n    names = words \"Alice Bob Claire Dave\"\n    \n    {-#
+    NOINLINE counts #-}\n    counts = unsafePerformIO . newIORef $ M.fromList [(n,
+    0 :: Int) | n <- names]\n    r = do\n      m <- readIORef counts\n      let pool
+    = M.keys $ M.filter (== minimum m) m\n      n <- (pool !!) <$> randomRIO (0, length
+    pool - 1)\n      modifyIORef' counts $ M.insertWith (+) n 1\n      putStrLn n\n\n1.
+    Open that file in a tmux pane. Open ghci in a pane to the right, and load in the
+    file. Open this document on a separate monitor, hidden from the audience.\n2.
+    In ghci, run `:set -package random` and`:set -package mtl`. Now we can use `r`
+    to select a new random person to tackle the next exercise.\n\n### General advice\n\nBe
+    as Socratic as possible. Spend the time maximizing your students’ cognition, not
+    your own. Calling on people randomly and instantaneously seems to help with this.
+    Be a little too literal. If someone asks you to type something, but forgets some
+    syntax, type what they actually said. Make some mistakes on purpose when they’d
+    have learning value (e.g.&nbsp;when they’re common mistakes people actually make).
+    Never answer questions that are part of the exercises, just call on the next random
+    person to help out.\n\n### Preamble\n\n_(Say this out loud at the start of the
+    session.)_\n\nThis session will be run in the style of “hand and brain”.\n\nI’m
+    the hand. I’ll be typing throughout the session on a shared screen, so everyone
+    can see.\n\nYou all are the brain. You’ll be doing all the thinking.\n\nSince
+    I’m merely the hand, I have no brain. I’ll be making some dumb mistakes, and some
+    of them will even be intentional! If I make a mistake while you’re trying to get
+    me to type something, please correct me.\n\n## A Postcard from Aristotle\n\nBelow
+    is literally everything we’re going to learn. It fits on a postcard. If you were
+    all perfect Aristotelian scientists, who could read this and deduce all the logical
+    implications just by thinking about them, we’d already be done.\n\n    -- A Postcard
+    from Aristotle\n    \n    class Functor f where\n      fmap :: (a -> b) -> f a
+    -> f b\n    \n    (<$>) = fmap\n    \n    class Functor f => Applicative f where\n
+    \     pure :: a -> f a\n      (<*>) :: f (a -> b) -> f a -> f b -- \"ap\"\n    \n
+    \   class Applicative m => Monad m where\n      (>>=) :: m a -> (a -> m b) ->
+    m b -- \"bind\"\n    \n    join :: Monad m => m (m a) -> m a\n    \n    f = do
+    f =\n      let a = b let a = b in\n      c <- g g >>= \\c ->\n      d d >>\n      pure
+    e pure e\n\nTake a screenshot of this, write it down, memorize it. Whatever you’ve
+    gotta do. Now let’s get practicing.\n\n## pure\n\nThis is the `singleton` function
+    for a list. What’s its type signature?\n\n    singleton x = [x]\n\n    singleton
+    :: a -> [a]\n\nThis is the definition of `Maybe`. What’s the type signature of
+    the `Just` data constructor?\n\n    data Maybe a = Nothing | Just a\n\n    Just
+    :: a -> Maybe a\n\nThis is the definition of `Validation`. What’s the type signature
+    of the `Success` data constructor?\n\n    data Validation e a = Failure e | Success
+    a\n\n    Success :: a -> Validation e a\n\nWhat’s the common pattern between the
+    three type signatures above? Write it out as a different, more-general type signature.\n\n
+    \   a -> f a\n\nFollow-up: what is `f` equal to in each of the three concrete
+    type signatures above?\n\n    f ~ []\n    f ~ Maybe\n    f ~ Validation e\n\nWhat’s
+    the mechanism we use in Haskell to structure something like the above, where we
+    have a common type signature for a function that has different implementations
+    for different types? (short answer)\n\ntypeclass\n\nDefine a `Pureable` typeclass
+    that provides a method`pure :: a -> f a`.\n\n    class Pureable f where\n      pure
+    :: a -> f a\n\nHere’s the definition of a `NonEmpty` list. How would we write
+    an instance of `Pureable` for`NonEmpty`?\n\n    data NonEmpty a = a :| [a]\n\n
+    \   instance Pureable NonEmpty where\n      pure x = x :| []\n\nWhat’s the value
+    of this expression?\n\n    pure True :: NonEmpty Bool\n\n    True :| []\n\nWhat’s
+    the value of `x`?\n\n    x :: NonEmpty Int\n    x = pure 7\n\n    7 :| []\n\nHere’s
+    the definition of `Either`. How would we write an instance of `Pureable` for `Either`?\n\n
+    \   data Either a b = Left a | Right b\n\nNote that the `e` comes along for the
+    ride\n\n    instance Pureable (Either e) where\n      pure = Right\n\nWhat is
+    the type of this expression?\n\n    Just @Int\n\nWe can find this by starting
+    from`Just :: a -> Maybe a` and replacing the `a`with the `Int` type.\n\n    Int
+    -> Maybe Int\n\nWhat is the type of this expression?\n\n    pure @[] @Char\n\nWe
+    can find this by starting from `pure :: a -> f a`and replacing the `f` with the
+    `[]` list type constructor, and the `a` with `Char`.\n\n    Char -> [Char]\n\nWhat
+    is the type of this expression?\n\n    pure @[]\n\nWe can find this by starting
+    from `pure :: a -> f a`and replacing the `f` with the `[]` list type constructor.\n\n
+    \   a -> [a]\n\nWhat is the value of this expression?\n\n    pure @[] True\n\n
+    \   [True]\n\nWithout finding the value, what is the type of this expression?\n\n
+    \   pure @Maybe Nothing\n\n    Maybe (Maybe a)\n\nWhat is the value of this expression?\n\n
+    \   pure @Maybe Nothing\n\n    Just Nothing\n\nWhat is the value of this expression?\n\n
+    \   pure @[] $ pure @[] 7\n\n    [[7]]\n\nWhat is the value of this expression?\n\n
+    \   pure @Maybe $ pure @[] $ pure @Maybe 7\n\n    Just [Just 7]\n\nWhat is the
+    type of this expression?\n\n    pure @IO False\n\n    IO Bool\n\nWhat is the value
+    of this expression?\n\n    pure @IO True\n\nIt’s an `IO` action producing `True`.\n\nWhat
+    is the type of this expression?\n\n    pure @[] $ pure @IO 'x'\n\n    [IO Char]\n\nWhat
+    is the value of this expression?\n\n    pure @[] $ pure @IO 'x'\n\nIt’s a list
+    containing one `IO` action that will produce the `Char` `'x'`.\n\nHere’s the definition
+    of `Reader`. How would we write an instance of `Pureable` for `Reader`?\n\n   "
+  error:
+  fetched_at: '2027-01-01T21:37:55Z'
+archived_at: '2027-01-01T21:37:55Z'

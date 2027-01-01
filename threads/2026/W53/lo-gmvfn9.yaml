@@ -1,0 +1,129 @@
+---
+post:
+  id: lo-gmvfn9
+  source: lobsters
+  title: Qubes virtio-gpu Technical Preview
+  url: https://forum.qubes-os.org/t/qubes-virtio-gpu-technical-preview/44790
+  hn_url: https://lobste.rs/s/gmvfn9
+  score: 13
+  author: nullenvk
+  posted_at: '2027-01-01T15:49:15Z'
+  fetched_at: '2027-01-01T21:37:53Z'
+  article_url: https://forum.qubes-os.org/t/qubes-virtio-gpu-technical-preview/44790
+  article_fetch_status: success
+  article_fetched_at: '2027-01-01T21:37:54Z'
+  raw_comment_count: 0
+  tags:
+  - linux
+  - osdev
+  - virtualization
+comments: []
+article:
+  url: https://forum.qubes-os.org/t/qubes-virtio-gpu-technical-preview/44790
+  title: Qubes virtio-gpu Technical Preview - General Qubes Discussion - Qubes OS
+    Forum
+  fetch_status: success
+  content: |-
+    # [Qubes virtio-gpu Technical Preview](/t/qubes-virtio-gpu-technical-preview/44790)
+
+    [General Qubes Discussion](/c/general-discussion/15)
+
+    [gpu](https://forum.qubes-os.org/tag/gpu), [wayland](https://forum.qubes-os.org/tag/wayland)
+
+    [valpackett](https://forum.qubes-os.org/u/valpackett)1
+
+    Happy new year everyone!
+
+    As I have promised in my [Qubes OS Summit talk](https://media.ccc.de/v/qubesos26-110896-virtio-gpu-is-coming-to)… it’s still 2026 —here in Argentina, at least, I have two hours left— and the initial public **preview** of the Qubes virtio-gpu stack is now available!
+
+    This alternative graphics/desktop integration enables modern desktop features like per-monitor fractional display scaling, touchpad gestures, multi-touch touchscreen and pen tablet input… and of course, the GPU rendering that modern applications really want.
+
+    It’s a big work-in-progress, and what we’re releasing now is a limited **technical preview** of the current state of development. It’s provided without any promises of security, reliability, robustness, performance, or working at all on your particular hardware. **Not YET**. All those aspects will be worked on in 2027. Please be patient ![:slight_smile:](https://forum.qubes-os.org/images/emoji/twitter/slight_smile.png?v=15 ":slight\_smile:") You can try it out on a spare machine already, but DO NOT log into your important enterprise admin portals on that one!
+
+    [![Screenshot_20261231_213815](https://forum.qubes-os.org/uploads/db3820/optimized/3X/4/f/4f6cc3b8f545898b84d399b7f13efec667a71334_2_690x459.png)
+    Screenshot\_20261231\_2138152160×1440 395 KB
+    ](https://forum.qubes-os.org/uploads/db3820/original/3X/4/f/4f6cc3b8f545898b84d399b7f13efec667a71334.png "Screenshot\_20261231\_213815")
+
+    ## How to try it out
+
+    First, install a recent [Qubes development build](https://qubes.notset.fr/iso/) (currently [Qubes-devel.202612182300-x86\_64.iso](https://qubes.notset.fr/iso/Qubes-devel.202612182300-x86_64.iso); [gpg signature](https://qubes.notset.fr/iso/Qubes-devel.202612182300-x86_64.iso.asc)) on a test machine, preferably one with **an AMD integrated GPU** — see “Limitations and known issues” below.
+
+    Install [KDE Plasma](https://doc.qubes-os.org/en/latest/user/advanced-topics/kde.html), Wayfire or another Wayland session in dom0.
+
+    In dom0, change the `GRUB_CMDLINE_XEN_DEFAULT` in `/etc/default/grub` to enable PVH dom0:
+
+        GRUB_CMDLINE_XEN_DEFAULT="dom0=pvh loglvl=all dom0_mem=min:1024M dom0_mem=max:4096M ucode=scan smt=off gnttab_max_frames=2048 gnttab_max_maptrack_frames=4096"
+
+    Then run a full update, install the required dom0 packages from the unstable repo and reboot
+
+        sudo qubes-dom0-update
+        sudo rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-qubes-devel-unstable
+        sudo qubes-dom0-update --enablerepo=qubes-dom0-unstable kernel-qubes-dev kernel-qubes-dev-qubes-vm qubes-vhost-frontend qubes-virtgpu-host
+        reboot
+
+    In GRUB, you can do a quick check — `e`dit the default boot option and confirm that the Xen version is `4.22`, the kernel version is `7.4.0-next-…`, and the `dom0=pvh` parameter is present on the Xen command line.
+
+    Once booted, log into a Wayland session.
+
+    Then start your **Fedora 44** template and install the required guest-side packages, as well as various demos and graphical apps you might want to test:
+
+        sudo dnf upgrade
+        sudo dnf upgrade --enablerepo=qubes-devel-vm-unstable
+        sudo dnf install --enablerepo=qubes-devel-vm-unstable qubes-wl-cross-domain-proxy vulkan-tools vkmark glmark2
+
+    Shut down the template and create a qube using that template (or reuse a default one like `personal`). NOTE: `$QUBENAME` below refers to **its** name, the name of the chosen test qube.
+
+    Configure it to allow GPUs and use the new dev kernel (exact kernel name might change later… check with `ls -la /var/lib/qubes/vm-kernels/`):
+
+        qvm-features $QUBENAME no-nomodeset 1
+        qvm-prefs $QUBENAME kernel 7.4.0-2.qubes_dev.1.fc41
+
+    Now start it and attach to the console:
+
+        qvm-start $QUBENAME && sudo xl console -r $QUBENAME
+
+    Do not login yet… **first** , in **another** dom0 terminal, launch the virtio-gpu backend (after making sure `WAYLAND_DISPLAY` is set):
+
+        echo $WAYLAND_DISPLAY
+        xxx-start-virtgpu $QUBENAME
+
+    Go back to the qube console, you should see `[drm] Initialized virtio_gpu 0.1.0 for virtio-mmio.0.auto on minor 0` in the log.
+
+    _Now_ log in as `user`. `echo $WAYLAND_DISPLAY` should say `wayland-q`, and `echo $DISPLAY` should say nothing. Congratulations! You can now run `vkmark`, `glmark2-es2-wayland`, `firefox`, `chromium-browser`, `xonotic-sdl` and other fun stuff. If your GPU is supported, it should be used now! But even if it’s not… at least you can pinch-to-zoom in a non-blurry window?
+
+    ## Limitations and known issues
+
+    - Only GPUs supported by `amdgpu` and `i915` kernel drivers work right now. (We’re aware that an unofficial `xe` support patchset for virglrenderer exists, but it was not integrated here.)
+    - Discrete GPUs are expected to be sloooow in this setup due to how we allocate graphics memory. And were not tested. Integrated GPUs will always be preferred for dom0.
+    - PCIe passthrough (dGPUs and SR-IOV VFs) in theory should already play nice with this setup (sharing window buffers with dom0 over Wayland) but we have NOT tested that yet.
+    - Intel GPUs have unsolved performance issues, we’re already working on it but it’ll take some time.
+    - Intel GPUs might show some flickering in Vulkan applications, you can use `INTEL_DEBUG=sync` as a workaround. Also will be fixed very soon.
+    - Window decorations are a lot thicker than intended for applications that like to draw their own shadows (and don’t disable them when tiled).
+    - A crash in one cross-domain Wayland context may take down the others with it.
+    - The host compositor might not distinguish properly between different guest applications, e.g. showing one single dock icon for all of them.
+    - Secure flows for the clipboard, drag&drop, and pointer lock are TODO. The host-side proxy does not support pointer lock right now, edit `/usr/bin/xxx-start-virtgpu` to pass `--no-proxy` at the very end if you want to test mouse-driven games.
+    - Sandboxing is limited. The device backend uses Landlock already, but we have plans for tightening the sandbox a lot more in both dom0 processes that aren’t implemented yet.
+    - The dev kernel does not include v4l2loopback/dummy-backlight/dummy-psu, so affected functionality (notably webcam forwarding) won’t work.
+    - PVH dom0 might break some unrelated things such as laptop embedded controller access (e.g. on an Intel-based Surface Laptop 4, the SAM failed to attach and the driver was stuck in a “fun” state, firing lid-closed events constantly…)
+      - oh and iwlwifi crashing in sys-net is one of those, oops
+
+    ## What we want to accomplish with the preview
+
+    Of course we want to make you, our users, happy ![:slight_smile:](https://forum.qubes-os.org/images/emoji/twitter/slight_smile.png?v=15 ":slight\_smile:") And we want to preserve the good old in-the-open community development practices in the face of… well… whatever the prevalent practices around the two- or three-letter elephant in the room are doing to us all. We’d like to gather some early feedback — as long as it’s useful, calm and constructive. So,
+
+    please DO:
+
+    - report about your experiences with trying virtio-gpu out on the hardware you have;
+    - report in detail about **unrelated things breaking due to PVH dom0** on your particular hardware, this is where we need community help the most because of the sheer diversity of devices;
+    - keep in mind that this is really early and there are known issues;
+    - have some patience while we keep working on turning this into something real;
+    - have a great 2027!
+
+    Please DO NOT:
+
+    - get angry or frustrated about whatever happens while testing this early preview;
+    - have too-high expectations and demands for this early preview;
+    - point your Almighty Slopinator 9000 at the current source code asking to quickly fix all the performances and find the vulnerab
+  error:
+  fetched_at: '2027-01-01T21:37:54Z'
+archived_at: '2027-01-01T21:37:55Z'

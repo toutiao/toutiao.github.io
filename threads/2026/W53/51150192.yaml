@@ -1,0 +1,118 @@
+---
+post:
+  id: '51150192'
+  title: 'OoOpsie: watch a CPU run code out of order'
+  url: https://ooopsie.dev/#program=sum-array
+  hn_url: https://news.ycombinator.com/item?id=51150192
+  score: 267
+  author: ''
+  posted_at: '2027-01-01T18:32:25Z'
+  fetched_at: '2027-01-01T21:37:28Z'
+  article_url: https://ooopsie.dev/#program=sum-array
+  article_fetch_status: success
+  article_fetched_at: '2027-01-01T21:37:28Z'
+  raw_comment_count: 3
+comments:
+- id: '51152280'
+  parent_id: '51150192'
+  author: lancepioch
+  text: Duplicate of <a href="https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=51146566">https:&#x2F;&#x2F;news.ycombinator.com&#x2F;item?id=51146566</a>
+  score: 0
+  posted_at: '2027-01-01T21:14:06Z'
+- id: '51152347'
+  parent_id: '51152280'
+  author: dang
+  text: Thanks! Not really a duplicate because that one didn&#x27;t get significant
+    attention, but—more importantly—that one is a Show HN by mgodbolt himself! So
+    we&#x27;ll merge the comments thither and re-up it.
+  score: 0
+  posted_at: '2027-01-01T21:20:06Z'
+- id: '51152383'
+  parent_id: '51152347'
+  author: mattgodbolt
+  text: Thanks! I never know how to do these things properly lol. Appreciate it!
+  score: 0
+  posted_at: '2027-01-01T21:22:43Z'
+article:
+  url: https://ooopsie.dev/#program=sum-array
+  title: 'OoOpsie: watch a CPU run code out of order'
+  fetch_status: success
+  content: |-
+    The programs are real machine code. Every instruction is simulated, so the answers are right, but the timing is only as good as what we know about each core:
+
+    Puddle Lake (Toy)
+
+    You can’t buy one of these. Its widths, queue sizes and latencies were picked to be easy to watch, not to match anything real.
+
+    65OoO2
+
+    This never existed! Nobody has made a 6502 that runs things out of order, as far as we know. The instructions are a real 6502’s, and what they work out is checked against our simulator of that one. All of the rest is invented: every size, every latency, and how far away memory is. So the number of cycles is only true of this imaginary one.
+
+    Its best trick is real, though. It renames zero page as well as its registers, but only a few bytes at a time. When a byte is loaded or stored, a small table remembers which physical register holds it. If the program loads that byte again soon, the renamer just points at that register, and there’s no need to go to memory. That’s called memory renaming, and Gary Tyson and Todd Austin wrote about it in the 1990s. Agner Fog found that AMD’s Zen 2 does something of the sort. (Our Zen 2 does it in a simpler way: the load still runs, but it needn’t wait for the store.)
+
+    A few things are missing. It can’t run `BRK`, `RTI` or the instructions that aren’t in the manual, and there are no interrupts.
+
+    Pentium Pro
+
+    This one’s approximate, as we haven’t got one to measure. How its instructions are split up, their ports and latencies come from Agner Fog’s tables, which cover the Pentium II and III too. Its sizes are from Agner’s guide and Intel’s own papers. We’ve checked that ours takes as long as it should on the examples in the guide, but not on anything bigger.
+
+    We’ve left out floating point, and a few quirks of its decoders. Writing to part of a register takes ours a little too long as well. Some of what we say about its caches is our estimate. So please don’t tune your code by its cycle counts.
+
+    Pentium III
+
+    This one’s approximate, as we haven’t got one to measure. It’s the version in the first Xbox, at 733 MHz, with half of the second cache that a PC’s had. How its instructions are split up, their ports and latencies come from Agner Fog’s tables, and those for SSE were timed on a Pentium III. The rest of the core is our Pentium Pro’s, as Agner’s guide treats the two as one. We’ve checked that short loops take as long as the tables say, but not anything bigger.
+
+    We’ve left out MMX and the older kind of floating point, x87. How far away its memory and its second cache are is our estimate, as we couldn’t find either for an Xbox. So please don’t tune your code by its cycle counts, even if you have a time machine and a game to ship.
+
+    Pentium 4
+
+    This one’s approximate, as we haven’t got one to measure. It’s the second version, Northwood, from 2002. How its instructions are split up, their ports and latencies come from Agner Fog’s tables, and its sizes are from Agner’s guide and papers by Intel and others. Ours takes about as long as it should on nearly all the examples in the guide, but we haven’t tried anything bigger.
+
+    We know the least about its replays, when something starts before its data is there and goes round again. That they happen is well known, but how long a round takes, and what gets to go first, are our estimates. We’ve left out floating point, SSE2 and hyper-threading. So please don’t tune your code by its cycle counts.
+
+    Penryn
+
+    We timed nearly every kind of instruction it runs on a real Penryn, to find its micro-ops, ports and latencies. We timed a few dozen small loops there as well, and most of the ones we tried here agree.
+
+    Its sizes come from Intel’s manual and Agner Fog, and from our own estimates where we couldn’t find any. We haven’t compared whole programs, so please don’t tune your code by its cycle counts, or by its caches.
+
+    Arrandale
+
+    We timed nearly every kind of instruction it runs on a real Arrandale, to find its micro-ops, ports and latencies. We timed a few dozen small loops there as well, and most of the ones we tried here agree.
+
+    Its sizes come from Intel’s manual and Agner Fog, and from our own estimates where we couldn’t find any. We haven’t compared whole programs, so please don’t tune your code by its cycle counts, or by its caches.
+
+    Skylake
+
+    We timed nearly every kind of instruction it runs on two real Skylakes, to find its micro-ops, ports and latencies. Its sizes come from published measurements where we could find them, and our own estimates where we couldn’t.
+
+    Then we compared ours with [BHive](https://github.com/ithemal/bhive)’s measurements of another real Skylake, on 5,000 short blocks of code, and nearly nine in ten came within 10%. (That’s with the micro-op cache off, and all the data in the L1.) We haven’t compared whole programs, so please don’t tune your code by its cycle counts, or by its caches.
+
+    Zen 2
+
+    We rented a server with one, and timed nearly every kind of instruction it runs, to find its latencies and how many macro-ops there are. (That’s AMD’s name for a micro-op that can do more than one thing, like loading a number, adding to it and storing it again.) The chip counts what its vector ports do, but not the ones for integers and memory, so those are our reconstruction. The server was a virtual machine, and its counters went wrong when several ports were busy, so there we went by the time things took.
+
+    The core is the same as a desktop Ryzen 3000’s, and so are the caches, but the memory you see here is as slow as our server’s was. The PlayStation 5 and the Xbox Series X have Zen 2 cores too, but we haven’t measured either, and they’re not quite like this: [the PlayStation’s](https://chipsandcheese.com/p/the-nerfed-fpu-in-ps5s-zen-2-cores) can do less floating-point work at once, and [the Xbox’s](https://hc32.hotchips.org/assets/program/conference/day1/HotChips2020_GPU_Microsoft_Jeff_Andrews_v2.pdf) have a quarter of the L3 cache.
+
+    Its sizes come from published measurements and descriptions, and most of them agree with what we timed. Where we couldn’t find any, they’re our own estimates. We’ve only compared a few dozen small loops, so please don’t tune your code by its cycle counts, or by its caches.
+
+    Zen 3
+
+    We rented a server with one, and timed nearly every kind of instruction it runs, to find its latencies and how many macro-ops there are. (That’s AMD’s name for a micro-op that can do more than one thing, like loading a number, adding to it and storing it again.) The chip counts what its vector ports do, but not the ones for integers and memory, so those are our reconstruction.
+
+    The core is the same as a desktop Ryzen 5000’s, and so are the caches, but the memory you see here is as slow as our server’s was. Its sizes come from AMD and from published measurements, and nearly all of them agree with what we timed. Where we couldn’t find any, they’re our own estimates. We’ve only compared a few dozen small loops, so please don’t tune your code by its cycle counts, or by its caches.
+
+    Zen 4
+
+    We timed nearly every kind of instruction it runs on a real Zen 4, a server one, to find its latencies and how many macro-ops there are. (That’s AMD’s name for a micro-op that can do two things, like loading a number and adding it.) The chip counts what its vector ports do, but not the ones for integers and memory, so those are our reconstruction.
+
+    Its sizes come from AMD and from published measurements, and from our own estimates where we couldn’t find any. We’ve only compared a few dozen small loops, so please don’t tune your code by its cycle counts, or by its caches.
+
+    Redwood Cove
+
+    We rented a Granite Rapids server, which Intel sells as Xeon 6, and timed nearly every kind of instruction it runs, to find its micro-ops, ports and latencies. We also filled up its queues to see how much they hold. Meteor Lake laptops have the same core, with other caches.
+
+    It’s the next core after Golden Cove, and most of what we timed is exactly the same on both. So put them side by side wi
+  error:
+  fetched_at: '2027-01-01T21:37:28Z'
+archived_at: '2027-01-01T21:37:52Z'
