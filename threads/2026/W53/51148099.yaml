@@ -4,14 +4,14 @@ post:
   title: Functor, Applicative, Monad
   url: https://vitez.me/functor-applicative-monad
   hn_url: https://news.ycombinator.com/item?id=51148099
-  score: 90
+  score: 98
   author: ''
   posted_at: '2027-01-01T16:00:09Z'
-  fetched_at: '2027-01-01T21:37:48Z'
+  fetched_at: '2027-01-02T05:12:32Z'
   article_url: https://vitez.me/functor-applicative-monad
   article_fetch_status: success
   article_fetched_at: '2027-01-01T21:37:48Z'
-  raw_comment_count: 43
+  raw_comment_count: 55
 comments:
 - id: '51148434'
   parent_id: '51148099'
@@ -456,6 +456,171 @@ comments:
     That&#x27;s gets the size of any (Foldable) data structure. So you don&#x27;t need a numLeaves, length, matrixSize, and so on.
   score: 0
   posted_at: '2027-01-01T21:22:26Z'
+- id: '51152596'
+  parent_id: '51150990'
+  author: PropagandaDude
+  text: "&gt; You can never crack open a monad but only ask to be called back with
+    the thing it contains (or will contain).<p>Doesn&#x27;t that overstate things
+    slightly?  Nothing about the general monad protcol allows cracking the monad open,
+    but particular instantiations may support it as an extra.  A concatenating &quot;List&quot;
+    monad gives you a list at the end, while the &quot;IO&quot; monad completely hides
+    the internals."
+  score: 0
+  posted_at: '2027-01-01T21:42:32Z'
+- id: '51152622'
+  parent_id: '51150334'
+  author: jghn
+  text: What worked for me is when I realized you can get most of the way to understanding
+    monads pretty easily, and that degree of understanding is good enough for most
+    real world usage. For instance the overly simplistic but still useful &quot;container&quot;
+    analogies.<p>At the end of the day it&#x27;s an abstract concept and thus hard
+    to explain. But once you start seeing the pattern in concrete use cases you find
+    it starts to click a bit.
+  score: 0
+  posted_at: '2027-01-01T21:44:26Z'
+- id: '51152654'
+  parent_id: '51150011'
+  author: bdangubic
+  text: you can’t get street cred until you write monad tutorial :)
+  score: 0
+  posted_at: '2027-01-01T21:48:12Z'
+- id: '51152719'
+  parent_id: '51152654'
+  author: esafak
+  text: Just flatmap that ^%&amp;&amp;!
+  score: 0
+  posted_at: '2027-01-01T21:55:14Z'
+- id: '51152775'
+  parent_id: '51150423'
+  author: kccqzy
+  text: If you actually learned Haskell you’ll know the answer to your question is
+    no.<p>As for why the author of the blog post chose to write it this way, your
+    guess is as good as mine.<p>And minimizing the number of imports is very far down
+    the list of priorities when I write code, especially when all the imported modules
+    are installed alongside the compiler.
+  score: 0
+  posted_at: '2027-01-01T22:00:15Z'
+- id: '51152795'
+  parent_id: '51150334'
+  author: kreyenborgi
+  text: You don&#x27;t need to understand monads to start using them. But you will
+    eventually understand them if you keep using them.
+  score: 0
+  posted_at: '2027-01-01T22:02:30Z'
+- id: '51153124'
+  parent_id: '51152379'
+  author: mitxela
+  text: |-
+    Great example because it&#x27;s inefficient for all of them. For the non-Haskellers, what you&#x27;re doing in a roundabout way is<p><pre><code>    int count = 0;
+        foreach(_ in collection)
+            count++;
+    </code></pre>
+    which is inefficient because it has to actually touch all the collection elements, while most collections hold the size in a more readily available way you could access with collection.size(). You&#x27;re making an O(1) operation O(n).<p>You&#x27;ll also notice that in languages with foreach, the foreach code I just posted works on all collections without needing the monad abstraction.<p>1&#x2F;5
+  score: 0
+  posted_at: '2027-01-01T22:33:38Z'
+- id: '51153863'
+  parent_id: '51150423'
+  author: antonvs
+  text: "The complexity in that script is due to the interface that the author chose
+    to implement.<p>He apparently wanted to be able to call a function `r` from the
+    GHCi prompt, with no arguments, that would return a new random pick from the list
+    on every call. That requires global mutable state, which everything in Haskell
+    pushes you away from using. The author chose not to take that hint, though, presumably
+    in the interests of making its interactive use from GHCi as simple as possible.
+    This isn&#x27;t a constraint that ordinary programs typically have to deal with.<p>If
+    we relax the requirement so that `r` takes an argument, we can implement a somewhat
+    more natural version, which eliminates the use of `unsafePerformIO` as well as
+    the `NOINLINE` annotation. The use of the language extension is purely preference.
+    The result is:<p><pre><code>    import qualified Data.Map.Strict as M\n    import
+    Data.IORef\n    import System.Random (randomRIO)\n\n    names = words &quot;Alice
+    Bob Claire Dave&quot;\n\n    initial = M.fromList [(n, 0 :: Int) | n &lt;- names]\n\n
+    \   next roster = do\n      m &lt;- readIORef roster\n      let least = minimum
+    (M.elems m)\n          pool = [n | (n, c) &lt;- M.toList m, c == least]\n      i
+    &lt;- randomRIO (0, length pool - 1)\n      let n = pool !! i\n      modifyIORef&#x27;
+    roster (M.insertWith (+) n 1)\n      putStrLn n\n</code></pre>\nThe tradeoff here
+    is that to use this, instead of just calling `next` (originally `r`) from GHCi,
+    you have to initialize the global state first and then pass it on each call. This
+    looks like this:<p><pre><code>    $ ghci\n    GHCi, version 9.6.7: https:&#x2F;&#x2F;www.haskell.org&#x2F;ghc&#x2F;
+    \ :? for help\n    ghci&gt; :l NameSelector.hs \n    [1 of 2] Compiling Main             (
+    NameSelector.hs, interpreted )\n    Ok, one module loaded.\n    ghci&gt; r &lt;-
+    newIORef initial\n    ghci&gt; next r\n    Dave\n    ghci&gt; next r\n    Alice</code></pre>"
+  score: 0
+  posted_at: '2027-01-01T23:37:57Z'
+- id: '51154840'
+  parent_id: '51150334'
+  author: jcarrano
+  text: If you are a &quot;theoretical learner&quot; (I don&#x27;t know if that&#x27;s
+    the right term, someone who understands better if things are explained first from
+    the underlying theory) I recommend the series &quot;Category Theory For Programmers&quot;
+    [1] for the Monad (and Functor, Applicative.) As for general functional programming,
+    there other resources, but I cannot recall any right now.<p>If you are a &quot;practical
+    learner&quot;, just start writing code and following tutorials, and disregard
+    what you don&#x27;t understand. Just wing it until you know how things are used
+    and how to make things work. Then you can look into why it works like that.<p>As
+    a side note, it was only recently that I understood how the IO monad works, thanks
+    to an explanation by Claude. AI is very useful here, because each one has a different
+    part of a tutorial and book that they don&#x27;t understand, and for different
+    reasons, so we need customized explanations.<p>[1] <a href="https:&#x2F;&#x2F;youtube.com&#x2F;playlist?list=PLbgaMIhjbmEnaH_LTkxLI7FMa2HsnawM_&amp;si=X9H5J94ivA_cka7q"
+    rel="nofollow">https:&#x2F;&#x2F;youtube.com&#x2F;playlist?list=PLbgaMIhjbmEnaH_LTkxLI7FMa...</a>
+  score: 0
+  posted_at: '2027-01-02T01:15:13Z'
+- id: '51154921'
+  parent_id: '51148434'
+  author: jcarrano
+  text: No. Haskell has direct implementations, but the concepts can appear anywhere
+    (often imperfectly.) In particular the &quot;concept&quot; as a high-level idea
+    is very useful for designing systems&#x2F;APIs even if it is not directly present
+    in the code.<p>For example, the &quot;method chaining&quot; is a poor reinvention
+    of a do-syntax, which is in turn monadic bind operations.<p>A system that allows
+    to setup deferred operations can conceptually be implemented, for example, as
+    an Applicative. The actual code may not explicitly use it, or even be in a functional
+    language, but the essence is that.<p>As for the languages, if it supports first-class
+    functions and lazy evaluation, you can implement these ideas, though the type
+    system might not make it easy.<p>C++ has crippled, partial implementations of
+    some of this in the standard library, for example std::optional.
+  score: 0
+  posted_at: '2027-01-02T01:26:24Z'
+- id: '51154955'
+  parent_id: '51150334'
+  author: WorldMaker
+  text: You don&#x27;t have to learn what a Monad is to use one. You probably use
+    a few every day. At this point most languages have some version of patterns <i>based
+    on</i> Monads, though usually bound to <i>specific</i> Monads. async&#x2F;await
+    is one such pattern, because Promise&#x2F;Task&#x2F;Future `then` follows the
+    mathematical rules of Monad `bind`. C#&#x27;s Linq and Linq expressions have a
+    lot of Monad-like patterns for Iterable and List monads and it is a part of the
+    way even Fluent-style APIs chain comes from Monadic thinking. (One of the forms
+    of `SelectMany` follows many of the mathematical rules of Monad `bind`, and a
+    lot of Linq powers comes from `SelectMany`.)<p>The Functional Programming languages
+    that use the word Monads like Haskell just take that concept one abstraction higher.
+    Instead of an async&#x2F;await syntax and a Iterable SelectMany syntax and more,
+    Haskell has a single unified `do` syntax. (F# has &quot;Computation Expressions&quot;
+    which are similarly adaptable generically to any Monad, but live in sort of a
+    middle space because they are still somewhat DSL building blocks for the Monad-specific
+    syntaxes.)<p>This also sort of works the other way, if you know Monads well enough
+    you can &quot;abuse&quot; the Monad-specific DSL sublanguages to run other Monads.
+    One of the more interesting libraries I&#x27;ve used professionally in this space
+    is LanguageExt [0] which uses C#&#x27;s Linq syntax as a generic Monad syntax,
+    in addition to provide other common data types of a Functional Language for use
+    in multi-paradigm C# code.<p>[0] <a href="https:&#x2F;&#x2F;github.com&#x2F;louthy&#x2F;language-ext"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;louthy&#x2F;language-ext</a>
+  score: 0
+  posted_at: '2027-01-02T01:30:43Z'
+- id: '51155022'
+  parent_id: '51151029'
+  author: WorldMaker
+  text: '&gt; But if you’re programming in a language that doesn’t have the facility
+    to abstract over monads, what’s the point?<p>A point here is that while most languages
+    don&#x27;t have generic monad syntax, many have specific monad sub-DSLs. It might
+    be useful to understand the differences and similarities between say async&#x2F;await
+    syntax and C# Linq syntax and generator syntax, how all of those interplay.<p>It&#x27;s
+    <i>probably</i> rare that in such languages that you want to use such syntaxes
+    for more than their original, specific Monad. But also, being able to do so opens
+    up possibilities. (Including to the extremes like LanguageExt [0] [ab]uses C#
+    Linq syntax to do complex, generic Monad tasks in C#.)<p>[0] <a href="https:&#x2F;&#x2F;github.com&#x2F;louthy&#x2F;language-ext"
+    rel="nofollow">https:&#x2F;&#x2F;github.com&#x2F;louthy&#x2F;language-ext</a>'
+  score: 0
+  posted_at: '2027-01-02T01:40:04Z'
 article:
   url: https://vitez.me/functor-applicative-monad
   title: Mitchell Vitez
@@ -562,4 +727,4 @@ article:
     of `Reader`. How would we write an instance of `Pureable` for `Reader`?\n\n   "
   error:
   fetched_at: '2027-01-01T21:37:48Z'
-archived_at: '2027-01-01T21:37:52Z'
+archived_at: '2027-01-02T05:12:34Z'
