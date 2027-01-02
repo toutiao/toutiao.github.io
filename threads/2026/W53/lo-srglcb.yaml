@@ -1,0 +1,120 @@
+---
+post:
+  id: lo-srglcb
+  source: lobsters
+  title: a busy three months
+  url: https://bal-e.org/speed/krabby/2027/a-busy-three-months/
+  hn_url: https://lobste.rs/s/srglcb
+  score: 11
+  author: fanf
+  posted_at: '2027-01-02T06:25:11Z'
+  fetched_at: '2027-01-02T13:12:00Z'
+  article_url: https://bal-e.org/speed/krabby/2027/a-busy-three-months/
+  article_fetch_status: success
+  article_fetched_at: '2027-01-02T13:12:02Z'
+  raw_comment_count: 0
+  tags:
+  - rust
+comments: []
+article:
+  url: https://bal-e.org/speed/krabby/2027/a-busy-three-months/
+  title: a busy three months | arya dradjica
+  fetch_status: success
+  content: "A lot has happened in Krabby and a ‘general updates’ post is long overdue!
+    Let me catch you up on what we’ve achieved in the last few months, and all the
+    people who’ve helped out along the way.\n\n## capillary\n\nOn , [Krabby began
+    using Capillary](https://codeberg.org/krabby/krabby/pulls/74). It switched from
+    [a task context mechanism](../for-context/) to defining work in terms of queries.
+    To be honest, I was never fully comfortable with the task context mechanism; I
+    couldn’t quite picture all the pieces falling together there. I feel much more
+    confident in the query system architecture, and I think it will help me plan ahead
+    a lot better!\n\nTwo weeks ago, I [separated query declarations from query definitions](https://codeberg.org/krabby/capillary/pulls/41).
+    Now, a query can be declared in one crate and its implementation can be defined
+    in another:\n\n    // krabby-lexer-api:\n    \n    /// Lex a source file into
+    a token buffer.\n    #[capillary::query]\n    pub fn lex_source_file(\n        contents:
+    Vec<u8>,\n    ) -> Result<TokenBuffer, LexError>;\n    \n    // krabby-lexer:\n
+    \   \n    #[capillary::query(\n        class = krabby_lexer_api::lex_source_file,\n
+    \   )]\n    async fn lex_source_file<'rt>(\n        rt: capillary::InRuntime<'rt>,\n
+    \       contents: Vec<u8>,\n    ) -> Result<TokenBuffer, LexError> {\n        ...\n
+    \   }\n\nThe `#[capillary::query]` attributes cause the query declaration and
+    implementation to be registered in a process-wide list. When Capillary starts
+    up, it traverses this list and pairs together declarations and implementations.
+    This allows one component of Krabby, e.g. the parser, to depend on another component,
+    e.g. the lexer, without directly depending on the lexer internals. `krabby-parser`
+    can depend on `krabby-lexer-api` instead of `krabby-lexer`.\n\nOne reason for
+    this change was my experience working on `rustc`: I found the various `rustc`
+    sub-crates depending on each other in complex ways. Changing any one crate (e.g.
+    `rustc_expand`, i.e. macro expansion) can lead to 10 other crates being recompiled!
+    I wanted Krabby’s internals to have a much flatter crate graph: this should improve
+    parallelism and incrementality when building the compiler, and should make working
+    on Krabby a more pleasant experience.\n\nWhile implementing this, I realized we
+    need related functionality for testing. In order to test a query, you might want
+    to mock the queries it emits. This will be particularly important for name resolution,
+    which will heavily rely on the query system and need to be tested through it.
+    I wrote [a TODO item about filling the query cache directly](https://codeberg.org/krabby/capillary/issues/46).
+    I suspect we could use that functionality beyond tests too—but that’s a story
+    for later.\n\nMeanwhile, [`grekand46`](https://codeberg.org/grekand46) added support
+    for [omitting `async` from query implementations that don’t need it](https://codeberg.org/krabby/capillary/pulls/58)!
+    It’s a tiny change, but it makes Capillary easier to use. More than anything,
+    I’m glad people are interested in helping out here. Thank you `grekand46` ❤️\n\nBesides
+    the implementation, I want to mention something really lovely that happened a
+    few days ago. [mira-morgana](https://codeberg.org/mira-morgana) designed [a logo
+    for Capillary](https://codeberg.org/krabby/capillary/src/commit/d67db78c8a45cd07797d95cadc09f7cf4f208df6/docs/assets/logo.svg)!
+    I chose the name “Capillary” because queries are small interconnected channels
+    for information, and my visualization of the system reminded me of [this picture
+    of a blood vessel on Wikipedia](https://upload.wikimedia.org/wikipedia/commons/f/f6/Capillary_system_CERT.jpg).
+    I was surprised and delighted and incredibly grateful when she wrote on the Zulip
+    that she’d made a logo inspired by that. It is now set as the repository avatar.
+    Thank you Mira ❤️\n\nBack to the code. The next big thing on my mind is [persistence](https://codeberg.org/krabby/capillary/issues/9).
+    At the moment, Capillary only runs in memory; it cannot preserve information across
+    process invocations. While this isn’t too difficult to implement on its own, I
+    have one major concern for it: versioning.\n\n`rustc` persists data like this
+    too, but it cannot reuse data across compiler versions. This is not too big a
+    problem for Rust’s end users: Cargo transparently handles this for you. But it
+    causes a lot of churn for `rustc` **developers**. To test any minor change to
+    the compiler, you need to re-run it in full, even though the implementations of
+    almost all queries are unchanged, and the inputs for all most queries are unchanged.
+    This makes it impossible to cache a lot of data in `rustc`’s CI.\n\nIn Krabby,
+    I want to version every query independently. Krabby should be able to use a single
+    cache containing data across different compiler versions; when executed, it should
+    compute versions / IDs for its query implementations and fetch the corresponding
+    data from the on-disk cache. I believe this would unlock huge speedups for developing
+    and testing Krabby; if you’re making changes to a single query, you would be able
+    to re-run the entire test suite and only evaluate changes to that query.\n\nI’ve
+    had this in mind for over a year; that’s why I put Capillary in a separate repository
+    from the rest of Krabby. If Capillary will be used by Krabby’s test suite, it
+    needs to be a distinct library with a separate testing and development workflow.\n\nNow
+    that Capillary’s basic functionality is here, I’m excited to implement persistence.
+    There are several components that need work here: designing a data format (which
+    I should have updates on soon); implementing some basic query versioning (for
+    now, by [hashing the entire running program](https://codeberg.org/krabby/capillary/issues/48));
+    then stitching everything together. You can help, and if you’re interested, please
+    talk to us [on our Zulip](https://krabby.zulipchat.com/)!\n\n## cargo\n\nOne of
+    Krabby’s biggest design choices is to focus on Rust compilation from the user
+    perspective, i.e. through Cargo, rather than on the compilation of individual
+    crates. Krabby has its own implementation of Cargo, and its CLI is designed to
+    emulate Cargo too. (Yes, we plan to support other build systems in the future.)\n\nKrabby’s
+    implementation of Cargo is quite unique in that it uses our query system: Cargo
+    functionality is provided as a set of interoperating queries. To implement this,
+    we need to rethink our mental model of Cargo and reshape it into a query-oriented
+    one, and this is quite time-consuming! [Ada Alakbarova](https://codeberg.org/ada4a)
+    has been working on this. She reorganized the queries after Krabby began using
+    Capillary and [is working on implementing `cargo locate-project`](https://codeberg.org/krabby/krabby/issues/119).
+    I’m really excited! Thank you Ada ❤️\n\nAn important gap Ada pointed out is the
+    difficulty of testing the Cargo code. At the moment, the Cargo code will read
+    files from the filesystem directly, making it very difficult to mock for tests.
+    I have some sketches of ideas for [an I/O library built around Capillary](https://codeberg.org/krabby/krabby/issues/73)
+    to support testing, offer a `Copy + Eq + Hash` version of `std::io::Error`, and
+    offer extra fun like an `io-uring` backend. If this sounds interesting to you,
+    don’t be afraid to reach out!\n\n## lexer\n\nA huge amount of work has happened
+    in and around Krabby’s lexer, but I haven’t been responsible for any of it! A
+    bunch of people have helped out here and I’m incredibly grateful for them. If
+    you’re interested in Krabby, the lexer is an easy component to get started with;
+    we still need help with various loose ends.\n\nFirst of all, [Lulu](https://codeberg.org/lulu-berlin)
+    set up [the foundations for fuzzing the lexer](https://codeberg.org/krabby/krabby/pulls/131)!
+    It was incredible to see her start with a simple task to get to know Krabby ([making
+    the `package.version` field in `Cargo.toml` optional](https://codeberg.org/krabby/krabby/pulls/123))
+    and then jump into a large issue on a topic n"
+  error:
+  fetched_at: '2027-01-02T13:12:02Z'
+archived_at: '2027-01-02T13:12:03Z'
